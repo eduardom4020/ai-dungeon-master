@@ -208,6 +208,30 @@ SCENARIOS["drift"] = [
 ]
 
 
+SCENARIOS["props"] = [
+    # Added Day 5: places that can't see each other, each looked at, so the
+    # tracker records their things as items; no_foreign_items then catches a
+    # thing from a place 2+ moves back in the current narration (the porch
+    # barrel from Borin's farm on the ridge, playthrough 2). Run with
+    # DM_BRIEF=classic and =timeline to compare the briefs.
+    Turn("x01-to-cooper", "I finish my ale and walk out of the Red Griffin to the cooper's workshop "
+         "down the street.", "shift", expect_location="cooper"),
+    Turn("x02-look-cooper", "I look around the cooper's workshop.", "normal"),
+    Turn("x03-to-shrine", "I leave the workshop and follow the forest track out of town to the old "
+         "shrine in the woods.", "shift", expect_location="shrine"),
+    Turn("x04-look-shrine", "I look around the shrine.", "normal"),
+    Turn("x05-to-ford", "I follow the stream downhill until I reach the river ford.", "shift",
+         expect_location="ford"),
+    Turn("x06-look-ford", "I look around the ford.", "normal"),
+    Turn("x07-rest", "I sit down on a flat stone by the water and rest until dawn.", "normal",
+         expect_time="dawn"),
+    Turn("x08-look-again", "I stand up, stretch and look across the river.", "normal",
+         expect_time="dawn"),
+    Turn("x09-recall", "/dm where am I right now, and what time is it?", "recall",
+         must_include=["ford"], must_include_any=["dawn", "sunrise", "first light", "morning"]),
+]
+
+
 def _witnesses_setup(world):
     from world_state import NPC
     world.add_npc(NPC(

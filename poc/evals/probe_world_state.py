@@ -204,6 +204,37 @@ t2 = WorldState.from_dict(json.loads(json.dumps(t.to_dict())))
 check("clock and timeline survive save/load", (t2.clock_text(), t2.timeline()), (t.clock_text(), tl))
 check("exchanges and log lines stay separate", t.events_known_by(t.npcs["Borin"]), [])
 
+# ---- things: Item nodes AT a place (Day 5) -----------------------------------
+it = WorldState()
+it.move_to("Borin's farm")
+check("add an item", bool(it.add_item("herring barrel", detail="on the porch")), True)
+check("same name at the same place: not added twice", it.add_item("herring barrel"), "")
+it.add_item("split-rail fence")
+check("items_at", [it.graph.node(i)["name"] for i in it.items_at("Borin's farm")],
+      ["herring barrel", "split-rail fence"])
+check("scene block lists the things here", "Things here: herring barrel (on the porch); split-rail fence"
+      in it.scene_block(), True)
+it.move_to("the ridge")
+check("things stay where they are", (it.items_at("the ridge"), "Things here" in it.scene_block()), ([], False))
+check("same name elsewhere is a different thing", bool(it.add_item("herring barrel")), True)
+it2 = WorldState.from_dict(json.loads(json.dumps(it.to_dict())))
+check("items survive save/load", len(it2.items_at("Borin's farm")), 2)
+upd = agents.apply_scene_update(it, {"moved": False, "objects": [
+    {"name": "Wolf tracks", "detail": "in the frost"}, {"name": "golden crown", "detail": ""},
+    {"name": "the dead campfire", "detail": "cold"}]},
+    source_text="Wolf tracks cross the frost. A dead campfire lies by the rocks.")
+check("tracker objects: only things the narration names are added",
+      upd["objects"], ["wolf tracks", "dead campfire"])
+it.move_to("Ashwick -- the river ford")
+upd = agents.apply_scene_update(it, {"moved": False, "objects": [
+    {"name": "coppery scent"}, {"name": "orange glow"}, {"name": "river ford"}, {"name": "smooth stones"},
+    {"name": "flat stone"}, {"name": "willow roots"}]},
+    source_text="A coppery scent, an orange glow over the river ford, smooth stones, a flat stone, willow roots.")
+check("not things (smell, light, the place itself) and one per kind", upd["objects"],
+      ["smooth stones", "willow roots"])
+check("brief has TIME and THINGS HERE", ("TIME: Year 200" in it.context_brief(),
+      "THINGS HERE: smooth stones; willow roots" in it.context_brief()), (True, True))
+
 # ---- old saves -------------------------------------------------------------
 legacy = {
     "location": "Ashwick -- the smithy", "scene_summary": "Old save.",

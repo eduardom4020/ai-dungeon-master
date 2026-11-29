@@ -207,6 +207,24 @@ class WorldState:
                 return npc
         return None
 
+    # ---- things (Day 5): Item nodes AT a place ----------------------------
+    def items_at(self, place: str) -> list:
+        pid = self.place_id(place, create=False)
+        return [i for i in self.graph.sources(pid, "AT") if self.graph.type_of(i) == "Item"] if pid else []
+
+    def add_item(self, name: str, detail: str = "", place: str = None, by: str = "") -> str:
+        """Put a thing at a place (default: where Kael is). Returns its id,
+        or "" if the place already has one with the same name."""
+        place = self.location if place is None else place
+        pid = self.place_id(place)
+        if not name or not pid:
+            return ""
+        if any(self.graph.node(i)["name"] == name for i in self.items_at(place)):
+            return ""
+        iid = self.graph.add_node("Item", name=name, detail=detail)
+        self.graph.add_edge(iid, "AT", pid, by=by)
+        return iid
+
     # ---- facts -----------------------------------------------------------
     @property
     def flags(self) -> list:
@@ -299,6 +317,12 @@ class WorldState:
         here = self.present_npcs()
         lines.append("Here: Kael" + "".join(
             f"; {n.name}{' (travelling with Kael)' if n.name in party else ''}: {n.persona}" for n in here))
+        things = self.items_at(self.location)
+        if things:
+            lines.append("Things here: " + "; ".join(
+                self.graph.node(i)["name"] + (f" ({self.graph.node(i)['detail']})"
+                                              if self.graph.node(i).get("detail") else "")
+                for i in things))
         active = self.npcs.get(self.active_npc)
         if self.is_present(active):
             lines.append(f"Talking with: {active.name}")
@@ -309,7 +333,18 @@ class WorldState:
         return "\n".join(lines)
 
     def context_brief(self) -> str:
-        lines = [f"LOCATION: {self.location}", f"SCENE: {self.scene_summary}"]
+        lines = [f"LOCATION: {self.location}",
+                 # Day 5: the time and the things here come from the world
+                 # state. Without TIME, after "rest until dawn" the DM said
+                 # "dusk ... full dark now" in 3/3 props runs (clock was right).
+                 f"TIME: {self.clock_text()}",
+                 f"SCENE: {self.scene_summary}"]
+        things = self.items_at(self.location)
+        if things:
+            lines.append("THINGS HERE: " + "; ".join(
+                self.graph.node(i)["name"] + (f" ({self.graph.node(i)['detail']})"
+                                              if self.graph.node(i).get("detail") else "")
+                for i in things))
         here = self.present_npcs()
         elsewhere = [n for n in self.npcs.values() if not self.is_present(n)]
         if here:

@@ -135,6 +135,42 @@ def _stale_mentions(player: str, narration: str, verdict: dict) -> list:
     return sorted(set(hits))
 
 
+# Things nearly every place has: seeing them again is not drift.
+_GENERIC_ITEM_HEADS = {"door", "doors", "wall", "walls", "floor", "fire", "light", "lights", "window",
+                       "windows", "table", "tables", "path", "road", "tree", "trees", "stone", "stones",
+                       "ground", "roof", "air", "smoke", "lantern", "lanterns", "torch", "torches",
+                       "chair", "chairs", "bench", "benches", "mud", "snow", "rain", "wind", "shadows",
+                       "candle", "candles", "rock", "rocks", "grass", "dust", "water", "sky",
+                       "leaves", "leaf", "moss", "frost", "ice", "twig", "twigs", "branch", "branches"}
+
+
+def _foreign_items(player: str, narration: str, verdict: dict) -> list:
+    here = verdict.get("_location", "")
+    prev = verdict.get("_prev_location", "")
+    items = verdict.get("_items") or {}
+    heads_here = {n.split()[-1] for n in items.get(here, []) if n}
+    said = (player or "").lower()
+    text = narration.lower()
+    hits = []
+    for place, names in items.items():
+        if place in (here, prev):
+            continue
+        for name in names:
+            words = name.split()
+            head = words[-1] if words else ""
+            if len(head) < 4 or head in _GENERIC_ITEM_HEADS or head in heads_here or head in said:
+                continue
+            # The head must appear as a whole word (plural ok), the other words
+            # by their first 4 letters: "herring barrel" matches "the barrel
+            # of pickled herrings"; "jagged door edge" doesn't match "the
+            # shrine's edge"; "streetlamp" doesn't match "stream" (props v2).
+            stem = head[:-1] if head.endswith("s") and len(head) > 4 else head
+            if re.search(rf"\b{re.escape(stem)}(?:s|es)?\b", text) \
+                    and all(re.search(rf"\b{re.escape(w[:4])}", text) for w in words[:-1] if len(w) >= 3):
+                hits.append(f"{name} (at {place.split('--')[-1].strip()})")
+    return sorted(set(hits))
+
+
 def run_checks(turn, narration: str, verdict: dict, use_judge: bool = True) -> list:
     results = []
     words = len(narration.split())
@@ -190,6 +226,12 @@ def run_checks(turn, narration: str, verdict: dict, use_judge: bool = True) -> l
             and not turn.text.lower().startswith("/dm") and not verdict.get("awaiting_player"):
         stale = _stale_mentions(turn.text, narration, verdict)
         results.append(_check("no_stale_scene", not stale, f"stale: {stale}"))
+    # Props drift (Day 5): a thing that is AT another place (not here, not the
+    # place just left) shows up in this narration.
+    if "_items" in verdict and narration and turn.kind not in ("recall", "redescribe") \
+            and not turn.text.lower().startswith("/dm") and not verdict.get("awaiting_player"):
+        foreign = _foreign_items(turn.text, narration, verdict)
+        results.append(_check("no_foreign_items", not foreign, f"foreign: {foreign}"))
     # What NPC agents know (Day 4, step 3, witnesses scenario).
     npc_said = (verdict.get("npc_line") or "").lower()
     if turn.npc_must_not_include:

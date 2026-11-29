@@ -197,6 +197,27 @@ Three classification approaches were tried for `looks_simple()`'s risk judgment;
 
 If asked to improve `looks_simple()` further: grow `_SIMPLE_EXAMPLES`/`_COMPLEX_EXAMPLES` in `agents.py` with more few-shot examples (especially of misclassified real phrasings) rather than reaching for a different technique first — accuracy is bottlenecked by example coverage (~45 examples currently), not by the mean-similarity technique itself.
 
+## Day 5: world building and world state (in progress, branch `day5-world-state`)
+
+- **Things are state.**
+  - The scene tracker also returns `objects`: up to 6 notable things the narration describes at Kael's location, as name (1-3 words, article dropped) + detail. No guessing, unlike `doing`/`situation`.
+  - `apply_scene_update()` keeps one only if its head noun appears in the narration, and stores it as an `Item` node `AT` the current place (`world.add_item()`, no duplicate names per place).
+  - `world.items_at(place)`; `scene_block()` lists `Things here:`; the classic brief does not.
+  - The tracker gate (`scene_may_have_changed`) also opens on look/search/examine turns (`_LOOK`), where the DM describes a place's things.
+- **Props drift check** `no_foreign_items` (checks.py, every scenario that records `_items`): an item AT a place other than here and the place just left (`_prev_location`) whose head noun shows up in this narration, unless the player names it or a thing here has the same head. `_GENERIC_ITEM_HEADS` (door, table, fire, lantern...) are skipped. On the playthrough-2 ridge narration it flags "herring barrel (at Borin's farm)". Place names are not checked here (views of other places are fine).
+- Scenario `props`: Red Griffin -> cooper's workshop -> shrine in the woods -> river ford, looking around at each; rest until dawn; recall. Run with `DM_BRIEF=classic` and `=timeline`.
+- **Item quality** (`apply_scene_update`):
+  - not things: `_NOT_THINGS` (smells, light, weather, sounds, water, dust...) and the place's own name. The first props run stored "coppery scent", "orange glow", "sky", "river ford".
+  - one item per kind per place (`_item_head`: "smooth stones" then "stone" then "flat stone" were three items).
+  - at most `MAX_ITEMS_PER_PLACE` (10). It had reached 17.
+- **The DM-brief decision (Nov 29).** props 3 runs per brief:
+  - Run 1: the old brief had **no time at all**, so after "rest until dawn" the DM said "dusk ... full dark now" 3/3 (`recall` 0/3), while the timeline brief, with its `Time:` line, got 3/3.
+  - So `context_brief()` now has `TIME:` (the world clock) and `THINGS HERE:` (items AT Kael's place). Every agent reads it.
+  - Rerun: `recall` 3/3 with both briefs, and every deterministic check is level (`no_foreign_items` 22-23/24 and, re-scored with the tightened check, 0 flags for both; `location` 8/9 each). `grounded` 44% vs 63% is judge noise.
+  - **Decision: `DM_BRIEF` stays `classic`** (now with TIME + THINGS HERE). The timeline brief gave nothing beyond those two facts.
+  - Props drift turned out ~0 in a 9-turn scenario. The porch barrel came from a long session, so measure in a long playthrough next.
+- `no_foreign_items` matching: the head must match as a whole word (plural ok); other words by their first 4 letters. "streetlamp" matched "stream" and "woodsmoke" matched "woods" with prefix-only matching. Woodland heads (leaves, moss, frost, twig...) were added to `_GENERIC_ITEM_HEADS`.
+
 ## TO DO -- Day 5: world building and world state (user's plan, Nov 27)
 
 - **What other actors do on their own, before and between interactions with Kael.** The timeline log (Day 4) only knows what is recorded as state: Kael's actions (player line), NPC agents' own words, moves/joins/leaves/meetings. Background behaviour exists only as DM prose and never reaches the log. Example from the user: "Bob was drinking a beer with Rose. Both saw Kael leave and followed him. Kael noticed but ignored it." Day 5 should give actors their own activity/whereabouts over time, so these become timeline events with their own witnesses (Kael may or may not perceive them).

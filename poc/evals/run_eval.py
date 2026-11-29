@@ -48,6 +48,7 @@ def run_scenario(turns, use_judge, run_idx, total_runs, setup=None):
         marks = {}
         t0 = time.monotonic()
         retries = 0
+        prev_location = world.location
         while True:
             try:
                 narration, verdict = orchestrator.run_turn(
@@ -69,6 +70,10 @@ def run_scenario(turns, use_judge, run_idx, total_runs, setup=None):
         verdict["_visited"] = list(world.places)
         verdict["_npc_where"] = {n.name: n.location for n in world.npcs.values()}
         verdict["_clock"] = world.clock_text()
+        # Day 5: things by place, and where Kael was before this turn (props drift check).
+        verdict["_prev_location"] = prev_location
+        verdict["_items"] = {p: [world.graph.node(i)["name"] for i in world.items_at(p)]
+                             for p in world.known_places()}
         results = checks.run_checks(turn, narration, verdict, use_judge=use_judge)
         fails = [r["name"] for r in results if r["passed"] is False]
         print(f"  run {run_idx}/{total_runs} {turn.id:<22} {len(narration.split()):>4}w "

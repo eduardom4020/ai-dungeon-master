@@ -302,6 +302,7 @@ Return ONLY a JSON object, matching exactly:
 {"moved": true | false,
  "location": "where Kael is at the END of this turn",
  "situation": "...",
+ "objects": [{"name": "...", "detail": "..."}],
  "characters": [{"name": "...", "present": true | false}, \
 {"name": "...", "present": true | false, "new": true, "persona": "...", "aliases": ["..."], "doing": "..."}]}
 
@@ -335,6 +336,14 @@ words, past tense, e.g. "was mending a fence outside his farm".
 - situation: only if moved is true and location is NOT one of KNOWN \
 PLACES: what the place was like when Kael arrived, under 15 words, e.g. \
 "a cold ridge top with a dead campfire and wolf tracks". Otherwise "".
+- objects: up to 6 notable physical things the NARRATION describes at \
+Kael's location at the END of the turn: furniture, features, props, tracks, \
+signs (e.g. a herring barrel, a split-rail fence, a cracked bell). name: \
+1-3 words, lower case, the thing itself ("herring barrel", not "the barrel \
+of pickled herrings"). detail: where it is or what it is like, under 8 \
+words ("on the porch"), or "". Only things the text says are THERE, never \
+things somewhere else, never people, never what Kael carries. Never guess \
+objects: [] if the narration names none.
 - doing and situation fill gaps in the game's log: take them from the text \
 when it says; if it says nothing, write a short ordinary, plausible guess \
 that fits the text (no magic, no new named people). These two fields are \
@@ -1429,7 +1438,14 @@ def scene_may_have_changed(player_input: str, verdict: dict, npc_line: str,
     return bool(
         player_may_move(player_input, verdict)
         or unknown_names(f"{npc_line or ''}\n{narration}", world)
+        # Day 5: looking around is where the DM describes the things in a
+        # place, so the tracker records them as items.
+        or _LOOK.search(_unquoted(player_input).lower())
     )
+
+
+_LOOK = re.compile(r"\b(?:look|looks|looking|search|searches|searching|examine|examines|inspect|"
+                   r"inspects|scan|scans|study|studies|survey|surveys)\b")
 
 
 def track_scene(world: WorldState, player_input: str, narration: str,
@@ -1466,6 +1482,22 @@ _NOT_NAME_WORDS = {"The", "This", "That", "These", "Those", "Some", "His", "Her"
                    "Woman", "Lady", "Sir", "Mister", "Master"}
 
 
+MAX_ITEMS_PER_PLACE = 10
+_NOT_THINGS = {"scent", "scents", "smell", "smells", "stench", "stink", "odor", "odour", "aroma",
+               "sweat", "glow", "light", "lights", "lamplight", "firelight", "moonlight", "sunlight",
+               "shadow", "shadows", "darkness", "gloom", "air", "breeze", "wind", "mist", "fog",
+               "haze", "sky", "rain", "snow", "cold", "heat", "sound", "sounds", "noise", "hiss",
+               "silence", "echo", "echoes", "eddy", "eddies", "current", "water", "dust", "dirt",
+               "earth", "mud", "smoke", "dusk", "dawn", "night", "snowflake", "snowflakes",
+               "raindrop", "raindrops", "drizzle", "frost", "ice"}
+
+
+def _item_head(name: str) -> str:
+    """The kind of thing, singular: "smooth stones" -> "stone"."""
+    head = name.split()[-1] if name else ""
+    return head[:-1] if head.endswith("s") and not head.endswith("ss") and len(head) > 3 else head
+
+
 def _short_placeholder(text) -> str:
     """A tracker placeholder (doing/situation), cleaned: one line, no
     markdown, at most ~20 words, or "" if empty/none."""
@@ -1497,7 +1529,7 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
     unnamed people the tracker sometimes lists ("overwatch guards"). Only
     ADDS presence: an NPC stops being present when Kael moves away, not
     because the tracker forgot them."""
-    changes = {"moved_to": None, "added": [], "doing": {}, "situation": ""}
+    changes = {"moved_to": None, "added": [], "doing": {}, "situation": "", "objects": []}
     old_location = world.location
     if update.get("moved") is True and allow_move:
         loc = str(update.get("location") or "").strip()
@@ -1554,6 +1586,36 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
             # somewhere else stays there: in play, "Borla's torchlight" in
             # the narration made the tracker put Borla on the road.
             npc.location = world.location
+    # Day 5: the things the narration describes here become Item nodes AT
+    # this place, so the world has content and drift is checkable (a prop
+    # AT another place showing up here). Code checks each one: the name must
+    # appear in the narration (the tracker can't add things the DM never
+    # wrote), and nothing already here is added twice.
+    narration_lower = (source_text or "").lower()
+    place_words = set(re.findall(r"[a-z]+", world.location.lower()))
+    for o in (update.get("objects") or [])[:6]:
+        if not isinstance(o, dict):
+            continue
+        words = [w for w in re.findall(r"[a-z]+", str(o.get("name") or "").lower())
+                 if w not in ("the", "a", "an", "some", "s")]
+        name = " ".join(words[:3])
+        head = words[-1] if words else ""
+        if len(head) < 3 or head not in narration_lower:
+            continue
+        # Not things: smells, light, weather, sounds (props run: "coppery
+        # scent", "orange glow", "mist", "sky"), or the place itself ("river
+        # ford" at the river ford).
+        if head in _NOT_THINGS or set(words) <= place_words:
+            continue
+        # One per kind of thing per place: "smooth stones" then "stone" then
+        # "flat stone" were three items.
+        if any(_item_head(world.graph.node(i)["name"]) == _item_head(name)
+               for i in world.items_at(world.location)):
+            continue
+        if len(world.items_at(world.location)) >= MAX_ITEMS_PER_PLACE:
+            break
+        if world.add_item(name, detail=_short_placeholder(o.get("detail")), by="tracker"):
+            changes["objects"].append(name)
     return changes
 
 
