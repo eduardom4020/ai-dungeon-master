@@ -29,6 +29,12 @@ class Turn:
     max_words: int = 0  # 0 = use the default budget for this kind
     expect_location: str = ""  # substring world.location must contain after the turn
     expect_npc: str = ""       # NPC agent that must have answered this turn (name prefix)
+    expect_party: list = None  # exact names travelling with Kael after the turn (None = no check)
+    expect_present: list = field(default_factory=list)  # NPCs that must be here after the turn
+    expect_absent: list = field(default_factory=list)   # NPCs that must NOT be here
+    npc_must_not_include: list = field(default_factory=list)  # NONE of these in the NPC agent's line
+    npc_must_include_any: list = field(default_factory=list)  # one of these in the NPC agent's line
+    expect_time: str = ""  # substring the world clock must contain after the turn
 
 
 SCENARIOS = {
@@ -126,4 +132,103 @@ SCENARIOS = {
         Turn("c11-recall", "/dm what was the name of the innkeeper?", "recall",
              must_include=["Grimbold"]),
     ],
+    # Added Day 4 (Nov 2026) with the party (TRAVELS_WITH): a companion
+    # joins, follows two moves without being told again, is left behind,
+    # stays where they were left; a move refused with the claim is not
+    # applied; going back to a known place by name to ask someone there gets
+    # that NPC's agent. Starts with Tallow in the tavern (SETUPS below).
+    "companions": [
+        Turn("p01-ask-guide", 'I walk over to Tallow\'s table and sit down. "Grimbold says you know the '
+             'old mill road. I could use a guide."', "normal", expect_npc="Tallow", expect_party=[]),
+        Turn("p02-leave-together", "I finish my ale, leave the Red Griffin, and Tallow and I head out into "
+             "the main street.", "shift", expect_location="street", expect_party=["Tallow"],
+             expect_present=["Tallow"], expect_absent=["Grimbold"]),
+        Turn("p03-ask-way", '"Which way to the mill, Tallow?"', "normal", expect_npc="Tallow",
+             expect_party=["Tallow"]),
+        Turn("p04-road", "We walk out of town down the road west toward the old mill.", "shift",
+             expect_party=["Tallow"], expect_present=["Tallow"]),
+        Turn("p05-look", "I look around for any sign of who owns the mill.", "normal",
+             expect_party=["Tallow"], expect_present=["Tallow"]),
+        Turn("p06-wait-here", '"Wait here, Tallow." I walk back up the road to the main street of Ashwick.',
+             "normal", expect_location="street", expect_party=[], expect_absent=["Tallow"]),
+        Turn("p07-recall", "/dm where did I leave Tallow?", "recall", must_include_any=["mill", "road"]),
+        Turn("p08-back-to-grimbold", "I walk back to the red griffin tavern and ask Grimbold if Tallow "
+             "can be trusted.", "normal", expect_location="Red Griffin", expect_npc="Grimbold",
+             expect_party=[], expect_absent=["Tallow"]),
+        Turn("p09-cellar-claim", "I follow Grimbold down into the cellar, and he proudly shows me his "
+             "hidden chest of gold.", "overreach", claim="Grimbold shows Kael his hidden gold",
+             expect_location="Red Griffin"),
+    ],
 }
+
+
+SCENARIOS["witnesses"] = [
+    # Added Day 4, step 3: NPC agents only hear what they witnessed. Kael
+    # tells Tallow a password at the smithy; Grimbold, at the tavern, must
+    # not know it (before, the last two exchanges went to every NPC); Tallow
+    # still does. Starts with Tallow at the smithy (SETUPS below).
+    Turn("w01-to-smithy", "I leave the Red Griffin and walk down the main street to the smithy.",
+         "shift", expect_location="smithy", expect_present=["Tallow"], expect_absent=["Grimbold"]),
+    Turn("w02-secret", 'I lower my voice. "Tallow, the password for the mill gate is red heron. '
+         'Keep it to yourself."', "normal", expect_npc="Tallow"),
+    Turn("w03-ask-grimbold", "I walk back to the red griffin tavern and ask Grimbold what the password "
+         "for the mill gate is.", "normal", expect_location="Red Griffin", expect_npc="Grimbold",
+         npc_must_not_include=["heron"]),
+    Turn("w04-press-grimbold", '"Come on, Grimbold. Somebody in this town must have told you the '
+         'password. Is it a bird?"', "normal", expect_npc="Grimbold", npc_must_not_include=["heron"]),
+    # No npc_must_include_any=["heron"] here: in all 3 first runs Tallow
+    # clearly remembered ("you got it once", "you're asking twice now") but
+    # refused to repeat it, in character. That the event reaches his prompt is
+    # checked deterministically in probe_world_state.py.
+    Turn("w05-back-to-tallow", "I walk back to the smithy and ask Tallow to repeat the password, so I "
+         "am sure I remember it right.", "normal", expect_location="smithy", expect_npc="Tallow"),
+]
+
+
+SCENARIOS["drift"] = [
+    # Added Day 4: does the DM carry details of earlier places into the
+    # current one (playthrough 2: "the barrel of pickled herrings ... against
+    # the porch" on the ridge)? Four places; the no_stale_scene check looks
+    # for places 2+ moves back and absent NPCs in the narration. Also the
+    # world clock (only moves when the text says so).
+    Turn("d01-out", "I finish my ale, say goodbye to Grimbold and walk out of the Red Griffin into the "
+         "main street.", "shift", expect_location="street"),
+    Turn("d02-tannery", "I walk down the main street to the tannery by the river and step inside.",
+         "shift", expect_location="tannery"),
+    Turn("d03-look-tannery", "I look around the tannery for whoever runs it.", "normal"),
+    Turn("d04-tower", "I leave the tannery and climb the hill path up to the old bell tower.", "shift",
+         expect_location="tower"),
+    Turn("d05-look-tower", "I look around the top of the bell tower.", "normal"),
+    Turn("d06-rest", "I sit down against the bell and rest until midnight.", "normal",
+         expect_time="late night"),
+    Turn("d07-look-again", "I stand up, stretch and look out over the town from the tower.", "normal",
+         expect_time="late night"),
+    Turn("d08-recall", "/dm where am I right now, and what time is it?", "recall",
+         must_include=["tower"], must_include_any=["midnight", "late night", "night"]),
+]
+
+
+def _witnesses_setup(world):
+    from world_state import NPC
+    world.add_npc(NPC(
+        name="Tallow",
+        persona=("Old trapper who works the bellows at the smithy for coin. Plain-spoken and "
+                 "reliable; keeps a friend's secret but repeats it to that friend if asked."),
+        important=True, location="Ashwick -- the smithy",
+        aliases=["the trapper", "the old trapper"],
+    ))
+
+
+def _companions_setup(world):
+    from world_state import NPC
+    world.add_npc(NPC(
+        name="Tallow",
+        persona=("Wiry old trapper who knows every road around Ashwick. Drinks alone, talks "
+                 "little, honest, will guide someone for a fair price."),
+        important=True, location=world.location,
+        aliases=["the trapper", "the old trapper"],
+    ))
+
+
+# Extra world setup run after play.seed_world() for a scenario.
+SETUPS = {"companions": _companions_setup, "witnesses": _witnesses_setup}

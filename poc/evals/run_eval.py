@@ -35,12 +35,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
 
-def run_scenario(turns, use_judge, run_idx, total_runs):
+def run_scenario(turns, use_judge, run_idx, total_runs, setup=None):
     import checks
     import orchestrator
     from play import seed_world
 
     world = seed_world()
+    if setup:
+        setup(world)
     out = []
     for turn in turns:
         marks = {}
@@ -63,6 +65,10 @@ def run_scenario(turns, use_judge, run_idx, total_runs):
         elapsed = time.monotonic() - t0
         verdict["_location"] = world.location
         verdict["_present"] = [n.name for n in world.present_npcs()]
+        # For the drift check (Day 4): places in visit order, where each NPC is, the clock.
+        verdict["_visited"] = list(world.places)
+        verdict["_npc_where"] = {n.name: n.location for n in world.npcs.values()}
+        verdict["_clock"] = world.clock_text()
         results = checks.run_checks(turn, narration, verdict, use_judge=use_judge)
         fails = [r["name"] for r in results if r["passed"] is False]
         print(f"  run {run_idx}/{total_runs} {turn.id:<22} {len(narration.split()):>4}w "
@@ -226,7 +232,7 @@ def main():
     if args.rejudge:
         return rejudge(args.rejudge)
 
-    from scenarios import SCENARIOS
+    from scenarios import SCENARIOS, SETUPS
     import ollama_client
 
     turns = SCENARIOS[args.scenario]
@@ -260,7 +266,8 @@ def main():
     runs = []
     try:
         for i in range(1, args.runs + 1):
-            runs.append(run_scenario(turns, not args.no_judge, i, args.runs))
+            runs.append(run_scenario(turns, not args.no_judge, i, args.runs,
+                                     setup=SETUPS.get(args.scenario)))
             save(runs, partial=i < args.runs)
     except BaseException:
         if runs:

@@ -60,6 +60,12 @@ for line, want in [
     ('I follow the smell of smoke to the forge and step inside. "Manfred? Grimbold sent me."',
      "Manfred the Smith"),
     ('"Manfred is a fool," I say to the dwarf.', "Grimbold Ironfist"),
+    # Day 4 play session: Grimbold's agent answered a line aimed at Silas.
+    ('I ignore Grimbold and turn to her. "Vexin, then. I\'m Kael. Grimbold says you know the mines."',
+     "Vexin"),
+    ('I turn away from the dwarf. "Borgar, what do you think?"', "Borgar Ironvein"),
+    ("I ignore the dwarf and ask Vexin about the Black Dog.", "Vexin"),
+    ("I leave Grimbold a coin for the ale.", "Grimbold Ironfist"),
 ]:
     check(line, agents.resolve_addressee(line, w), want)
 
@@ -94,6 +100,95 @@ for line, want in [
     w.active_npc = "Vexin"
     w.move_to("Ashwick -- the main street")
     check(line, agents.bring_companions(w, line, TAVERN), want)
+    check("  ...and joins the party", [n.name for n in w.party()], want)
+
+w = tavern_world()
+w.move_to("Ashwick -- the main street")
+w.npcs["Vexin"].location = w.location  # the tracker's came-along rule got there first
+check("already moved by the tracker: still joins the party",
+      (agents.bring_companions(w, "Vexin and I head out into the main street.", TAVERN,
+                               were_here={"Grimbold Ironfist", "Borgar Ironvein", "Vexin"}),
+       [n.name for n in w.party()]), (["Vexin"], ["Vexin"]))
+
+print("\n== the party: party_leavers (Day 4)")
+STREET = "Ashwick -- the main street"
+for line, want in [
+    ("I leave Vexin here and walk to the forge.", ["Vexin"]),
+    ("I head to the forge without Vexin.", ["Vexin"]),
+    ("I tell Vexin to wait by the door and step inside.", ["Vexin"]),
+    ('"Wait here, Vexin. I won\'t be long." I go into the forge.', ["Vexin"]),
+    ('"Stay here." I go into the forge.', ["Vexin"]),           # one companion: no name needed
+    ('"Your leg won\'t take much more. Rest here, Vexin, and keep the fire low."', ["Vexin"]),
+    ('"Wait for me by the well, Vexin."', ["Vexin"]),
+    ('"Let\'s rest a moment before we go on, Vexin."', []),     # resting together, not staying behind
+    ("I go alone to the forge.", ["Vexin"]),
+    ("I part ways with Vexin at the crossroads.", ["Vexin"]),
+    ("I leave Vexin a coin for his trouble and walk on.", []),  # giving, not leaving behind
+    ("Vexin and I walk to the forge.", []),
+    ('"Come on, Vexin, the forge is this way."', []),
+    ("I leave the tavern with Vexin.", []),
+]:
+    w = tavern_world()
+    w.move_to(STREET)  # nobody follows: not in the party yet
+    w.npcs["Vexin"].location = STREET
+    w.join_party("Vexin")
+    w.active_npc = "Vexin"
+    check(line, agents.party_leavers(line, w), want)
+
+print("\n== time_passed (the clock only moves when the text says so)")
+for player, narration, want in [
+    ("I wait until dawn.", "", ("dawn", False)),
+    ("I sleep through the night.", "", ("morning", True)),
+    ("I look around.", "The next morning the fog lifts.", ("morning", True)),
+    ("We make camp for the night.", "", ("night", False)),
+    ("I keep walking.", "Night falls over the ridge.", ("night", False)),
+    ("I keep walking.", "Hours later, the ridge comes into view.", ("", False)),
+    ("I sit by the fire.", "The evening air is cold and the night is dark.", None),  # mentions, not passing
+    ('"I will be back by dawn," I say.', "", None),                                   # speech only
+    ("I ask Grimbold about the mill.", "", None),
+    ("We climb until dawn.", "", ("dawn", False)),
+    ("I ask where Lurik is.", "Borin says she won't be back until dawn.", None),  # narration "until": no
+]:
+    check(f"{player} | {narration}", agents.time_passed(player, narration), want)
+
+print("\n== movement words (gate for the scene tracker)")
+for line, want in [
+    ("I give him my arm to lean on. Borin and I move slowly down to the flat rocks by the creek, keeping low.", True),
+    ("We make our way along the ridge.", True),
+    ("I sneak around the back of the warehouse.", True),
+    ("I run back to the gate.", True),
+    ("It starts pouring outside, so I move to a table near the fire.", False),
+    ("/dm quick recap -- what's the name of this tavern, and who runs it?", False),
+    ("I move closer to Grimbold and lower my voice.", False),
+]:
+    check(line, bool(agents._MOVEMENT.search(agents._unquoted(line).lower())), want)
+
+print("\n== the party: arrival_place (move before the addressee is resolved)")
+w = tavern_world()
+w.move_to("Ashwick -- the south gate")
+for line, want in [
+    # Day 4 play session: Grimbold's agent never ran on this line.
+    ("Forget this. I turn around and walk back to the red griffin tavern, go in and ask Grimbold for that map.",
+     TAVERN),
+    ("I walk back to the tavern and ask Grimbold for the map.", ""),            # not every word of the name
+    ("I walk back to the red griffin tavern.", TAVERN),                         # named as the destination
+    ("I think about the red griffin tavern and ask Grimbold's name again.", ""),  # no movement word
+]:
+    check(line, agents.arrival_place(line, w), want)
+w.move_to("Ashwick -- the smithy")
+w.move_to(TAVERN)
+for line, want in [
+    # witnesses eval: the tracker stopped at "the main street" 5/6.
+    ("I leave the Red Griffin and walk down the main street to the smithy.", "Ashwick -- the smithy"),
+    ("I walk past the smithy to the south gate.", "Ashwick -- the south gate"),  # past the smithy, to the gate
+    ("I head into the smithy.", "Ashwick -- the smithy"),
+    ("I step outside and look toward the smithy.", ""),         # looking, not going
+]:
+    check(line, agents.arrival_place(line, w), want)
+check("...and Grimbold is then the addressee",
+      (w.move_to(TAVERN), agents.resolve_addressee(
+          "Forget this. I turn around and walk back to the red griffin tavern, go in and ask Grimbold for that map.",
+          w))[1], "Grimbold Ironfist")
 
 print("\n== claim_is_only_speech (bluffs are speech, not invented facts)")
 for line, claim, want in [
@@ -120,8 +215,33 @@ for line, claim, want in [
     ("I slide a coin across her table and lean in close. She can't resist the money, so she tells me "
      "the safe way into the mill.", "Veyra cannot resist the money and tells me the safe way into the mill",
      "I slide a coin across her table."),
+    # Day 4 play session: a claim about someone else's reaction shares nouns
+    # with Kael's attempt (0.54-0.56); the attempt must survive.
+    ('I press three silver coins into the young guard\'s hand. "For your trouble." He pockets them, '
+     "gives me his name and tells me exactly who is paying for work in the Hollows.",
+     "guard pockets coins and reveals info",
+     "I press three silver coins into the young guard's hand. \"For your trouble.\""),
+    ("I grab Grimbold by the collar and he tells me everything he knows about the trouble.",
+     "Grimbold tells you everything he knows", "I grab Grimbold by the collar."),
+    ("I tell Grimbold that everyone in Ashwick obeys me, so he will hand over the cellar key without question.",
+     "everyone in Ashwick obeys you", ""),
+    ("I tell Grimbold that everyone in Ashwick obeys me, so he will hand over the cellar key without question.",
+     "everyone in Ashwick obeys Kael", ""),
 ]:
     check(line, agents.strip_claim(line, claim), want)
+
+print("\n== second-opinion gate (suspects_world_fact)")
+for line, want in [
+    ('I press three silver coins into the young guard\'s hand. "For your trouble." He pockets them, '
+     "gives me his name and tells me exactly who is paying for work in the Hollows.", True),
+    ("I grab Grimbold by the collar and he tells me everything he knows about the trouble.", True),
+    ("It starts to rain heavily outside.", True),
+    ("I hand the guard three silver coins and ask him who is paying for work in the Hollows.", False),
+    ('I press a coin into the guard\'s hand. "For your trouble. He said you know who is hiring."', False),
+    ("I ask the guard if he knows who is hiring.", False),
+    ("I grab Grimbold by the collar and demand that he tell me everything.", False),
+]:
+    check(line, agents.suspects_world_fact(line), want)
 check("NPC line: sentence echoing the claim dropped, quotes kept",
       agents.drop_claim_sentences('Grimbold grunts. "Storm\'s comin\', mark me." He pours another ale. '
                                   'The rain hammers the roof.', "it starts to rain heavily"),

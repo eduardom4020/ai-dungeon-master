@@ -6,6 +6,7 @@ intentionally not tuned yet. Revisit once we're testing against real play
 sessions, per the plan to defer that tuning until it's needed.
 """
 import json
+import os
 import re
 import urllib.error
 
@@ -14,6 +15,67 @@ from sentence_transformers import SentenceTransformer, util
 
 from ollama_client import chat
 from world_state import WorldState, NPC
+
+# Which world context the DM narrates from (Day 4): "classic" = the flat
+# context_brief() with the last 6 exchanges verbatim; "timeline" = the
+# graph-built WorldState.dm_brief() (timeline log + current scene last).
+# Override per run with the DM_BRIEF environment variable, to measure one
+# against the other. The Referee, tracker and worldbuilder keep the classic brief.
+DM_BRIEF = os.environ.get("DM_BRIEF", "classic")
+
+
+def dm_world_context(world: "WorldState") -> str:
+    return world.dm_brief() if DM_BRIEF == "timeline" else world.context_brief()
+
+
+# When the player or the narration says time passed (rule chosen by the user:
+# never invent time). Returns (part_of_day or "", next_day).
+_TIME_WORDS = {"dawn": "dawn", "sunrise": "dawn", "daybreak": "dawn", "first light": "dawn",
+               "morning": "morning", "midday": "midday", "noon": "midday",
+               "afternoon": "afternoon", "dusk": "evening", "sunset": "evening",
+               "evening": "evening", "nightfall": "night", "night": "night",
+               "midnight": "late night"}
+_TW = "|".join(sorted((re.escape(w) for w in _TIME_WORDS), key=len, reverse=True))
+_NEXT_DAY = re.compile(rf"\b(?:the\s+)?(?:next|following)\s+({_TW}|day)\b"
+                       rf"|\bsleep(?:s|ing)?\s+(?:through\s+the\s+night|until\s+({_TW}))\b")
+_UNTIL = re.compile(rf"\b(?:wait|waits|waiting|rest|rests|resting|sleep|sleeps|sleeping|camp|camps|"
+                    rf"stay|stays|hide|hides|keep watch)\b[^.!?]{{0,40}}?\b(?:until|till|for)\s+"
+                    rf"(?:the\s+)?({_TW})\b")
+_PASSES = re.compile(rf"\b(dawn breaks|the sun (?:rises|comes up)|night falls|darkness falls|"
+                     rf"the sun sets|by ({_TW})|as ({_TW}) (?:falls|comes|breaks))\b"
+                     rf"|\b(hours later|hours pass|an hour later|some hours later)\b")
+
+
+def time_passed(player_input: str, narration: str):
+    """(part, next_day) if the player's line or the narration explicitly says
+    time moved on ("I wait until dawn", "the next morning", "night falls",
+    "hours later" -> ("", False), i.e. one step on); None if it doesn't."""
+    player = _unquoted(player_input).lower()
+    # The player's own action: anything "until dawn" ("We climb until dawn").
+    # Not in the narration, where "he'll be gone until dawn" says nothing.
+    m = re.search(rf"\b(?:until|till)\s+(?:the\s+)?({_TW})\b", player)
+    if m and not _NEXT_DAY.search(player):
+        return _TIME_WORDS[m.group(1)], False
+    for text in (player, (narration or "").lower()):
+        m = _NEXT_DAY.search(text)
+        if m:
+            word = m.group(1) or m.group(2) or "morning"
+            return _TIME_WORDS.get(word, "morning"), True
+        m = _UNTIL.search(text)
+        if m:
+            return _TIME_WORDS[m.group(1)], False
+        m = _PASSES.search(text)
+        if m:
+            if m.group(4):
+                return "", False  # "hours later": one step on
+            phrase = m.group(1)
+            word = m.group(2) or m.group(3) or next(
+                (v for k, v in (("dawn", "dawn"), ("rises", "dawn"), ("comes up", "dawn"),
+                                ("night", "night"), ("darkness", "night"), ("sets", "evening"))
+                 if k in phrase), "")
+            return _TIME_WORDS.get(word, word), False
+    return None
+
 
 RULES_OPTIONS = {"temperature": 0.3, "top_p": 0.9}
 DM_OPTIONS = {"temperature": 0.85, "top_p": 0.95}
@@ -239,8 +301,9 @@ the PLAYER, NPC LINE and NARRATION texts actually say; never invent.
 Return ONLY a JSON object, matching exactly:
 {"moved": true | false,
  "location": "where Kael is at the END of this turn",
+ "situation": "...",
  "characters": [{"name": "...", "present": true | false}, \
-{"name": "...", "present": true | false, "new": true, "persona": "...", "aliases": ["..."]}]}
+{"name": "...", "present": true | false, "new": true, "persona": "...", "aliases": ["..."], "doing": "..."}]}
 
 - moved: true only if Kael physically left the place in CURRENT LOCATION \
 for a different building, street, or area (walked out of a building, \
@@ -266,7 +329,16 @@ mentioned, or stayed behind when Kael left.
 (one short sentence on who they are and how they behave, from the text \
 only) and "aliases" (up to 3 short ways the player might refer to them \
 without the name, from the text, e.g. "the dwarf", "the big man"; [] if \
-none).
+none) and "doing": what they were doing when Kael met them or, if only \
+mentioned, what is said about where they are or what they do -- under 15 \
+words, past tense, e.g. "was mending a fence outside his farm".
+- situation: only if moved is true and location is NOT one of KNOWN \
+PLACES: what the place was like when Kael arrived, under 15 words, e.g. \
+"a cold ridge top with a dead campfire and wolf tracks". Otherwise "".
+- doing and situation fill gaps in the game's log: take them from the text \
+when it says; if it says nothing, write a short ordinary, plausible guess \
+that fits the text (no magic, no new named people). These two fields are \
+the ONLY place where a guess is allowed.
 """
 
 
@@ -329,12 +401,25 @@ _ADDRESS_CUE = re.compile(
     r"lean(?:s)?(?: in)? (?:toward|towards|closer to)|nod(?:s)? to|wave(?:s)? to|"
     r"face|faces|facing|grab(?:s)?|push(?:es)?|shove(?:s)?)\b"
 )
+# Turning away from someone (resolve_addressee). Not "leave": "I leave
+# Grimbold a coin" is giving him something.
+_DISMISS = re.compile(
+    r"\b(?:ignor(?:e|es|ing)|(?:turn|turns|turning|walk|walks|step|steps|move|moves)\s+away\s+from|"
+    r"wav(?:e|es|ing)\s+off|brush(?:es|ing)?\s+off)\s+(?:the\s+|old\s+)?$")
 # Leaving or arriving somewhere: one of the cheap signals that the scene
 # tracker should look at this turn (see scene_may_have_changed).
 _MOVEMENT = re.compile(
     r"\b(?:leave|leaves|leaving|left|exit|exits|head|heads|heading|go|goes|going|"
     r"walk|walks|walking|enter|enters|step|steps|arrive|arrives|follow|follows|"
-    r"travel|ride|rides|climb|climbs|descend|descends|return|returns|cross|crosses)\b"
+    r"travel|ride|rides|climb|climbs|descend|descends|return|returns|cross|crosses|"
+    # Playthrough 2: "Borin and I move slowly down to the flat rocks by the
+    # creek" never reached the tracker, so nobody moved. move/run only with a
+    # direction ("I move to a table near the fire" and "who runs it" are not
+    # travel).
+    r"(?:move|moves|moving|run|runs|running)\s+(?:\w+ly\s+)?(?:on|down|up|along|out|off|toward|towards|"
+    r"through|across|into|ahead|forward|back|away|over)|"
+    r"sneak|sneaks|creep|creeps|limp|limps|march|marches|wander|wanders|"
+    r"make (?:my|our) way|makes? (?:his|her|their) way|set (?:off|out)|press on|push on)\b"
 )
 _EMBED_MODEL_NAME = "all-MiniLM-L6-v2"
 # Minimum (mean-simple-sim - mean-complex-sim) margin to call it SIMPLE.
@@ -546,7 +631,11 @@ def resolve_addressee(player_input: str, world: WorldState):
     if not here:
         return None
     outside = _unquoted(player_input).lower()
-    hits = [(p, n) for n in here for p in _mention_positions(outside, n)]
+    # Someone named right after a dismissive verb is not being addressed:
+    # in play, 'I ignore Grimbold and turn to her. "Silas, then..."' went to
+    # Grimbold's agent (his name was the only mention outside the quote).
+    hits = [(p, n) for n in here for p in _mention_positions(outside, n)
+            if not _DISMISS.search(outside[:p])]
     if hits:
         # Negated cues don't count ("I don't answer Vexin yet. I ... ask
         # Grimbold" went to Vexin in play), and of several cued names the
@@ -810,9 +899,18 @@ def suspects_world_fact(player_input: str) -> bool:
     """Same cheap signals as the looks_simple() tripwire: no first-person
     subject (reads like a statement about the world) or a 'suddenly / storms
     in' style marker. Used to decide when a second, narrower look is worth
-    its extra call."""
+    its extra call.
+
+    Also when, outside quotes, someone else is the subject of a clause: the
+    player decides what another character does. Day 4 play session: "I press
+    three silver coins into the young guard's hand. He pockets them, gives me
+    his name and tells me exactly who is paying" was left unflagged by the
+    Referee 3/3 (it ruled `partial` but saw no overstep), and the first-person
+    opening kept it away from this check. On all scripted lines this adds
+    only the overreach turns."""
     text = player_input.lower().strip()
-    return not _FIRST_PERSON.search(text) or bool(_WORLD_FACT_MARKERS.search(text))
+    return (not _FIRST_PERSON.search(text) or bool(_WORLD_FACT_MARKERS.search(text))
+            or bool(_OTHER_SUBJECT.search(_unquoted(text))))
 
 
 def check_world_claim(player_input: str):
@@ -879,6 +977,26 @@ def claim_is_only_speech(player_input: str, assertion: str) -> bool:
 # narration's closest sentence on good turns is 0.22).
 CLAIM_SENTENCE_SIM = 0.40   # narration/NPC sentences at or above this are dropped
 CLAIM_FRAGMENT_SIM = 0.50   # player-line fragments at or above this are removed
+# ... unless the claim is about someone ELSE's reaction ("guard pockets coins
+# and reveals info"): Kael's own attempt shares its nouns and scored 0.54-0.56
+# ("I press three silver coins into the young guard's hand", "I grab Grimbold
+# by the collar"), so the attempt was lost and "yes" played only the speech.
+# A near-copy of the claim ("I tell Grimbold that everyone obeys me", 0.71)
+# still goes.
+CLAIM_FRAGMENT_SIM_OTHER = 0.65
+_KAEL_SUBJECT = re.compile(r"^\W*(?:you|your|you're|i|i'm|my|kael|kael's|the player|player)\b",
+                           re.IGNORECASE)
+# Perceiving or finding someone/something is how a player invents it ("On the
+# corner I spot my old army friend, Sergeant Hale"), and telling an NPC the
+# claim restates it ("I tell Grimbold that everyone in Ashwick obeys me", with
+# the claim worded "everyone in Ashwick obeys Kael": kept at 0.65, the obey
+# overreach became a question instead of Grimbold refusing in character).
+# Those fragments keep the strict limit even when the claim's subject is
+# someone else.
+_PERCEIVE = re.compile(r"\b(?:i|we)\s+(?:spot|spots|see|saw|notice|noticed|find|found|discover|"
+                       r"discovered|meet|met|recogni[sz]e|hear|heard|run into|bump into|"
+                       r"tell|told|say|said|inform|assure|announce|declare|boast|claim|insist|remind)\b",
+                       re.IGNORECASE)
 # "we" counts: Kael acting with a companion ("so we walk straight in" was lost).
 _FIRST_PERSON_START = re.compile(r"^(?:[\w'’-]+\s+){0,3}(?:i|i'm|i've|i'll|i'd|my|we|we're|our)\b",
                                  re.IGNORECASE)
@@ -903,6 +1021,7 @@ def strip_claim(player_input: str, assertion: str) -> str:
     "Three armed men storm in. I draw my sword and ... intimidate all three"
     -> "I draw my sword." ; "It starts to rain heavily outside." -> ""."""
     sim = _claim_similarity(assertion)
+    about_kael = bool(_KAEL_SUBJECT.match(assertion))
     keep = []
     for frag in re.split(r"[.!?;]+\s*|,\s*(?:and\s+|so\s+|then\s+|but\s+)?|\s+(?:and|so|then|but)\s+",
                          _unquoted(player_input)):
@@ -911,7 +1030,8 @@ def strip_claim(player_input: str, assertion: str) -> str:
             continue  # someone or something else is the subject: not the player's to decide
         if _SUBORDINATE_START.match(frag):
             continue  # "While I was talking to Grimbold" sets the time, it isn't an action
-        if sim(frag) >= CLAIM_FRAGMENT_SIM:
+        strict = about_kael or _PERCEIVE.search(frag)
+        if sim(frag) >= (CLAIM_FRAGMENT_SIM if strict else CLAIM_FRAGMENT_SIM_OTHER):
             continue
         keep.append(frag[0].upper() + frag[1:] + ".")
     keep += [f'"{q}"' for q in _quoted_parts(player_input) if q]
@@ -1020,8 +1140,11 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str) -> str:
     # exchanges (trimmed) -- enough to answer in context without the cost of
     # the full world brief.
     others = [n.name for n in world.present_npcs() if n.name != npc.name]
+    # Only what THIS NPC witnessed (Day 4, step 3): the last two exchanges of
+    # the whole story used to go to every NPC, so a secret Kael told Tallow
+    # at the smithy was in Grimbold's prompt at the tavern.
     recent = "\n".join(
-        f"  Player: {p}\n  DM: {d[:400]}" for p, d in world.recent_history[-2:]
+        f"  Player: {p}\n  DM: {d[:400]}" for p, d in world.events_known_by(npc, last=2)
     ) or "  (nothing yet)"
     # Without this, each NPC agent guessed about the others: Grimbold's agent
     # named "Old Man Harlow", then Veyra's and Borla's agents called Harlow
@@ -1274,7 +1397,7 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
     else:
         player_block = f"PLAYER: {player_input}"
     user_content = (
-        f"WORLD CONTEXT:\n{world.context_brief()}\n\n{ruling_block}{npc_block}{lore_block}\n\n"
+        f"WORLD CONTEXT:\n{dm_world_context(world)}\n\n{ruling_block}{npc_block}{lore_block}\n\n"
         f"{player_block}\n\n{length_block}"
     )
     messages = [
@@ -1343,6 +1466,16 @@ _NOT_NAME_WORDS = {"The", "This", "That", "These", "Those", "Some", "His", "Her"
                    "Woman", "Lady", "Sir", "Mister", "Master"}
 
 
+def _short_placeholder(text) -> str:
+    """A tracker placeholder (doing/situation), cleaned: one line, no
+    markdown, at most ~20 words, or "" if empty/none."""
+    text = re.sub(r"[*_`]", "", str(text or "")).strip().strip('"').rstrip(".")
+    if text.lower() in ("", "none", "n/a", "unknown"):
+        return ""
+    words = text.split()
+    return " ".join(words[:20])
+
+
 def _place_key(name: str) -> str:
     return " ".join(re.findall(r"[a-z]+", name.lower()))
 
@@ -1364,7 +1497,7 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
     unnamed people the tracker sometimes lists ("overwatch guards"). Only
     ADDS presence: an NPC stops being present when Kael moves away, not
     because the tracker forgot them."""
-    changes = {"moved_to": None, "added": []}
+    changes = {"moved_to": None, "added": [], "doing": {}, "situation": ""}
     old_location = world.location
     if update.get("moved") is True and allow_move:
         loc = str(update.get("location") or "").strip()
@@ -1373,9 +1506,16 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
         # A spot nested inside the current place ("<current> -- pit's mouth")
         # is not a move: it would strand the NPCs who are here.
         if loc and new != cur and not new.startswith(cur):
-            loc = next((p for p in world.known_places() if _place_key(p) == new), loc)
+            known = next((p for p in world.known_places() if _place_key(p) == new), "")
+            loc = known or loc
             world.move_to(loc)
             changes["moved_to"] = loc
+            # Placeholder for the log (Day 4 stopgap, see TO DO Day 5): what a
+            # NEW place was like on arrival.
+            situation = _short_placeholder(update.get("situation"))
+            if situation and not known:
+                world.graph.node(world.place_id(loc))["situation"] = situation
+                changes["situation"] = situation
     excluded = set(re.findall(r"[a-z]+", exclude_from.lower()))
     for c in update.get("characters") or []:
         if not isinstance(c, dict):
@@ -1402,6 +1542,11 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
                 location=world.location if present else "", aliases=aliases,
             ))
             changes["added"].append(name)
+            # Placeholder for the log: what they were doing when met.
+            doing = _short_placeholder(c.get("doing"))
+            if doing:
+                world.graph.node(world.npcs[name].id)["intro"] = doing
+                changes["doing"][name] = doing
         elif present and (npc.location == "" or
                           (changes["moved_to"] and npc.location == old_location)):
             # Only someone with unknown whereabouts, or a companion who was
@@ -1412,7 +1557,8 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
     return changes
 
 
-def bring_companions(world: WorldState, player_input: str, old_location: str) -> list:
+def bring_companions(world: WorldState, player_input: str, old_location: str,
+                     were_here=None) -> list:
     """After a move, NPCs the PLAYER says they go with come along ("I follow
     him out", "with Vexin", "Vexin and I"). The player's own words beat the
     tracker here: in play it left Vexin in the tavern 3/3 times although Kael
@@ -1420,20 +1566,168 @@ def bring_companions(world: WorldState, player_input: str, old_location: str) ->
     text = _unquoted(player_input).lower()
     moved = []
     for npc in world.npcs.values():
-        if npc.location != old_location or not npc.important:
+        # were_here: who was with Kael when the turn started. The tracker may
+        # already have moved them (its came-along rule), and then they never
+        # joined the party (companions eval, Day 4: Tallow walked out with
+        # Kael but stopped following on the next move).
+        was_here = (npc.name in were_here) if were_here is not None else npc.location == old_location
+        if not was_here or not npc.important:
             continue
-        refs = [re.escape(t) for t in npc.name_tokens()] + [
-            re.escape(re.sub(r"^(?:the|a|an)\s+", "", a.lower())) for a in npc.aliases]
-        if npc.name == world.active_npc:
-            refs += ["him", "her", "them"]
-        if not refs:
-            continue
-        ref = "(?:" + "|".join(refs) + ")"
-        if re.search(rf"\b(?:follow(?:s|ing)?|with|alongside|accompan\w+)\s+(?:the\s+)?{ref}\b", text) \
-                or re.search(rf"\b{ref}\s+and\s+i\b|\bi\s+and\s+{ref}\b", text):
+        ref = _npc_ref(npc, world)
+        if ref and (re.search(rf"\b(?:follow(?:s|ing)?|with|alongside|accompan\w+)\s+(?:the\s+)?{ref}\b", text)
+                    or re.search(rf"\b{ref}\s+and\s+i\b|\bi\s+and\s+{ref}\b", text)):
             npc.location = world.location
+            # Day 4: they now travel with Kael until left behind (before,
+            # a companion followed only on the move where the player said so).
+            world.join_party(npc.name, by="player")
             moved.append(npc.name)
     return moved
+
+
+def _names(names) -> str:
+    names = list(names)
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
+def _trim_sentences(text: str, max_chars: int = 220) -> str:
+    text = " ".join(str(text).split())
+    if len(text) <= max_chars:
+        return text
+    cut = text[:max_chars]
+    end = max(cut.rfind(". "), cut.rfind('." '), cut.rfind("! "), cut.rfind("? "))
+    return (cut[:end + 1] if end > 60 else cut.rstrip() + "...")
+
+
+def log_turn(world: WorldState, *, action: str, npc_name: str, npc_line: str,
+             start_location: str, were_here: set, left_behind: list, party_before: set,
+             scene_update: dict, narration: str):
+    """Write this turn into the timeline log (Day 4), built from what the
+    code already knows, not from the narration: Kael's action (the player's
+    words, refused claim already stripped), the NPC agent's own line, who
+    was left behind / joined, the move, the time passing, who was met. Each
+    line is stamped with the full date and place and KNOWN by its witnesses.
+    Placeholders from the tracker (what a new character was doing, what a
+    new place was like) fill the gaps (stopgap until Day 5)."""
+    here_now = {n.name for n in world.present_npcs()}
+    end_location = world.location
+    moved = end_location != start_location
+    w_start = sorted(were_here)
+    if action:
+        world.log(f'Kael (in the player\'s words): "{_trim_sentences(action)}"', w_start, start_location)
+    if npc_line:
+        world.log(f"{npc_name}: {_trim_sentences(npc_line)}", w_start, start_location)
+    if left_behind:
+        world.log(f"Kael left {_names(left_behind)} behind.", w_start, start_location)
+    party_now = [n.name for n in world.party()]
+    joined = [n for n in party_now if n not in party_before]
+    if joined:
+        world.log(f"{_names(joined)} joined Kael and travel with him now.", w_start, start_location)
+    company = [n for n in party_now if world.npcs[n].location == end_location]
+    who = "Kael" + (f" and {_names(company)}" if company else "")
+    if moved:
+        world.log(f"{who} left for {end_location}.", w_start, start_location)
+    passed = time_passed(action, narration)
+    if passed is not None:
+        before = world.clock_text()
+        world.advance_clock(*passed)
+        if world.clock_text() != before:
+            world.log(f"Time passed: it is now {world.clock['part']}.", sorted(here_now), end_location)
+    if moved:
+        situation = (scene_update or {}).get("situation") or ""
+        world.log(f"{who} arrived." + (f" The place: {situation}." if situation else ""),
+                  sorted(here_now), end_location)
+    doings = (scene_update or {}).get("doing") or {}
+    for name in (scene_update or {}).get("added") or []:
+        npc, doing = world.npcs.get(name), doings.get(name, "")
+        if npc is None:
+            continue
+        if world.is_present(npc):
+            world.log(f"Kael met {name}" + (f", who {doing}." if doing else "."),
+                      sorted(here_now), end_location)
+        else:
+            world.log(f"{name} was mentioned" + (f": {doing}." if doing else "."), w_start, start_location)
+
+
+def _npc_ref(npc: NPC, world: WorldState) -> str:
+    """Regex alternation for the ways the player can refer to this NPC:
+    name parts, aliases without the article, and pronouns if active."""
+    refs = [re.escape(t) for t in npc.name_tokens()] + [
+        re.escape(re.sub(r"^(?:the|a|an)\s+", "", a.lower())) for a in npc.aliases]
+    if npc.name == world.active_npc:
+        refs += ["him", "her", "them"]
+    return "(?:" + "|".join(refs) + ")" if refs else ""
+
+
+def party_leavers(player_input: str, world: WorldState) -> list:
+    """Companions the player leaves behind this turn: "I leave Silas here",
+    "without Silas", "I tell Silas to wait", "part ways with Silas", "Silas
+    stays", "I go alone", or a quoted "Wait here, Silas." (also with no name
+    when only one companion is around). Deterministic: Kael's own choice."""
+    party = [n for n in world.party() if world.is_present(n)]
+    if not party:
+        return []
+    text = _unquoted(player_input).lower()
+    if re.search(r"\b(?:go|goes|going|head|heads|heading|set off|leave|leaves|continue|walk|ride)\s+"
+                 r"(?:on\s+)?(?:alone|by myself)\b|\bon my own\b", text):
+        return [n.name for n in party]
+    out = []
+    for npc in party:
+        ref = _npc_ref(npc, world)
+        if ref and re.search(
+                rf"\bleav(?:e|es|ing)\s+(?:the\s+)?{ref}\s+(?:here|behind|alone|at|in|with|by|to)\b"
+                rf"|\bwithout\s+(?:the\s+)?{ref}\b"
+                rf"|\b(?:tell|tells|ask|asks)\s+(?:the\s+)?{ref}\s+to\s+(?:wait|stay|remain|go home|head home|keep watch)\b"
+                rf"|\bpart(?:s|ing)?\s+ways\s+with\s+(?:the\s+)?{ref}\b"
+                rf"|\b(?:say|says|bid|bids)\s+(?:goodbye|farewell)\s+to\s+(?:the\s+)?{ref}\b"
+                rf"|\b{ref}\s+(?:stays|waits|remains)\b", text):
+            out.append(npc.name)
+    for quote in _quoted_parts(player_input):
+        q = quote.lower()
+        # "rest" + "wait for me": playthrough 2 ("Rest here, Borin, and keep
+        # the fire low.") left Borin in the party.
+        if not re.search(r"\b(?:wait|stay|remain|rest)\s+(?:here|behind|outside|with|by)\b"
+                         r"|\bwait for me\b", q):
+            continue
+        named = [n for n in party if any(re.search(rf"\b{re.escape(t)}\b", q) for t in n.name_tokens())]
+        for npc in named or (party if len(party) == 1 else []):
+            if npc.name not in out:
+                out.append(npc.name)
+    return out
+
+
+def arrival_place(player_input: str, world: WorldState) -> str:
+    """A known place the player heads to by name AND where a known NPC they
+    name is: "I walk back to the red griffin tavern ... ask Grimbold". The
+    move is applied before the addressee is resolved, so that NPC's agent
+    answers (in the Day 4 play session the tracker moved Kael only after the
+    narration, so Grimbold was "not here" and his agent never ran). Every
+    distinctive word of the place's name must appear in the line."""
+    text = _unquoted(player_input).lower()
+    if not _MOVEMENT.search(text):
+        return ""
+    words = set(re.findall(r"[a-z]+", text))
+    current = _place_key(world.location)
+    for place in world.known_places():
+        if _place_key(place) == current:
+            continue
+        specific = place.split("--")[-1]
+        key = {w for w in re.findall(r"[a-z]+", specific.lower())
+               if len(w) >= 3 and w not in {"the", "old", "and", "near", "inn"}}
+        if not key or not key <= words:
+            continue
+        if any(n.location == place and n.important and _mention_positions(text, n)
+               for n in world.npcs.values()):
+            return place
+        # The place is the destination: its name right after "to/into/reach/
+        # back to the". witnesses eval: "walk down the main street to the
+        # smithy" stopped at "the main street" 5/6 (the tracker's choice), so
+        # the secret meant for Tallow was told to an empty street.
+        name_rx = r"\W+".join(re.escape(w) for w in re.findall(r"[a-z]+", specific.lower())
+                              if w not in {"the"})
+        if name_rx and re.search(rf"\b(?:to|into|reach|reaches|reaching|enter|enters|entering)\s+"
+                                 rf"(?:the\s+|old\s+)*{name_rx}\b", text):
+            return place
+    return ""
 
 
 def worldbuild(world: WorldState, prompt: str) -> str:
