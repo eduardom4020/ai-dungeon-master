@@ -68,22 +68,28 @@ docker compose run --rm dm play --world ashwick
 | Free disk | 7 GB for the model and 2.5 GB for the GPU libraries, only while they still have to be downloaded |
 | CPU | x86_64 or arm64 |
 
-**What the first start downloads**, each into a folder shared with the host and only once:
+**What the first start downloads**, only once, and never into the image (which stays ~2.8 GB):
 
-- **GPU libraries:** the image doesn't carry any. The container looks at the host's GPU and installs only the backend it needs (`cuda_v13` for recent NVIDIA cards and drivers, `cuda_v12` for older ones, `rocm` for AMD). It downloads the official Ollama release once (~1.5 GB) and keeps that one backend (~1.1 GB).
-- **The model** (~6 GB). It never goes into the image. To reuse a model you already pulled with Ollama on the host, set `OLLAMA_MODELS_DIR` in `.env` to that folder, e.g. `C:/Users/<you>/.ollama/models`.
+- **GPU libraries**, into a host folder. The image doesn't carry any: the container looks at the host's GPU and installs only the backend it needs (`cuda_v13` for recent NVIDIA cards and drivers, `cuda_v12` for older ones, `rocm` for AMD). It downloads the official Ollama release once (~1.5 GB) and keeps that one backend (~1.1 GB).
+- **The model** (~6 GB), into the Docker-managed volume `adm-models`. It's kept when the image is rebuilt and shared by every session; `docker volume rm adm-models` deletes it.
 
-Each start loads the model from the models folder. On a Windows host, a shared folder is slow for Docker to read, so expect about a minute before the DM's first line; Linux hosts are faster. (The image reads the model in one pass instead of memory-mapping it: 41 s instead of 2–3 minutes measured on Windows.)
+**Your own models folder (optional).** Instead of the Docker volume you can use a folder on the host, for example a models folder you prepared yourself, or the one your host's Ollama already uses (to avoid downloading the model twice). Set it in `.env`:
+
+```bash
+OLLAMA_MODELS_DIR=C:/Users/<you>/.ollama/models     # or any folder in Ollama's models layout
+```
+
+The trade-off is speed: Docker reads a host folder more slowly than its own volume, especially on Windows. Each start loads the model. On a Windows laptop with an RTX 4060, the game's warm-up (time to the first answer) took ~57 s with the Docker volume and ~80 s with a host folder. The image already reads the model in one pass instead of memory-mapping it; with memory-mapping, a host folder took 2–3 minutes.
 
 If Ollama is also running on the host, stop it first (`ollama stop <model>`, or quit the app): an 8 GB card can't hold the model twice.
 
-The container shares three folders with the host:
+Storage the container uses:
 
-| Host (set in `.env`) | In the container | What's in it |
+| Set in `.env` | In the container | What's in it |
 |---|---|---|
-| `ADM_DATA_DIR` (default `./data`) | `/data` | one `session-<world id>/` folder per world: its wiki, vector DB, saved games (world graphs), logs |
-| `OLLAMA_MODELS_DIR` (default `./data/ollama-models`) | `/models` | Ollama's models, shared by every session |
-| `ADM_GPU_DIR` (default `./data/ollama-gpu`) | `/gpu` | the GPU libraries for this host's GPU |
+| `ADM_DATA_DIR` (host folder, default `./data`) | `/data` | one `session-<world id>/` folder per world: its wiki, vector DB, saved games (world graphs), logs |
+| `OLLAMA_MODELS_DIR` (default: Docker volume `adm-models`; or a host folder) | `/models` | Ollama's models, shared by every session |
+| `ADM_GPU_DIR` (host folder, default `./data/ollama-gpu`) | `/gpu` | the GPU libraries for this host's GPU |
 
 Commands (`docker compose run --rm dm <command>`):
 

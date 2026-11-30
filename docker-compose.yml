@@ -2,14 +2,17 @@
 # docker compose run --rm dm create --wiki /data/wikis/my-wiki --name my-world
 # docker compose run --rm dm check      # only check that this host meets the minimum
 #
-# Shared folders with the host (set them in .env, see .env.example; by
-# default all under ./data):
-#   ADM_DATA_DIR       -> /data    worlds and play sessions, one session-<id>/ folder per world
-#                                  (its wiki, vector DB, graphs, saved games, logs)
-#   OLLAMA_MODELS_DIR  -> /models  Ollama's models, shared by every session
-#   ADM_GPU_DIR        -> /gpu     Ollama's GPU libraries for this host's GPU (installed once)
-# Point OLLAMA_MODELS_DIR at your host's Ollama models folder (e.g.
-# ~/.ollama/models) to reuse a model you already downloaded.
+# Storage (set in .env, see .env.example):
+#   ADM_DATA_DIR       -> /data    host folder (default ./data): worlds and play sessions,
+#                                  one session-<id>/ folder per world (wiki, vector DB,
+#                                  graphs, saved games, logs)
+#   OLLAMA_MODELS_DIR  -> /models  Ollama's models, shared by every session. Default: the
+#                                  Docker-managed volume "adm-models" (loads the model
+#                                  ~2x faster than a host folder on Windows). Set it to a
+#                                  host folder to use your own models folder instead, e.g.
+#                                  ~/.ollama/models to reuse a model you already pulled.
+#   ADM_GPU_DIR        -> /gpu     host folder (default ./data/ollama-gpu): Ollama's GPU
+#                                  libraries for this host's GPU (installed once)
 # NVIDIA GPUs: as is. AMD GPUs (ROCm): add -f docker-compose.amd.yml.
 services:
   dm:
@@ -19,7 +22,7 @@ services:
     tty: true
     volumes:
       - ${ADM_DATA_DIR:-./data}:/data
-      - ${OLLAMA_MODELS_DIR:-./data/ollama-models}:/models
+      - ${OLLAMA_MODELS_DIR:-adm-models}:/models
       - ${ADM_GPU_DIR:-./data/ollama-gpu}:/gpu
     environment:
       - OLLAMA_KEEP_ALIVE=-1
@@ -30,3 +33,10 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+
+volumes:
+  # The models' default home: managed by Docker, outside the image (which
+  # stays ~2.8 GB). Kept when the image is rebuilt; "docker volume rm
+  # adm-models" deletes it. Unused when OLLAMA_MODELS_DIR is a host folder.
+  adm-models:
+    name: adm-models
