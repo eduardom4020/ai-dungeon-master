@@ -99,5 +99,6 @@ case "$cmd" in
     eval)     exec python evals/run_eval.py "$@" ;;
     probe)    name="$1"; shift; exec python "evals/probe_${name}.py" "$@" ;;
     smoke)    exec python smoke_test.py "$@" ;;
+    playtest) exec python evals/playtest.py "$@" ;;
     *)        echo "unknown command: $cmd (try: dm help)" >&2; exit 2 ;;
 esac

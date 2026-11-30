@@ -43,7 +43,10 @@ OMINOUS = "Left ominous"
 CORE = [
     {"key": "narrative", "title": "Narrative profile", "real_world": False,
      "ask": "What kind of story is this world made for: genres, tone and mood, the period it feels like, "
-            "how grounded or fantastical it is, and any deliberate mixes (e.g. medieval with modern devices)."},
+            "how grounded or fantastical it is, and any deliberate mixes (e.g. medieval with modern devices). "
+            "The period is when the story is SET, the wiki's present: judge it by the most modern things "
+            "the wiki mentions (phones, apps, recent companies, cars...), not by the dates of its history "
+            "(a society founded in 1911 in a world with smartphones is a present-day story)."},
     {"key": "premise", "title": "Premise and opening", "real_world": False,
      "ask": "What is the story about, where does it begin (the starting place) and what is the opening situation?",
      # Lanternfall: a plain description of the world was tagged as the premise.
@@ -134,7 +137,34 @@ def extract_entities(camp, cache: dict = None, log=print) -> dict:
         e["_key"] = key
         out[p.slug] = e
     _link_places(camp, out)
+    _place_unplaced(camp, out, log)
     return out
+
+
+_WHERE_SYSTEM = """Where is this character found when the story begins? Choose ONE place \
+from PLACES, exactly as written, only if the page says or clearly implies they are usually \
+there (they live, work or spend their time there). Reply "none" if the page does not say, or \
+if the character is missing, dead, travelling or hiding. Return ONLY JSON: {"place": "..."}"""
+
+
+def _place_unplaced(camp, entities: dict, log=print):
+    """A character with no `at` gets one narrow question (place or none).
+    (The Ledger of Fog test wiki, Nov 30: "Tomás spends foggy nights in the
+    old machine room of the Ascensor Polanco" gave no `at`; nobody was
+    anywhere, and the story started in the whole city, alone.)"""
+    places = {e["name"]: s for s, e in entities.items() if e["type"] == "place"}
+    if not places:
+        return
+    for s, e in entities.items():
+        if e["type"] != "character" or e.get("at") or e.get("_where_asked"):
+            continue
+        page = campaign_mod.plain(camp.pages[s].text)[:2000]
+        ans = ask_json(_WHERE_SYSTEM, f"CHARACTER: {e['name']}\nPLACES: {', '.join(places)}\nPAGE:\n{page}")
+        name = str(ans.get("place") or "").strip()
+        e["at"] = places.get(name) or next((v for k, v in places.items() if k.lower() == name.lower()), "")
+        e["_where_asked"] = True
+        if e["at"]:
+            log(f"   {e['name']} is at {entities[e['at']]['name']}")
 
 
 def _link_places(camp, entities: dict):
@@ -225,7 +255,7 @@ Return ONLY JSON:
 {"answer": "...", "short": "...", "fits": true|false, "why": "..."}
 - answer: 2-5 plain sentences, using real-world names only.
 - short: under 20 words.
-- fits: false if the real-world default would clash with how the wiki describes the world.
+- fits: false if the real-world default would clash with how the wiki describes the world. Supernatural or \nunexplained phenomena do NOT make a real calendar, currency or government unfit; only a world \nthat has its own, different system does (a present-day city with a ghost is still on the real calendar).
 - why: one sentence."""
 
 _GENERATE_SYSTEM = """You are the Dungeon Master preparing a campaign. The wiki leaves \
@@ -520,7 +550,7 @@ def find_gaps(narrative: dict, entities: dict) -> list:
     out = []
     for g in (d.get("missing") or [])[:5]:
         if isinstance(g, dict) and g.get("kind"):
-            out.append({"kind": str(g["kind"]), "why": str(g.get("why", "")),
+            out.append({"kind": str(g["kind"]).replace("_", " ").strip(), "why": str(g.get("why", "")),
                         "action": "ominous" if g.get("suggest") == "ominous" else "generate"})
     return out
 

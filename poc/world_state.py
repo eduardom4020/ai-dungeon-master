@@ -18,6 +18,27 @@ from pathlib import Path
 
 from world_graph import PLAYER_ID, WorldGraph
 
+# Size budgets (characters, ~4 per token) for what is replayed verbatim to
+# the model. Counting turns or messages was not enough: in a 50-turn
+# playtest (Nov 30) 6 turns of history were ~3000 tokens and an NPC's
+# 12-message thread ~3700, and the NPC prompt reached 6075 of the 6144-token
+# context (the start of a prompt -- the rules -- is what gets cut). Older
+# events stay reachable through the log retrieval (Campaign.log_lines).
+HISTORY_CHARS = 6000      # recent_history, ~1500 tokens
+NPC_THREAD_CHARS = 5000   # an NPC's own conversation, ~1250 tokens
+
+
+def trim_to_budget(items: list, budget: int, size=len) -> list:
+    """The newest items whose total size fits the budget (always the last one)."""
+    out, used = [], 0
+    for it in reversed(items):
+        n = size(it)
+        if out and used + n > budget:
+            break
+        out.append(it)
+        used += n
+    return out[::-1]
+
 
 class NPC:
     """A character Kael can meet. Once added to a world, its values (name,
@@ -258,7 +279,8 @@ class WorldState:
         events they witnessed (events_known_by), so a secret told to Tallow
         at the smithy no longer reaches Grimbold's prompt at the tavern."""
         self.recent_history.append((player_text, dm_text))
-        self.recent_history = self.recent_history[-keep_last:]
+        self.recent_history = trim_to_budget(self.recent_history[-keep_last:], HISTORY_CHARS,
+                                             size=lambda t: len(t[0]) + len(t[1]))
         if witnesses is None:
             witnesses = [n.name for n in self.present_npcs()]
         eid = self.graph.add_node("Event", player=player_text, dm=dm_text,

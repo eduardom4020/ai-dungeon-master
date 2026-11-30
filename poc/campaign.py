@@ -61,15 +61,18 @@ def install_sample(world_id: str) -> bool:
 # ignored. Targets are resolved after all pages are loaded (Campaign.resolve).
 _MD_LINK = re.compile(r"\[([^\]]+)\]\(\s*(?!https?:|mailto:|#)([^)#\"]+?)\s*(?:\"[^\"]*\")?\s*(?:#[^)]*)?\)")
 _WIKI_LINK = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]")
-WIKI_SUFFIXES = (".md", ".markdown", ".txt")
+import wikiformats  # noqa: E402  (MediaWiki exports and wikitext pages)
+WIKI_SUFFIXES = wikiformats.ALL_SUFFIXES
 EMBED_MODEL_NAME = "all-MiniLM-L6-v2"
 
 
 def norm(name: str) -> str:
     """Key used to resolve links: lower case, no extension, words joined by -."""
+    import unicodedata
     from urllib.parse import unquote
-    name = unquote(name).strip().lower()
-    name = re.sub(r"\.(md|markdown|txt)$", "", name.split("/")[-1])
+    name = unquote(name).strip()
+    name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()  # Valparaíso -> valparaiso
+    name = re.sub(r"\.(md|markdown|txt|wiki|mediawiki|wikitext)$", "", name.split("/")[-1])
     return "-".join(re.findall(r"[a-z0-9]+", name.replace("'", "")))
 # Characters per background block (~4 chars per token). The DM runs with a
 # 4096-token context, so retrieval has to stay small.
@@ -180,11 +183,14 @@ class Campaign:
             raise FileNotFoundError(f"no wiki pages in {self.wiki_dir}")
         self.pages = {}
         for f in files:
-            rel = f.relative_to(self.wiki_dir).as_posix()
-            slug = norm(rel)
-            while slug in self.pages:  # same filename in two folders
-                slug += "-2"
-            self.pages[slug] = Page(slug, f.read_text(encoding="utf-8", errors="replace"), rel)
+            # one file can hold many pages (a MediaWiki XML export)
+            for rel, text in wikiformats.read_pages(f, f.relative_to(self.wiki_dir).as_posix()):
+                slug = norm(rel)
+                while slug in self.pages:  # same filename in two folders
+                    slug += "-2"
+                self.pages[slug] = Page(slug, text, rel)
+        if not self.pages:
+            raise FileNotFoundError(f"no wiki pages in {self.wiki_dir}")
         self.resolve()
         self.index = self.pages.get("campaign")
         self.wiki_hash = hashlib.sha1(b"".join(f.read_bytes() for f in files)).hexdigest()

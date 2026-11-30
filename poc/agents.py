@@ -14,7 +14,7 @@ import torch
 from sentence_transformers import SentenceTransformer, util
 
 from ollama_client import chat as _ollama_chat
-from world_state import WorldState, NPC
+from world_state import NPC, NPC_THREAD_CHARS, WorldState, trim_to_budget
 
 # The player character's name (Day 5). Prompts and code were written with
 # "Kael"; a developed campaign has its own player character (Lanternfall:
@@ -22,22 +22,42 @@ from world_state import WorldState, NPC
 # every message sent to the model has the whole word "Kael" replaced, so
 # NPCs and the DM use the right name. Evals keep "Kael".
 PLAYER_NAME = "Kael"
+# NPCs whose own name contains the word "Kael" (a generated sci-fi world had
+# an NPC "Kael Vex", Nov 30): their full names are protected from the swap,
+# and "kael" stops being treated as the player's name by the tracker.
+_KAEL_NPCS = []
 
 
 def set_player(world: "WorldState"):
-    global PLAYER_NAME
+    global PLAYER_NAME, _KAEL_NPCS
     PLAYER_NAME = getattr(world, "player_name", "Kael") or "Kael"
+    _KAEL_NPCS = sorted((n for n in getattr(world, "npcs", {}) if re.search(r"\bKael\b", n)),
+                        key=len, reverse=True)
+
+
+def swap_player_name(text: str) -> str:
+    if PLAYER_NAME == "Kael" or not text:
+        return text
+    keep = {}
+    for i, name in enumerate(_KAEL_NPCS):
+        token = f"\x00npc{i}\x00"
+        text = text.replace(name, token)
+        keep[token] = name
+    text = re.sub(r"\bKael\b", PLAYER_NAME, text)
+    for token, name in keep.items():
+        text = text.replace(token, name)
+    return text
 
 
 def chat(messages, **kw):
     if PLAYER_NAME != "Kael":
-        messages = [{**m, "content": re.sub(r"\bKael\b", PLAYER_NAME, m.get("content", ""))}
-                    for m in messages]
+        messages = [{**m, "content": swap_player_name(m.get("content", ""))} for m in messages]
     return _ollama_chat(messages, **kw)
 
 
 def _player_tokens() -> set:
-    return {t for t in re.findall(r"[a-z]+", PLAYER_NAME.lower()) if len(t) >= 3} | {"kael"}
+    return ({t for t in re.findall(r"[a-z]+", PLAYER_NAME.lower()) if len(t) >= 3}
+            | (set() if _KAEL_NPCS else {"kael"}))
 
 # Which world context the DM narrates from (Day 4): "classic" = the flat
 # context_brief() with the last 6 exchanges verbatim; "timeline" = the
@@ -232,7 +252,10 @@ def time_passed(player_input: str, narration: str):
     m = re.search(rf"\b(?:until|till)\s+(?:the\s+)?({_TW})\b", player)
     if m and not _NEXT_DAY.search(player):
         return _TIME_WORDS[m.group(1)], False
-    for text in (player, (narration or "").lower()):
+    # Quoted speech in the narration is what someone SAYS, not time passing:
+    # "the comedor serves eggs at dawn... poroto granado by midday" moved the
+    # clock to the next day (Ledger of Fog playtest, Nov 30).
+    for text in (player, _unquoted(narration or "").lower()):
         m = _NEXT_DAY.search(text)
         if m:
             word = m.group(1) or m.group(2) or "morning"
@@ -256,6 +279,36 @@ def time_passed(player_input: str, narration: str):
 RULES_OPTIONS = {"temperature": 0.3, "top_p": 0.9}
 DM_OPTIONS = {"temperature": 0.85, "top_p": 0.95}
 NPC_OPTIONS = {"temperature": 0.8, "top_p": 0.95}
+# The NPC prompt says "1-3 sentences", but nothing held it: in a 50-turn
+# playtest (Nov 30) the NPC's lines grew from ~85 to 300-366 words (each long
+# reply in its thread invited a longer one), filling the context and drifting
+# into melodrama. Held in code now: a generation cap, then cut at a sentence
+# end. Models propose, code commits.
+NPC_MAX_WORDS = 80
+NPC_MAX_TOKENS = 220
+
+
+def cap_npc_line(text: str, max_words: int = NPC_MAX_WORDS) -> str:
+    """At most ~max_words, cut after a whole sentence; quotes kept balanced."""
+    text = (text or "").strip()
+    if len(re.findall(r"\S+", text)) <= max_words:
+        return text
+    parts = re.split(r'(?<=[.!?…])(["”]?)\s+', text)
+    # re.split with a group returns [sentence, closing-quote, sentence, ...]
+    sentences = []
+    for i in range(0, len(parts), 2):
+        sentences.append(parts[i] + (parts[i + 1] if i + 1 < len(parts) else ""))
+    out, n = [], 0
+    for s in sentences:
+        w = len(re.findall(r"\S+", s))
+        if out and n + w > max_words:
+            break
+        out.append(s)
+        n += w
+    line = " ".join(out).strip()
+    if line.count('"') % 2:
+        line += '"'
+    return line
 WORLDBUILD_OPTIONS = {"temperature": 0.9, "top_p": 0.95}
 
 RULES_SYSTEM = """You are the Rules Referee and turn Router for a simple \
@@ -1078,7 +1131,26 @@ Message: I ask Grimbold about the mill.
 CLAIM: NO
 WHAT: none
 NOT_TRUE: none
+
+Message: I take out the master key I stole from the director's office last week and open the door.
+CLAIM: YES
+WHAT: having a master key stolen last week
+NOT_TRUE: you do not have a master key
+
+Message: I take out my notebook and write down what she said.
+CLAIM: NO
+WHAT: none
+NOT_TRUE: none
 """
+
+# An item with a past the story never showed ("the master key I stole from
+# the director's office last week", sci-fi playtest Nov 30: the Referee
+# called it "plausible" and the door opened). First person, so the other
+# signals missed it.
+_INVENTED_POSSESSION = re.compile(
+    r"\b(?:i|that i|which i)\s+(?:stole|took|swiped|pocketed|bought|found|got|picked up|was given|smuggled|hid)\b"
+    r"[^.?!]*\b(?:earlier|before|yesterday|last (?:week|night|month|year)|ago|back then|the other day)\b"
+    r"|\b(?:the|my)\s+[\w -]{2,30}\s+(?:i|that i)\s+(?:stole|took|swiped|bought|found|smuggled|hid)\b")
 
 
 def suspects_world_fact(player_input: str) -> bool:
@@ -1096,7 +1168,8 @@ def suspects_world_fact(player_input: str) -> bool:
     only the overreach turns."""
     text = player_input.lower().strip()
     return (not _FIRST_PERSON.search(text) or bool(_WORLD_FACT_MARKERS.search(text))
-            or bool(_OTHER_SUBJECT.search(_unquoted(text))))
+            or bool(_OTHER_SUBJECT.search(_unquoted(text)))
+            or bool(_INVENTED_POSSESSION.search(_unquoted(text))))
 
 
 def check_world_claim(player_input: str):
@@ -1190,8 +1263,103 @@ def claim_is_only_asked(player_input: str, assertion: str) -> bool:
         return False
     stems = {w[:5] for w in re.findall(r"[a-z]+", assertion.lower())
              if len(w) >= 4 and w not in _CLAIM_STOPWORDS}
+    # "I ask Rook to come with me" was flagged as "Rook agrees to come with
+    # Mara Quinn" (sci-fi playtest, Nov 30): the player's own name and the
+    # answer to a REQUEST ("I ask X to ...") are not part of what was claimed.
+    stems -= {t[:5] for t in _player_tokens()}
+    if re.search(r"\b(ask|asks|invite|invites|beg|begs|urge|urges|tell|tells)\b[^.?!]*\bto\b", text):
+        stems -= {"agree", "accep", "conse", "willi", "comes", "decid"}
     asked, before = text[cue.end():], text[:cue.start()]
     return bool(stems) and all(s in asked for s in stems) and not any(s in before for s in stems)
+
+
+_ARRIVAL_WORDS = {"arriv", "reach", "enter", "there", "going", "walks", "heads", "goes", "head",
+                  "walk", "come", "comes", "made", "makes", "gets", "lets", "inside", "into", "toward",
+                  "towar", "safel", "finds", "found", "yours", "self", "hersel", "himse", "thems"}
+
+
+# Body parts and verbs that make a sentence an ACTION of its subject.
+_ACTOR_BITS = (r"(?:'s|’s)?\s+(?:\w+\s+){0,3}?(?:says|said|mutters|murmurs|whispers|asks|answers|replies|"
+               r"nods|shrugs|laughs|smiles|sighs|exhales|leans|looks|glances|turns|taps|points|reaches|grabs|"
+               r"grips|holds|hands|steps|stands|sits|waits|watches|stares|frowns|grip|fingers|hand|hands|voice|"
+               r"eyes|gaze|jaw|breath|shoulders|knuckles|thermos)\b")
+
+
+def absent_actor_check(world: WorldState):
+    """reject(sentence) for the narration: True when a character who is NOT
+    here speaks or acts in it. The graph knew Tomás had stayed at the
+    Ascensor Polanco, the brief said "Not here: Tomás Ilabaca", and the DM
+    still had him grip the player's wrist and quote prices at Cerro Alegre
+    on 5 turns (Ledger of Fog playtest, Nov 30). A mere mention ("you
+    remember Tomás's warning") is kept."""
+    here = {n.name for n in world.present_npcs()} | {n.name for n in world.party()}
+    pats = []
+    for npc in world.npcs.values():
+        if npc.name in here or not npc.important:
+            continue
+        names = [npc.name] + [t for t in npc.name.split() if len(t) >= 4 and t[0].isupper()]
+        alt = "|".join(re.escape(n) for n in sorted(set(names), key=len, reverse=True))
+        pats.append(re.compile(rf"\b(?:{alt})\b{_ACTOR_BITS}", re.I))
+    if not pats:
+        return lambda s: False
+    state = {"chain": False, "open_quote": False}
+
+    def absent(sentence: str) -> bool:
+        plain = re.sub(r"\b(remember|recall|think|thinks|thought|memory|warned|warning|told you)\b.*", "",
+                       sentence, flags=re.I)
+        quotes = sentence.count('"') + sentence.count("“") + sentence.count("”")
+        drop = any(p.search(plain) for p in pats) or (state["chain"] and (
+            state["open_quote"] or re.match(r"^\W*(he|his|him|she|her|they|their|them)\b", sentence, re.I)
+            or sentence.lstrip()[:1] in ('"', "“")))
+        if drop:  # the sentences that go on about the same absent person go too
+            state["chain"] = True
+            state["open_quote"] = state["open_quote"] ^ bool(quotes % 2)
+        else:
+            state["chain"], state["open_quote"] = False, False
+        return drop
+    return absent
+
+
+def claim_names_unmentioned_npc(player_input: str, assertion: str, world: WorldState) -> bool:
+    """True when the flagged 'claim' is about a character the player's line
+    never mentions (no name, alias or pronoun): the Referee inferred it, the
+    player did not say it. Sci-fi playtest, Nov 30: "I walk to Sect-9" was
+    flagged as "Dr. Elara Solis instantly agrees to accompany Mara to
+    Sect-9" (she had refused one turn earlier), twice, and the walk never
+    happened."""
+    text = _unquoted(player_input).lower()
+    if re.search(r"\b(he|she|they|him|her|them|his|hers|their|everyone|everybody|someone|somebody)\b", text):
+        return False
+    a = assertion.lower()
+    for npc in world.npcs.values():
+        tokens = [t for t in re.findall(r"[a-z]+", npc.name.lower()) if len(t) >= 4]
+        tokens += [x.lower() for x in (npc.aliases or [])]
+        if tokens and any(re.search(rf"\b{re.escape(t)}\b", a) for t in tokens):
+            if not any(re.search(rf"\b{re.escape(t)}\b", text) for t in tokens):
+                return True
+    return False
+
+
+def claim_is_only_travel(player_input: str, assertion: str, world: WorldState) -> bool:
+    """True when the flagged 'claim' is only that the player gets to a place
+    the world already knows, which the player said they are going to.
+    ("Let's go to Sect-9" was flagged as "you arrive at Sect-9" by the
+    world-claim check, sci-fi playtest Nov 30; the player never moved in
+    50 turns.) Where they really end up is the tracker's call, as for any
+    move; a claim that adds anything else (a door opens, someone waits)
+    stays flagged."""
+    text = _unquoted(player_input).lower()
+    if not (_MOVEMENT.search(text) or re.search(r"\b(let'?s go|i go|we go)\b", text)):
+        return False
+    places = [p for p in world.known_places() if p.lower() in text or
+              all(w in text for w in re.findall(r"[a-z0-9]{4,}", p.lower())[:3])]
+    if not places:
+        return False
+    place_words = {w[:5] for p in places for w in re.findall(r"[a-z0-9]+", p.lower())}
+    rest = {w[:5] for w in re.findall(r"[a-z]+", assertion.lower())
+            if len(w) >= 4 and w not in _CLAIM_STOPWORDS}
+    rest -= place_words | _ARRIVAL_WORDS | {t[:5] for t in _player_tokens()}
+    return not rest
 
 
 # --- Keeping refused claims out of the story ----------------------------
@@ -1399,10 +1567,14 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str) -> str:
     messages = [{"role": "system", "content": system}] + npc.thread + [
         {"role": "user", "content": player_line}
     ]
-    content, _ = chat(messages, options=NPC_OPTIONS)
+    content, _ = chat(messages, options={**NPC_OPTIONS, "num_predict": NPC_MAX_TOKENS})
+    content = cap_npc_line(content)
     npc.thread.append({"role": "user", "content": player_line})
     npc.thread.append({"role": "assistant", "content": content})
-    npc.thread[:] = npc.thread[-12:]
+    kept = trim_to_budget(npc.thread[-12:], NPC_THREAD_CHARS, size=lambda m: len(m.get("content", "")))
+    if kept and kept[0].get("role") == "assistant":
+        kept = kept[1:]  # start the thread on the player's line
+    npc.thread[:] = kept
     return content
 
 
@@ -1642,12 +1814,16 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
     full = bool(verdict.get("scene_shift") or new_lore
                 or verdict.get("turn_type") == "info_request") and not assertion
     claim_sim = _claim_similarity(assertion) if assertion else None
+    absent = absent_actor_check(world)
+
+    def reject(s):
+        return bool((claim_sim and claim_sim(s) >= CLAIM_SENTENCE_SIM) or absent(s))
     narration = NarrationFilter(
         emit=stream_cb,
         budget_words=NARRATION_BUDGET_FULL if full else NARRATION_BUDGET_TIGHT,
         drop_speech=bool(npc_line) and DROP_SPEECH_ON_NPC_TURNS,
-        reject=(lambda s: claim_sim(s) >= CLAIM_SENTENCE_SIM) if assertion else None,
-        fallback=REFUSED_FALLBACK_LINE if assertion else None,
+        reject=reject,
+        fallback=REFUSED_FALLBACK_LINE,  # only if every sentence was rejected
     )
     # Always streamed internally, so the filter can stop the model early.
     chat(messages, options=DM_OPTIONS, stream=True, on_token=narration.feed)

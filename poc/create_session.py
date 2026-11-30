@@ -21,6 +21,7 @@ world's wiki again, so the world stays as the Creator left it.
 """
 import argparse
 import json
+import re
 import secrets
 import shutil
 import sys
@@ -228,12 +229,45 @@ time is told and the current date (time); who holds power (society); money and e
 (economy); what technology and extraordinary things exist (technology); the region (geography).
 - pages: exactly 5: 1 overview (type lore); 2 places; 2 characters, each "at" one of those \
 places (the place's title). The FIRST place is where the story opens, and one character is there.
+- names: never name anyone Kael (that name is reserved).
+- a victim or a missing person in the premise gets a NAME in the premise, and is NOT one of \nthe 2 characters (those are people the player can meet now).
+- title: the plain name only, e.g. "Elara Vex" or "The Blind Corridor" (no roles, \nnotes or brackets; normal capitals).
 - about: one sentence each. Make everything fit the player's wishes exactly."""
 
 _QUICK_PAGE_SYSTEM = """You are the Dungeon Master writing ONE page of a small campaign wiki. \
 60-120 words of plain prose, no headings, no markdown except links. Link to the other pages \
 of the wiki where it is natural, with Markdown links exactly like [Title](file.md) using the \
 files listed. Do not invent other pages."""
+
+
+def _plain_title(title: str) -> str:
+    """A page title as a name: no **bold**, no notes in brackets, no SHOUTING.
+    (A sci-fi outline, Nov 30: "DR. ELARA VEX (AUTOPSE TECHNICIAN)" became
+    the NPC's name.)"""
+    t = re.sub(r"\s*[\(\[][^\)\]]*[\)\]]", "", sd._clean(title)).strip(" -:,")
+    if t.isupper():
+        small = {"of", "the", "a", "an", "and", "in", "on", "at", "to"}
+        words = t.lower().split()
+        t = " ".join(w if (i and w in small) else w[:1].upper() + w[1:] for i, w in enumerate(words))
+    return t
+
+
+def _place_characters(pages: list) -> None:
+    """Each character's "at" -> one of the outline's place titles, matched
+    loosely (case, "the", partial names), and someone at the FIRST place, as
+    the outline was asked. (A sci-fi world, Nov 30: "at" didn't match the
+    titles exactly, so nobody was anywhere and the opening scene was empty.)"""
+    places = [p["title"] for p in pages if p.get("type") == "place"]
+    key = lambda x: re.sub(r"^the-", "", campaign_mod.norm(x or ""))
+    for p in pages:
+        if p.get("type") != "character":
+            continue
+        at = key(p.get("at"))
+        p["at"] = (next((t for t in places if key(t) == at), "")
+                   or next((t for t in places if at and (at in key(t) or key(t) in at)), ""))
+    chars = [p for p in pages if p.get("type") == "character"]
+    if places and chars and not any(p["at"] == places[0] for p in chars):
+        (next((p for p in chars if not p["at"]), None) or chars[0])["at"] = places[0]
 
 
 def new_without_wiki(name: str, io: Interviewer) -> Path:
@@ -251,9 +285,10 @@ def new_without_wiki(name: str, io: Interviewer) -> Path:
     outline = sd.ask_json(_QUICK_OUTLINE_SYSTEM, wish_text, temperature=0.8)
     pages = [p for p in outline.get("pages") or [] if isinstance(p, dict) and p.get("title")][:9]
     for p in pages:  # the model wrapped titles in **bold**, which broke the place links
-        p["title"], p["at"] = sd._clean(p["title"]), sd._clean(p.get("at", ""))
+        p["title"], p["at"] = _plain_title(p["title"]), _plain_title(p.get("at", ""))
     if len(pages) < 3:
         raise SystemExit("The model did not return a usable outline; try again.")
+    _place_characters(pages)
     wiki_dir = campaign_mod.world_dir(name) / "wiki"
     wiki_dir.mkdir(parents=True, exist_ok=True)
     files = {p["title"]: f"{sd.slugify(p['title'])}.md" for p in pages}
