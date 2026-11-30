@@ -136,6 +136,12 @@ class WorldState:
             self.graph.remove_edge(node_id, "AT")
 
     @property
+    def player_name(self) -> str:
+        """The player character's name (node C0): "Kael" unless the
+        campaign's canon gives another (Day 5)."""
+        return self.graph.node(PLAYER_ID).get("name") or "Kael"
+
+    @property
     def location(self) -> str:
         return self.place_name(self.graph.target(PLAYER_ID, "AT"))
 
@@ -342,7 +348,10 @@ class WorldState:
         return "\n".join(lines)
 
     def context_brief(self) -> str:
-        lines = [f"LOCATION: {self.location}",
+        me = self.graph.node(PLAYER_ID)
+        player_line = ([f"PLAYER CHARACTER: {me.get('name')} -- {me['summary']}"]
+                       if me.get("summary") else [])
+        lines = player_line + [f"LOCATION: {self.location}",
                  # Day 5: the time and the things here come from the world
                  # state. Without TIME, after "rest until dawn" the DM said
                  # "dusk ... full dark now" in 3/3 props runs (clock was right).

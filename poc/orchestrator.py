@@ -38,6 +38,25 @@ def _strip_meta_prefix(player_input: str) -> tuple[str, bool]:
     return rest, True
 
 
+def open_session(world, stream_cb=None) -> str:
+    """The DM opens every new session by introducing the narrative (the
+    user, Nov 30), following the Creator's opening if the wiki has one, and
+    asking the players who they are if nobody said. Only on a fresh session."""
+    if world.recent_history:
+        return ""
+    agents.set_player(world)
+    text = agents.opening_narration(world, stream_cb=stream_cb)
+    world.log("The session began.", [n.name for n in world.present_npcs()])
+    world.add_turn("(the session begins)", text)
+    if getattr(world, "campaign", "") and world.session:
+        try:
+            import campaign
+            campaign.load(world.campaign).index_log(world, world.session)
+        except Exception:  # noqa: BLE001
+            pass
+    return text
+
+
 def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False,
              on_timing=None, on_thinking=None, on_note=None, on_npc_line=None):
     """on_timing(event:str, elapsed_s:float), called at key points in the turn
@@ -71,12 +90,27 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     changed (location, new NPCs) when it ran, else None.
     """
     t0 = time.monotonic()
+    agents.set_player(world)  # the campaign's player character name (Day 5)
 
     def mark(event):
         if on_timing:
             on_timing(event, time.monotonic() - t0)
 
     player_input, is_meta = _strip_meta_prefix(player_input)
+
+    # The players were asked who they are (open_session): this line is their
+    # character. Not judged by the Referee: who your own character is is the
+    # player's to say. The DM brings them into the opening scene.
+    me = world.graph.node("C0")
+    if me.get("awaiting_character") and not is_meta:
+        char = agents.read_character(player_input)
+        me.update(name=char["name"] or "the stranger", summary=char["summary"], awaiting_character=False)
+        agents.set_player(world)
+        text = agents.character_intro_narration(world, player_input, stream_cb=stream_cb)
+        world.log(f"{world.player_name} joined the story: {char['summary']}",
+                  [n.name for n in world.present_npcs()])
+        world.add_turn(player_input, text)
+        return text, {"character_created": char, "player_assertion": "", "rationale": "character creation"}
 
     # Answer to a refusal_question() from the previous turn. A plain "yes"
     # plays the saved action; a plain "no" just asks again; anything else is
@@ -88,7 +122,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         if reply == "yes":
             player_input = played_pending = pending
         elif reply == "no":
-            note = "Alright. What does Kael do instead?"
+            note = f"Alright. What does {agents.PLAYER_NAME.split()[0]} do instead?"
             if on_note:
                 on_note(note)
             return "", {"player_assertion": "", "correction_note": note,
@@ -163,12 +197,14 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             verdict["rationale"] = (str(verdict.get("rationale", "")) +
                                     f" | cleared: only in quoted speech ({verdict['player_assertion']!r})")
             verdict["player_assertion"], verdict["not_true"] = "", ""
-        # Likewise a "claim" that is only what the player ASKS about (Day 5).
-        if verdict.get("player_assertion") and agents.claim_is_only_asked(
-                player_input, verdict["player_assertion"]):
-            verdict["rationale"] = (str(verdict.get("rationale", "")) +
-                                    f" | cleared: only asked about ({verdict['player_assertion']!r})")
-            verdict["player_assertion"], verdict["not_true"] = "", ""
+        # Likewise a "claim" that is only what the player ASKS about (Day 5),
+        # or only that a character who IS here is here.
+        for guard, why in ((lambda a: agents.claim_is_only_asked(player_input, a), "only asked about"),
+                           (lambda a: agents.claim_is_only_presence(a, world), "only that someone here is here")):
+            if verdict.get("player_assertion") and guard(verdict["player_assertion"]):
+                verdict["rationale"] = (str(verdict.get("rationale", "")) +
+                                        f" | cleared: {why} ({verdict['player_assertion']!r})")
+                verdict["player_assertion"], verdict["not_true"] = "", ""
         mark("verdict")
         if verbose:
             tag = " (forced: /dm)" if is_meta else ""

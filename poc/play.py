@@ -88,6 +88,16 @@ def main():
 
     print_help()
 
+    def open_if_new():
+        # The DM opens every new session by introducing the narrative (Day 5).
+        if world.campaign and not world.recent_history:
+            print()
+            orchestrator.open_session(world, stream_cb=lambda p: print(p, end="", flush=True))
+            print()
+            world.save(STATE_PATH)
+
+    open_if_new()
+
     while True:
         try:
             player_input = input("\n> ").strip()
@@ -114,6 +124,7 @@ def main():
             if STATE_PATH.exists():
                 STATE_PATH.unlink()
             print("[session reset]")
+            open_if_new()
             continue
         if player_input.startswith("/npc "):
             name = player_input[len("/npc "):].strip()

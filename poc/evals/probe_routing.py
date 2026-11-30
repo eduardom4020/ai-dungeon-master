@@ -214,6 +214,32 @@ for line, claim, want in [
 ]:
     check(line, agents.claim_is_only_asked(line, claim), want)
 
+print("\n== claim_is_only_presence (someone here is here, Day 5)")
+w = tavern_world()
+for claim, want in [
+    ("Vexin is in the tavern", True),               # Vexin is present
+    ("Kael spots Grimbold at the bar", True),
+    ("Vexin is here and tells Kael everything", False),  # does something
+    ("Manfred the Smith is at the bar", False),      # not present
+    ("three armed men storm in", False),
+]:
+    check(claim, agents.claim_is_only_presence(claim, w), want)
+
+print("\n== the player's name (Day 5)")
+w = tavern_world()
+w.graph.node("C0")["name"] = "Vex Holloway"
+agents.set_player(w)
+sent = []
+real = agents._ollama_chat
+agents._ollama_chat = lambda messages, **kw: (sent.append(messages), ("ok", {}))[1]
+agents.chat([{"role": "system", "content": "The player's character is Kael. Never write Kael's words. Kaelith stays."}])
+agents._ollama_chat = real
+check("Kael -> the campaign's player name in every message", sent[0][0]["content"],
+      "The player's character is Vex Holloway. Never write Vex Holloway's words. Kaelith stays.")
+check("the player's name never becomes an NPC", "holloway" in agents._player_tokens(), True)
+agents.set_player(tavern_world())
+check("back to Kael for the hand-written seed", agents.PLAYER_NAME, "Kael")
+
 print("\n== strip_claim (what the DM/NPC hear on a refused-claim turn)")
 for line, claim, want in [
     ("Three armed men storm in. I draw my sword and in one perfect strike intimidate all three into "

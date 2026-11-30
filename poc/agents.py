@@ -13,8 +13,31 @@ import urllib.error
 import torch
 from sentence_transformers import SentenceTransformer, util
 
-from ollama_client import chat
+from ollama_client import chat as _ollama_chat
 from world_state import WorldState, NPC
+
+# The player character's name (Day 5). Prompts and code were written with
+# "Kael"; a developed campaign has its own player character (Lanternfall:
+# Vex Holloway). run_turn sets PLAYER_NAME from the world (node C0), and
+# every message sent to the model has the whole word "Kael" replaced, so
+# NPCs and the DM use the right name. Evals keep "Kael".
+PLAYER_NAME = "Kael"
+
+
+def set_player(world: "WorldState"):
+    global PLAYER_NAME
+    PLAYER_NAME = getattr(world, "player_name", "Kael") or "Kael"
+
+
+def chat(messages, **kw):
+    if PLAYER_NAME != "Kael":
+        messages = [{**m, "content": re.sub(r"\bKael\b", PLAYER_NAME, m.get("content", ""))}
+                    for m in messages]
+    return _ollama_chat(messages, **kw)
+
+
+def _player_tokens() -> set:
+    return {t for t in re.findall(r"[a-z]+", PLAYER_NAME.lower()) if len(t) >= 3} | {"kael"}
 
 # Which world context the DM narrates from (Day 4): "classic" = the flat
 # context_brief() with the last 6 exchanges verbatim; "timeline" = the
@@ -49,9 +72,132 @@ def campaign_block(world: "WorldState", query: str, npc=None, title: str = CAMPA
             _bg_cache[key] = camp.background(world, q, npc=npc, session=world.session, secrets=secrets)
         except Exception as e:  # noqa: BLE001
             _bg_cache[key] = ""
-            print(f"[campaign background unavailable: {e}]")
+            import sys
+            print(f"[campaign background unavailable: {e}]", file=sys.stderr)  # not on the player's screen
     text = _bg_cache[key]
-    return f"{title}:\n{text}\n\n" if text else ""
+    canon = world_canon(world)
+    block = f"{title}:\n{text}\n\n" if text else ""
+    return (f"{canon}\n\n" if canon else "") + block
+
+
+def world_canon(world: "WorldState") -> str:
+    """The campaign's WORLD CANON (core entities from session development),
+    or "" (no campaign, or a campaign that was never developed)."""
+    if not getattr(world, "campaign", ""):
+        return ""
+    try:
+        import campaign
+        return campaign.load(world.campaign).canon_text()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+# Rule 9 and the per-turn tone reminder were written for Ashwick ("an
+# ordinary frontier town", "no magic"). A developed campaign has its own
+# narrative profile and its own idea of what exists, so its DM gets these
+# instead. Without a canon the original wording stays (evals comparable).
+_RULE9_CANON = """9. TONE: follow the WORLD CANON: its tone, its period and what exists in \
+   this world. Tension comes from what this world is made of and from \
+   ordinary detail. Do not add anything extraordinary on your own (magic, \
+   the uncanny, devices or powers the world doesn't have) -- only what the \
+   WORLD CANON, the CAMPAIGN BACKGROUND or the ESTABLISHED FACTS include. \
+   Things the canon leaves unexplained on purpose may stay mysterious. Most \
+   turns need no ominous hint at all."""
+_TONE_REMINDER = (" TONE: grounded and ordinary -- no magic or uncanny details unless "
+                  "already established.")
+_TONE_REMINDER_CANON = (" TONE: as the WORLD CANON says -- nothing extraordinary that this "
+                        "world doesn't have.")
+
+
+def _premise_for(world: "WorldState") -> tuple:
+    """(premise text, defined by the creator?) for the session's opening."""
+    try:
+        import campaign
+        camp = campaign.load(world.campaign)
+        p = (camp.config.get("canon") or {}).get("premise")
+        if p and p.get("answer"):
+            return p["answer"], p.get("provenance") == "Defined by the creator"
+        if camp.index:  # an undeveloped campaign: its campaign.md
+            return " ".join(campaign.plain(t) for _, t in camp.index.sections)[:900], True
+    except Exception:  # noqa: BLE001
+        pass
+    return world.scene_summary, False
+
+
+def opening_narration(world: "WorldState", stream_cb=None) -> str:
+    """The DM opens every session by introducing the narrative (the user,
+    Nov 30): what this world is, then the opening scene. A premise/opening
+    the Creator wrote must be followed as written. If nobody has said who
+    the player's character is, the DM ends by asking the players."""
+    premise, by_creator = _premise_for(world)
+    asking = bool(world.graph.node("C0").get("awaiting_character"))
+    follow = ("The CREATOR wrote how this story opens: follow it exactly -- start where, when and how it "
+              "says." if by_creator else "Use this opening.")
+    ending = ("End by asking the players, in your own voice as the DM, who they are: their character's "
+              "name and what kind of person they are. Do not decide it for them."
+              if asking else f"Address the player's character, {world.player_name}, and end on what "
+                             "they see now, ready for their first move.")
+    user = (f"WORLD CONTEXT:\n{world.context_brief()}\n\n{campaign_block(world, premise)}"
+            f"PREMISE AND OPENING:\n{premise}\n\n"
+            f"SESSION START: introduce the story to the players. First, in 2-3 sentences, what this world "
+            f"is and how it feels (from the WORLD CANON). Then the opening scene: where we are, what is "
+            f"happening, the hook. {follow} {ending} Under 200 words. Plain text, no markdown, no headings.\n"
+            # The opening is the one turn no Referee or filter stands in front
+            # of: the first Lanternfall opening invented "floating citadels",
+            # a "Hertzog-9" label and "the Spires are burning".
+            "GROUNDING: use only the names, places, groups, objects and events that the WORLD CANON, the "
+            "CAMPAIGN BACKGROUND, the PREMISE AND OPENING or the WORLD CONTEXT contain. Do not invent new "
+            "named things, organisations, labels, disasters or prophecies; describe with ordinary sensory "
+            "detail instead.")
+    messages = [{"role": "system", "content": dm_system_for(world)}, {"role": "user", "content": user}]
+    options = {**DM_OPTIONS, "temperature": 0.6}  # calmer than turn narration (0.85)
+    if stream_cb:
+        content, _ = chat(messages, options=options, stream=True,
+                          on_token=lambda piece: stream_cb(piece.replace("*", "")))
+    else:
+        content, _ = chat(messages, options=options)
+    return content.replace("*", "").strip()
+
+
+_CHARACTER_SYSTEM = """A player just told the Dungeon Master who their character is. Return ONLY \
+JSON: {"name": "...", "summary": "..."}
+- name: the character's name as the player gave it ("" if they gave none).
+- summary: who they are in one sentence, only from what the player said."""
+
+
+def read_character(text: str) -> dict:
+    try:
+        content, _ = chat([{"role": "system", "content": _CHARACTER_SYSTEM},
+                           {"role": "user", "content": text}], options={"temperature": 0}, json_format=True)
+        data = json.loads(content)
+        return {"name": str(data.get("name") or "").strip(), "summary": str(data.get("summary") or "").strip()}
+    except Exception:  # noqa: BLE001
+        return {"name": "", "summary": text.strip()[:200]}
+
+
+def character_intro_narration(world: "WorldState", description: str, stream_cb=None) -> str:
+    """After the players said who they are: bring the character into the
+    opening scene, without changing or adding to what they said."""
+    user = (f"WORLD CONTEXT:\n{world.context_brief()}\n\n{campaign_block(world, description)}"
+            f"THE PLAYER DESCRIBED THEIR CHARACTER: {description}\n\n"
+            f"Bring {world.player_name} into the opening scene in 2-4 sentences: they are here now; show what "
+            "they see and who is around, then hand the turn to them. Do not change or add to what the player "
+            "said about their character (no new powers, items or past). Plain text, under 110 words.")
+    messages = [{"role": "system", "content": dm_system_for(world)}, {"role": "user", "content": user}]
+    if stream_cb:
+        content, _ = chat(messages, options=DM_OPTIONS, stream=True,
+                          on_token=lambda piece: stream_cb(piece.replace("*", "")))
+    else:
+        content, _ = chat(messages, options=DM_OPTIONS)
+    return content.replace("*", "").strip()
+
+
+def dm_system_for(world: "WorldState") -> str:
+    if not world_canon(world):
+        return DM_SYSTEM
+    start = DM_SYSTEM.index("9. TONE:")
+    end = DM_SYSTEM.index("10. Plain text only")
+    return DM_SYSTEM[:start] + _RULE9_CANON + "\n" + DM_SYSTEM[end:]
 
 
 def dm_world_context(world: "WorldState") -> str:
@@ -752,7 +898,7 @@ def unknown_names(text: str, world: WorldState) -> set:
     """Capitalised words in the middle of a sentence that appear nowhere in
     the world context: likely a person or place the story has never
     mentioned. Sentence-initial words are skipped (capitalised anyway)."""
-    vocab = set(re.findall(r"[A-Za-z]+", world.context_brief())) | {"I", "Kael"}
+    vocab = set(re.findall(r"[A-Za-z]+", world.context_brief())) | {"I", "Kael"} | set(PLAYER_NAME.split())
     found = set()
     for m in re.finditer(r"\b([A-Z][a-z]+)", text):
         word = m.group(1)
@@ -1005,6 +1151,28 @@ def claim_is_only_speech(player_input: str, assertion: str) -> bool:
     return len(in_quotes) >= 2 and not in_narration
 
 
+_REACTION_WORDS = re.compile(r"\b(?:tells?|gives?|hands?|agrees?|trusts?|pays?|obeys?|attacks?|follows?|"
+                             r"leads?|shows?|lets?|accepts?|offers?|says?|reveals?|wants?|helps?|"
+                             r"surrenders?|falls?|dies|kneels?|waves?|recognises?|recognizes?)\b")
+
+
+def claim_is_only_presence(assertion: str, world: WorldState) -> bool:
+    """True when the flagged 'claim' only says that a character who IS here
+    is here (or that Kael can find or see them): Lanternfall playthrough,
+    "I look around ... and spot the courier I came to find. 'Iris Vale?...'"
+    was refused with "you do not yet know if Iris Vale is in the alley"
+    although Iris was present. Anything that has them DO something stays
+    flagged ("Iris is here and tells me everything")."""
+    claim = assertion.lower()
+    if _REACTION_WORDS.search(claim):
+        return False
+    for npc in world.present_npcs():
+        names = npc.name_tokens() | {a.lower() for a in npc.aliases}
+        if any(re.search(rf"\b{re.escape(n)}\b", claim) for n in names):
+            return True
+    return False
+
+
 _ASK_CUE = re.compile(r"\b(?:ask|asks|asking|inquire|inquires|wonder|wonders|want to know|"
                       r"find out|question|questions)\b")
 
@@ -1082,7 +1250,8 @@ def strip_claim(player_input: str, assertion: str) -> str:
     "Three armed men storm in. I draw my sword and ... intimidate all three"
     -> "I draw my sword." ; "It starts to rain heavily outside." -> ""."""
     sim = _claim_similarity(assertion)
-    about_kael = bool(_KAEL_SUBJECT.match(assertion))
+    first = (PLAYER_NAME.split() or ["Kael"])[0].lower()
+    about_kael = bool(_KAEL_SUBJECT.match(assertion)) or assertion.strip().lower().startswith(first)
     keep = []
     for frag in re.split(r"[.!?;]+\s*|,\s*(?:and\s+|so\s+|then\s+|but\s+)?|\s+(?:and|so|then|but)\s+",
                          _unquoted(player_input)):
@@ -1129,10 +1298,11 @@ def refusal_question(verdict: dict, action: str) -> str:
     reason = re.sub(r"^([^A-Za-z]*)([a-z])", lambda m: m.group(1) + m.group(2).upper(),
                     reason.strip().rstrip("."))
     text = f"{reason}. Only the DM decides what happens in the world."
+    who = PLAYER_NAME.split()[0]
     if not action:
-        return f"{text} What does Kael do?"
-    return (f"{text} Do you still want Kael to do this? {action}\n"
-            "(Type yes to go ahead, or write what Kael does instead.)")
+        return f"{text} What does {who} do?"
+    return (f"{text} Do you still want {who} to do this? {action}\n"
+            f"(Type yes to go ahead, or write what {who} does instead.)")
 
 
 def refusal_stays_in_world(player_input: str, verdict: dict, world: WorldState, action: str) -> bool:
@@ -1448,8 +1618,8 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
         "instincts or decisions (not 'your neck prickles', not 'you sense "
         "danger'). The player already said what they say. Narrate only how "
         "the world and the NPCs respond: what can be seen, heard and smelled."
-        " TONE: grounded and ordinary -- no magic or uncanny details unless "
-        "already established. Plain text, no asterisks."
+        + (_TONE_REMINDER_CANON if world_canon(world) else _TONE_REMINDER)
+        + " Plain text, no asterisks."
     )
     if assertion:
         # Never show the DM the refused claim as the player's line: it tended
@@ -1466,7 +1636,7 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
         f"{player_block}\n\n{length_block}"
     )
     messages = [
-        {"role": "system", "content": DM_SYSTEM},
+        {"role": "system", "content": dm_system_for(world)},
         {"role": "user", "content": user_content},
     ]
     full = bool(verdict.get("scene_shift") or new_lore
@@ -1614,7 +1784,7 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
             continue
         name = str(c.get("name") or "").strip()
         tokens = {t for t in re.findall(r"[a-z]+", name.lower()) if len(t) >= 3}
-        if not tokens or tokens & {"kael", "you"}:
+        if not tokens or tokens & (_player_tokens() | {"you"}):
             continue
         present = c.get("present") is True
         npc = world.find_npc(name)
@@ -1730,6 +1900,7 @@ def log_turn(world: WorldState, *, action: str, npc_name: str, npc_line: str,
     line is stamped with the full date and place and KNOWN by its witnesses.
     Placeholders from the tracker (what a new character was doing, what a
     new place was like) fill the gaps (stopgap until Day 5)."""
+    me = world.player_name.split()[0]
     here_now = {n.name for n in world.present_npcs()}
     end_location = world.location
     moved = end_location != start_location
@@ -1741,28 +1912,29 @@ def log_turn(world: WorldState, *, action: str, npc_name: str, npc_line: str,
     if moved and arrived_first:
         party_now = [n.name for n in world.party()]
         company = [n for n in party_now if world.npcs[n].location == end_location]
-        who = "Kael" + (f" and {_names(company)}" if company else "")
+        who = me + (f" and {_names(company)}" if company else "")
         world.log(f"{who} left for {end_location}.", w_start, start_location)
         world.log(f"{who} arrived.", sorted(here_now), end_location)
         if action:
-            world.log(f'Kael (in the player\'s words): "{_trim_sentences(action)}"', sorted(here_now), end_location)
+            world.log(f'{me} (in the player\'s words): "{_trim_sentences(action)}"', sorted(here_now), end_location)
         if npc_line:
             world.log(f"{npc_name}: {_trim_sentences(npc_line)}", sorted(here_now), end_location)
         moved = False  # the move is logged
         start_location, w_start = end_location, sorted(here_now)
         action = npc_line = ""
     if action:
-        world.log(f'Kael (in the player\'s words): "{_trim_sentences(action)}"', w_start, start_location)
+        world.log(f'{me} (in the player\'s words): "{_trim_sentences(action)}"', w_start, start_location)
     if npc_line:
         world.log(f"{npc_name}: {_trim_sentences(npc_line)}", w_start, start_location)
     if left_behind:
-        world.log(f"Kael left {_names(left_behind)} behind.", w_start, start_location)
+        world.log(f"{me} left {_names(left_behind)} behind.", w_start, start_location)
     party_now = [n.name for n in world.party()]
     joined = [n for n in party_now if n not in party_before]
     if joined:
-        world.log(f"{_names(joined)} joined Kael and travel with him now.", w_start, start_location)
+        world.log(f"{_names(joined)} joined {me} and travel with him now." if me == "Kael" else
+                  f"{_names(joined)} joined {me} and travel together now.", w_start, start_location)
     company = [n for n in party_now if world.npcs[n].location == end_location]
-    who = "Kael" + (f" and {_names(company)}" if company else "")
+    who = me + (f" and {_names(company)}" if company else "")
     if moved:
         world.log(f"{who} left for {end_location}.", w_start, start_location)
     passed = time_passed(action, narration)
@@ -1781,7 +1953,7 @@ def log_turn(world: WorldState, *, action: str, npc_name: str, npc_line: str,
         if npc is None:
             continue
         if world.is_present(npc):
-            world.log(f"Kael met {name}" + (f", who {doing}." if doing else "."),
+            world.log(f"{me} met {name}" + (f", who {doing}." if doing else "."),
                       sorted(here_now), end_location)
         else:
             world.log(f"{name} was mentioned" + (f": {doing}." if doing else "."), w_start, start_location)
