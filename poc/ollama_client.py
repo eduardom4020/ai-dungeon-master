@@ -1,8 +1,12 @@
 """Thin shared wrapper around the local Ollama chat API."""
 import json
+import os
 import urllib.request
 
-OLLAMA_URL = "http://localhost:11434/api/chat"
+# OLLAMA_HOST as Ollama itself reads it ("host:port" or a URL).
+_HOST = os.environ.get("OLLAMA_HOST", "") or "localhost:11434"
+_HOST = _HOST if _HOST.startswith("http") else "http://" + _HOST.replace("0.0.0.0", "localhost")
+OLLAMA_URL = _HOST.rstrip("/") + "/api/chat"
 DEFAULT_MODEL = "ministral-3:8b-instruct-2512-q4_K_M"
 # Prompt sizes (tokens) of recent calls, read by the eval harness: Ollama runs
 # this model with a 4096-token context and silently drops the START of a

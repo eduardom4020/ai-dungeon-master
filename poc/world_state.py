@@ -484,6 +484,7 @@ class WorldState:
         return world
 
     def save(self, path: Path):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
         Path(path).write_text(json.dumps(self.to_dict(), indent=2), encoding="utf-8")
 
     @classmethod

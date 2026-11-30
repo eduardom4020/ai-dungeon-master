@@ -32,7 +32,10 @@ All four agents read from one shared `WorldState` (location, scene summary, NPCs
 model-experiment/   Scripts + transcripts used to pick the local LLM (see below)
   results/           Full transcripts from that comparison, one per model
 poc/                 The actual multi-agent implementation (the game)
+campaigns/           Sample worlds (ashwick, lanternfall, quickplay) and test wikis (_testwikis/)
 posts/               LinkedIn "building in public" write-ups documenting the project
+Dockerfile, docker-compose.yml, docker/   The image: Ollama + the game + Chroma + embeddings
+data/                (not in git) runtime data: session-<world id>/ folders, Ollama models
 ```
 
 ## Model selection
@@ -41,7 +44,41 @@ Before writing any agent code, five local models (7B–12B, quantized to fit 8GB
 
 ## Running it
 
-You need [Ollama](https://ollama.com) running locally with the model pulled (`ollama pull ministral-3:8b-instruct-2512-q4_K_M`), and Python with `ollama`, `networkx`, `chromadb` and `sentence-transformers`. All commands run from `poc/`:
+### With Docker (recommended)
+
+Everything the system needs runs inside one image: Ollama, Python and the game, Chroma (the vector DB) and the embedding model. You only need Docker with NVIDIA GPU support, which on Windows means Docker Desktop with WSL 2 and a recent NVIDIA driver.
+
+```bash
+cp .env.example .env              # optional: choose where the two shared folders live
+docker compose build              # once
+docker compose run --rm dm play --world ashwick
+```
+
+On the first run the model (~6 GB) is downloaded into the models folder. To reuse a model you already pulled with Ollama on the host, set `OLLAMA_MODELS_DIR` in `.env` to that folder, e.g. `C:/Users/<you>/.ollama/models`. If Ollama is also running on the host, stop it first (`ollama stop <model>`, or quit the app): an 8 GB card can't hold the model twice.
+
+The container shares two folders with the host:
+
+| Host (set in `.env`) | In the container | What's in it |
+|---|---|---|
+| `ADM_DATA_DIR` (default `./data`) | `/data` | one `session-<world id>/` folder per world: its wiki, vector DB, saved games (world graphs), logs |
+| `OLLAMA_MODELS_DIR` (default `./data/ollama-models`) | `/models` | Ollama's models, shared by every session |
+
+Commands (`docker compose run --rm dm <command>`):
+
+| Command | Same as |
+|---|---|
+| `create --wiki /data/wikis/my-wiki --name my-world` | Creator mode (put your wiki in `<data>/wikis/` on the host) |
+| `create --new --name my-game` | a quick world without a wiki |
+| `play --world <id>` / `play --resume last` | play a session |
+| `sessions` | list worlds and sessions |
+| `probe campaign`, `eval ...`, `smoke` | the probes, the eval harness, the smoke test |
+| `shell` | a shell inside the container |
+
+The commands below are written for running without Docker. With Docker, replace `python create_session.py` with `docker compose run --rm dm create`, and `python play.py` with `docker compose run --rm dm play`.
+
+### Without Docker
+
+You need [Ollama](https://ollama.com) running locally with the model pulled (`ollama pull ministral-3:8b-instruct-2512-q4_K_M`), and Python with the packages in `poc/requirements.txt` (`pip install -r poc/requirements.txt`). All commands run from `poc/`, and the data goes to `<repo>/data/` (or wherever `ADM_DATA_DIR` points):
 
 ```bash
 cd poc
@@ -80,7 +117,7 @@ It ends by printing the **world ID**:
    play it:  python play.py --world lanternfall-3f9a
 ```
 
-Everything is saved in `campaigns/<world id>/`:
+Everything is saved in `<data>/session-<world id>/`:
 
 - `wiki/`: a copy of your wiki, plus the DM's tagged pages in `wiki/_generated/`;
 - `campaign.json`: the canon, clock and starting place;
@@ -100,7 +137,7 @@ python play.py                             # continue the last session (or start
 python play.py -v --world <id>             # verbose: shows the Referee's verdicts, NPC lines...
 ```
 
-Each new session starts from the world's initial state, **with its own copy of the world's wiki**: `campaigns/<world id>/sessions/<session id>/wiki/`. The session's save file (`state.json`), its search index and its game log (`.chroma/`) live there too. Play never touches the world itself, so you can always start again from exactly where the Creator left it.
+Each new session starts from the world's initial state, **with its own copy of the world's wiki**: `<data>/session-<world id>/plays/<session id>/wiki/`. That folder also holds the session's save file with the world graph (`state.json`), a plain-text `transcript.log`, and its search index and event log (`.chroma/`). Play never touches the world itself, so you can always start again from exactly where the Creator left it.
 
 The DM opens every session by introducing the world and the opening scene. If the wiki doesn't say who the players are, it asks: reply with your character's name and who they are. Then type what you do, in plain English.
 
@@ -114,7 +151,7 @@ In-game commands:
 | `/reset` | start a new session from the world's initial state (the current one stays saved) |
 | `/quit` | leave (the session is saved after every turn) |
 
-Ready-made worlds in the repo:
+Ready-made worlds in the repo (`campaigns/`), copied into the data folder the first time they're used:
 
 - `ashwick`: the hand-written sample;
 - `lanternfall`: developed from the test wiki in `campaigns/_testwikis/lanternfall`;

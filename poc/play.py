@@ -23,8 +23,9 @@ import ollama_client
 import orchestrator
 from world_state import WorldState, NPC
 
-# Only the --no-campaign seed; world sessions live in campaigns/<world>/sessions/.
-LEGACY_STATE_PATH = Path(__file__).parent / "session_state.json"
+# Only the --no-campaign seed; world sessions live in <data>/session-<world>/plays/.
+import campaign as _campaign  # noqa: E402
+LEGACY_STATE_PATH = _campaign.DATA_DIR / "session-no-campaign" / "state.json"
 
 
 DEFAULT_CAMPAIGN = "ashwick"
@@ -163,12 +164,28 @@ def main():
 
     print_help()
 
+    def transcript(who: str, text: str):
+        """A plain-text log of the play-through, next to its state.json."""
+        try:
+            import time as _t
+            with open(Path(state["path"]).parent / "transcript.log", "a", encoding="utf-8") as f:
+                f.write(f"[{_t.strftime('%Y-%m-%d %H:%M:%S')} | {world.clock_text()} | {world.location}] "
+                        f"{who}:\n{text.strip()}\n\n")
+        except OSError:
+            pass
+
     def open_if_new():
         # The DM opens every new session by introducing the narrative (Day 5).
         if world.campaign and not world.recent_history:
             print()
-            orchestrator.open_session(world, stream_cb=lambda p: print(p, end="", flush=True))
+            pieces = []
+
+            def show(p):
+                pieces.append(p)
+                print(p, end="", flush=True)
+            orchestrator.open_session(world, stream_cb=show)
             print()
+            transcript("DM", "".join(pieces))
             world.save(state["path"])
 
     open_if_new()
@@ -246,6 +263,9 @@ def main():
             on_thinking=on_thinking, on_note=on_note, on_npc_line=on_npc_line,
         )
         print()
+        transcript("PLAYER", player_input)
+        npc = f"{verdict.get('npc_name')}: {verdict.get('npc_line')}\n" if (verdict or {}).get("npc_line") else ""
+        transcript("DM", npc + (dm_text or ""))
         world.save(state["path"])
 
 
