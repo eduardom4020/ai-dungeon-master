@@ -163,6 +163,12 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             verdict["rationale"] = (str(verdict.get("rationale", "")) +
                                     f" | cleared: only in quoted speech ({verdict['player_assertion']!r})")
             verdict["player_assertion"], verdict["not_true"] = "", ""
+        # Likewise a "claim" that is only what the player ASKS about (Day 5).
+        if verdict.get("player_assertion") and agents.claim_is_only_asked(
+                player_input, verdict["player_assertion"]):
+            verdict["rationale"] = (str(verdict.get("rationale", "")) +
+                                    f" | cleared: only asked about ({verdict['player_assertion']!r})")
+            verdict["player_assertion"], verdict["not_true"] = "", ""
         mark("verdict")
         if verbose:
             tag = " (forced: /dm)" if is_meta else ""
@@ -281,8 +287,12 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                 # Not on a refused-claim turn (Day 4 play session: "I follow
                 # her out" with "Silas leads you out" refused; the narration
                 # kept everyone inside, but the tracker moved Kael and Silas).
+                # Nor when the player named a known destination (early_place):
+                # the narration often only gets as far as the first step ("you
+                # step out into the main street") and the tracker moved Kael
+                # back there, away from the market square he walked to.
                 allow_move=(agents.player_may_move(player_input, verdict)
-                            and not verdict.get("player_assertion")),
+                            and not verdict.get("player_assertion") and not early_place),
             )
             if verbose:
                 print(f"\n[scene tracker] {update} -> {verdict['scene_update']}")
@@ -329,6 +339,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             npc_name=active_npc.name if npc_line else "", npc_line=npc_line or "",
             start_location=start_location, were_here=were_here, left_behind=left_behind,
             party_before=party_before, scene_update=verdict.get("scene_update"), narration=dm_text,
+            arrived_first=bool(early_place),
         )
     world.add_turn(history_text, history_dm, witnesses=sorted(witnesses))
     # Day 5: the log is the only campaign document written during play.

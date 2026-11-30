@@ -237,6 +237,25 @@ The user's core Day 5 feature. A campaign's author writes wiki pages before the 
 - **Playing:** `python play.py` now starts in the Ashwick campaign; `--no-campaign` gives the old hand-written seed; `--campaign <name>` picks another. **Evals:** the old scenarios still use the hand-written seed (comparable); `SETUPS["lore"] = "campaign:ashwick"`.
 - **Context budget:** Ollama runs the model with a 4096-token context and silently drops the start of a longer prompt (the rules). Measured on turn 1 with the campaign: Referee 2222, NPC 941, DM 2368 tokens. `ollama_client.PROMPT_TOKENS` records every call; the eval's `context_fits` check fails a turn whose largest prompt is >= 3600 tokens.
 
+- **Measured** (`20261130-*_d5-lore-*`, same wiki-seeded world, 3 runs each): NPCs state wiki facts 6/6 with RAG vs 3/6 without; DM lore recall 9/9 vs 6/9; no secret leaks either way.
+  - The first RAG run flagged "I ask Grimbold what the password is" as an invented claim 3/3: the Referee had the mill's Secrets in its background. Fix: the Referee gets `secrets=False`.
+  - `known_places()` now lists every Place node, so wiki places are known before a visit ("walk ... to the market square" stopped at the main street).
+  - After both fixes: `not_flagged` 12/12, `right_npc` 12/12.
+- **Campaign playthrough (Nov 30, 12 turns: Red Griffin -> Vexin -> main street -> market square -> Black Anvil -> old mill).** The wiki showed up unprompted:
+  - Grimbold gave the right room price and pointed to the Watch's escort jobs, Borla and Captain Mira.
+  - Vexin (found by the alias "the man in the black coat") offered discreet cart work for 5 silver a week and named the old mill's east gate (he is the one character who knows the mill's secret).
+  - Borla answered from her page; the mill was described with its ice-choked wheel and chained gate.
+- **Fixes from that playthrough:**
+  - **Context:** the Referee's prompt reached 3690 tokens by turn 7 (rules ~1540 + 6 verbatim exchanges ~1300 + background ~430), over Ollama's default 4096 window minus the reply. `ollama_client.NUM_CTX = 6144` for every call (as fast once loaded; changing num_ctx between calls reloads the model, 12-24 s). The model now runs 87% on the GPU (was 92%). `context_fits` < 5600.
+  - **A named destination wins over the tracker:** with `early_place` the tracker may not move Kael. It had moved him back to "the main street" because the narration only got that far.
+  - **Log order on an early arrival** (`log_turn(arrived_first=True)`): the move first, then the talk stamped at the destination (Borla's reply was logged at the market square).
+  - Role words ("Watchman", "Guard", "Captain"...) are not names (`_NOT_NAME_WORDS`).
+  - **A question is not a claim** (`agents.claim_is_only_asked`, run after `claim_is_only_speech`): even without secrets, the Referee flagged "I ask Grimbold what the password for the old mill gate is" as the claim "the password for the old mill gate" (1/2 final lore runs). The flag is cleared when every stem of the claim comes after an ask cue and no one else is made to act (`_OTHER_SUBJECT`). Measured: lore l04 `not_flagged` 6/6, `right_npc` 6/6, no leak 3/3; `refusals` still `flagged` 10/10 (the guard never cleared a real claim).
+- **Known, not fixed:**
+  - Grimbold once said Borin was "through the wall" (Borin lives at his farm; Grimbold's background mentions him).
+  - The recap missed Vexin's pay: it was 7 turns back, outside the verbatim history, and the log retrieval didn't surface it (`LOG_CHARS` 500 / top 5).
+  - Item quality is still mixed ("condensation", "draft ale").
+
 ## TO DO -- Day 5: world building and world state (user's plan, Nov 27)
 
 - **What other actors do on their own, before and between interactions with Kael.** The timeline log (Day 4) only knows what is recorded as state: Kael's actions (player line), NPC agents' own words, moves/joins/leaves/meetings. Background behaviour exists only as DM prose and never reaches the log. Example from the user: "Bob was drinking a beer with Rose. Both saw Kael leave and followed him. Kael noticed but ignored it." Day 5 should give actors their own activity/whereabouts over time, so these become timeline events with their own witnesses (Kael may or may not perceive them).

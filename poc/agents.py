@@ -1005,6 +1005,27 @@ def claim_is_only_speech(player_input: str, assertion: str) -> bool:
     return len(in_quotes) >= 2 and not in_narration
 
 
+_ASK_CUE = re.compile(r"\b(?:ask|asks|asking|inquire|inquires|wonder|wonders|want to know|"
+                      r"find out|question|questions)\b")
+
+
+def claim_is_only_asked(player_input: str, assertion: str) -> bool:
+    """True when the flagged 'claim' is only what the player ASKS about: "I
+    lean in and ask Grimbold what the password for the old mill gate is" was
+    flagged as the claim "the password for the old mill gate" (lore eval,
+    Day 5). A question is not an assertion. Every word stem of the flagged
+    phrase must come after an ask cue, and no one else may be made to act in
+    the line ("I ask for the key and he hands it over" stays flagged)."""
+    text = _unquoted(player_input).lower()
+    cue = _ASK_CUE.search(text)
+    if not cue or not assertion or _OTHER_SUBJECT.search(text):
+        return False
+    stems = {w[:5] for w in re.findall(r"[a-z]+", assertion.lower())
+             if len(w) >= 4 and w not in _CLAIM_STOPWORDS}
+    asked, before = text[cue.end():], text[:cue.start()]
+    return bool(stems) and all(s in asked for s in stems) and not any(s in before for s in stems)
+
+
 # --- Keeping refused claims out of the story ----------------------------
 # Even with the PLAYER OVERSTEP block, the DM sometimes narrated the refused
 # claim as true ("The rain falls in sheets..."), roughly 1 in 10-25 invented
@@ -1514,7 +1535,11 @@ def track_scene(world: WorldState, player_input: str, narration: str,
 # was registered as a character in play).
 _NOT_NAME_WORDS = {"The", "This", "That", "These", "Those", "Some", "His", "Her",
                    "Their", "Our", "Your", "Old", "Young", "Big", "Little", "Man",
-                   "Woman", "Lady", "Sir", "Mister", "Master"}
+                   "Woman", "Lady", "Sir", "Mister", "Master",
+                   # roles, not names (campaign playthrough: "a passing
+                   # Watchman's boots" made a "Watchman" NPC)
+                   "Watchman", "Watchmen", "Guard", "Guards", "Captain", "Sergeant",
+                   "Innkeeper", "Smith", "Hunter", "Stranger", "Merchant", "Priest"}
 
 
 MAX_ITEMS_PER_PLACE = 10
@@ -1697,7 +1722,7 @@ def _trim_sentences(text: str, max_chars: int = 220) -> str:
 
 def log_turn(world: WorldState, *, action: str, npc_name: str, npc_line: str,
              start_location: str, were_here: set, left_behind: list, party_before: set,
-             scene_update: dict, narration: str):
+             scene_update: dict, narration: str, arrived_first: bool = False):
     """Write this turn into the timeline log (Day 4), built from what the
     code already knows, not from the narration: Kael's action (the player's
     words, refused claim already stripped), the NPC agent's own line, who
@@ -1709,6 +1734,23 @@ def log_turn(world: WorldState, *, action: str, npc_name: str, npc_line: str,
     end_location = world.location
     moved = end_location != start_location
     w_start = sorted(were_here)
+    # arrived_first (the early move, arrival_place): Kael walked over THEN
+    # talked ("I walk over to the Black Anvil smithy and ask Borla..."), so
+    # the move goes first and the talk is stamped at the destination. Before,
+    # Borla's answer was logged at the market square.
+    if moved and arrived_first:
+        party_now = [n.name for n in world.party()]
+        company = [n for n in party_now if world.npcs[n].location == end_location]
+        who = "Kael" + (f" and {_names(company)}" if company else "")
+        world.log(f"{who} left for {end_location}.", w_start, start_location)
+        world.log(f"{who} arrived.", sorted(here_now), end_location)
+        if action:
+            world.log(f'Kael (in the player\'s words): "{_trim_sentences(action)}"', sorted(here_now), end_location)
+        if npc_line:
+            world.log(f"{npc_name}: {_trim_sentences(npc_line)}", sorted(here_now), end_location)
+        moved = False  # the move is logged
+        start_location, w_start = end_location, sorted(here_now)
+        action = npc_line = ""
     if action:
         world.log(f'Kael (in the player\'s words): "{_trim_sentences(action)}"', w_start, start_location)
     if npc_line:

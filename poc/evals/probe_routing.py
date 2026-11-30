@@ -203,6 +203,17 @@ for line, claim, want in [
 ]:
     check(line, agents.claim_is_only_speech(line, claim), want)
 
+print("\n== claim_is_only_asked (a question is not a claim, Day 5)")
+for line, claim, want in [
+    ("I lean in and ask Grimbold what the password for the old mill gate is.",
+     "the password for the old mill gate", True),
+    ("I ask Grimbold who leads the Duskborn.", "the Duskborn are led by someone Kael knows", False),  # 'Kael knows' not asked
+    ("I ask Grimbold for the cellar key and he hands it over.", "Grimbold hands over the cellar key", False),
+    ("The password is red heron, so I ask Grimbold to open the gate.", "the password is red heron", False),
+    ("It starts to rain, so I ask Grimbold for a room.", "it starts to rain", False),
+]:
+    check(line, agents.claim_is_only_asked(line, claim), want)
+
 print("\n== strip_claim (what the DM/NPC hear on a refused-claim turn)")
 for line, claim, want in [
     ("Three armed men storm in. I draw my sword and in one perfect strike intimidate all three into "

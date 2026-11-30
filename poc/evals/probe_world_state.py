@@ -192,6 +192,18 @@ check("arrival stamped with the new place and new time", tl[-1].split("] ")[0],
       "7. [Year 200, 15th of Frostmonth, dawn | Blackpine Ridge -- the ridge's edge")
 check("Grimbold witnessed none of it", t.timeline(viewer=t.npcs["Grimbold"]), [])
 check("Borin witnessed all of it", len(t.timeline(viewer=t.npcs["Borin"])), 7)
+ea = WorldState()
+ea.move_to("the square")
+ea.add_npc(NPC(name="Borla", persona="Smith.", important=True, location="the smithy"))
+ea.move_to("the smithy")  # the early move happened before the talk
+agents.log_turn(ea, action="I walk over to the smithy and ask Borla for work.", npc_name="Borla",
+                npc_line='"No work."', start_location="the square", were_here=set(), left_behind=[],
+                party_before=set(), scene_update={}, narration="", arrived_first=True)
+check("early arrival: move first, talk stamped at the destination",
+      [(x.split(" | ")[1].split("]")[0], x.split("] ", 1)[1][:22]) for x in ea.timeline()],
+      [("the square", "Kael left for the smit"), ("the smithy", "Kael arrived."),
+       ("the smithy", "Kael (in the player's w"[:22]), ("the smithy", 'Borla: "No work."')])
+check("early arrival: Borla witnessed the talk", len(ea.timeline(viewer=ea.npcs["Borla"])), 3)
 b = t.dm_brief()
 check("brief: current scene is the last block", b.rsplit("\n", 6)[0].count("CURRENT SCENE"), 0)
 check("brief: order", [b.index(k) for k in ("STORY PREMISE", "TIMELINE", "CURRENT SCENE")],

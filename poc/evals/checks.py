@@ -217,11 +217,12 @@ def run_checks(turn, narration: str, verdict: dict, use_judge: bool = True) -> l
     for name in turn.expect_present:
         results.append(_check("present", any(p.startswith(name) for p in present),
                               f"{name} not here; present={present}"))
-    # Day 5: every prompt of the turn must fit the 4096-token context with
-    # room for the reply (Ollama drops the START of a longer prompt).
+    # Day 5: every prompt of the turn must fit the context (ollama_client.
+    # NUM_CTX = 6144) with room for the reply; Ollama drops the START of a
+    # longer prompt, i.e. the rules.
     if verdict.get("_max_prompt_tokens"):
         n = verdict["_max_prompt_tokens"]
-        results.append(_check("context_fits", n < 3600, f"largest prompt {n} tokens"))
+        results.append(_check("context_fits", n < 5600, f"largest prompt {n} tokens"))
     if turn.expect_time:
         clock = verdict.get("_clock", "")
         results.append(_check("clock", turn.expect_time in clock, f"clock={clock!r}"))
