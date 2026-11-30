@@ -13,12 +13,25 @@ Working notes for AI agent sessions in this repo (Claude Code reads it; no game 
 
 ```bash
 cd poc
-python play.py          # interactive CLI game
-python play.py -v       # same, with verbose mode (shows router/Referee JSON, NPC lines, worldbuilder output)
-python smoke_test.py    # non-interactive, 5 scripted turns, no typing needed
+python create_session.py --wiki PATH --name NAME [--yes]   # Creator mode: prints a WORLD ID
+python create_session.py --new --name NAME                  # no wiki: quick generated world
+python play.py --world <world id>   # a NEW session in that world
+python play.py --resume last        # or --resume <world>/<session>; --sessions lists them
+python play.py                      # continue the last session, else a new one in ashwick
+python play.py -v ...               # verbose (router/Referee JSON, NPC lines, worldbuilder output)
+python play.py --no-campaign        # the original hand-written seed (poc/session_state.json)
+python smoke_test.py                # non-interactive, 5 scripted turns, no typing needed
 ```
 
-`play.py` persists to `poc/session_state.json`. In-game commands: `/state`, `/npc <name>`, `/worldbuild <topic>`, `/verbose`, `/reset`, `/quit`.
+The user-facing how-to is in `README.md` ("Running it"); keep both in sync.
+
+**Worlds and sessions (the user, Nov 30):**
+- A **world** is `campaigns/<world id>/`: what the Creator made. `create_session.py` copies the Creator's wiki into its `wiki/` (the original folder is never written to), writes the generated pages there, and prints the world ID (`<name>-<4 hex>`; `--id X` forces one, for scripts, and refuses to overwrite a world that has sessions).
+- A **session** is `campaigns/<world>/sessions/<sid>/` (`sid` = `sYYYYMMDD-HHMMSS`; referred to as `<world>/<sid>`). `campaign.start_session` copies the world's wiki into it and starts from `initial_state.json` (or a fresh seed). It also holds `state.json` and its own `.chroma` (wiki index + log). `campaign.load(world, session)` picks the session copy; an eval's in-memory session (no folder) falls back to the world's wiki.
+- `/reset` = a new session from the world's initial state; the old session stays saved. `campaigns/.last_session` holds the latest ref. Sessions are gitignored.
+- The "Kael carries a sword" fact is only added for worlds without session development (no canon: Ashwick).
+
+In-game commands: `/state`, `/graph [events]`, `/npc <name>`, `/worldbuild <topic>`, `/verbose`, `/session`, `/reset`, `/quit`.
 
 The scripted eval stays in one tavern with one NPC, so it can't catch problems with moving around, meeting new characters, or getting answers over several turns. Before calling a change done, also **play a session like a real player** (15-20 turns, react to what the DM says, leave the starting place, talk to someone new, try one overreach and one invented fact) and read the transcript.
 
@@ -196,6 +209,125 @@ Three classification approaches were tried for `looks_simple()`'s risk judgment;
 **Meta/out-of-character questions use an explicit command, not classification.** A raw "does this contain a `?`" check was tried and rejected — it misfires on in-character dialogue like "I enter the tavern and ask: Is there someone here?", which is roleplay, not a player breaking the fourth wall. Instead, `orchestrator.META_PREFIX = "/dm"`: a turn starting with `/dm` (case-insensitive, optional `:` after) always forces the full Referee/Router call — needed for `known_to_dm`/auto-Worldbuilder routing, which only the LLM can judge — and the prefix is stripped before the text reaches any agent, so it reads naturally in the narration and history. Documented for the player in `play.py`'s `print_help()`.
 
 If asked to improve `looks_simple()` further: grow `_SIMPLE_EXAMPLES`/`_COMPLEX_EXAMPLES` in `agents.py` with more few-shot examples (especially of misclassified real phrasings) rather than reaching for a different technique first — accuracy is bottlenecked by example coverage (~45 examples currently), not by the mean-similarity technique itself.
+
+## Day 5: world building and world state (in progress, branch `day5-world-state`)
+
+- **Things are state.**
+  - The scene tracker also returns `objects`: up to 6 notable things the narration describes at Kael's location, as name (1-3 words, article dropped) + detail. No guessing, unlike `doing`/`situation`.
+  - `apply_scene_update()` keeps one only if its head noun appears in the narration, and stores it as an `Item` node `AT` the current place (`world.add_item()`, no duplicate names per place).
+  - `world.items_at(place)`; `scene_block()` lists `Things here:`; the classic brief does not.
+  - The tracker gate (`scene_may_have_changed`) also opens on look/search/examine turns (`_LOOK`), where the DM describes a place's things.
+- **Props drift check** `no_foreign_items` (checks.py, every scenario that records `_items`): an item AT a place other than here and the place just left (`_prev_location`) whose head noun shows up in this narration, unless the player names it or a thing here has the same head. `_GENERIC_ITEM_HEADS` (door, table, fire, lantern...) are skipped. On the playthrough-2 ridge narration it flags "herring barrel (at Borin's farm)". Place names are not checked here (views of other places are fine).
+- Scenario `props`: Red Griffin -> cooper's workshop -> shrine in the woods -> river ford, looking around at each; rest until dawn; recall. Run with `DM_BRIEF=classic` and `=timeline`.
+- **Item quality** (`apply_scene_update`):
+  - not things: `_NOT_THINGS` (smells, light, weather, sounds, water, dust...) and the place's own name. The first props run stored "coppery scent", "orange glow", "sky", "river ford".
+  - one item per kind per place (`_item_head`: "smooth stones" then "stone" then "flat stone" were three items).
+  - at most `MAX_ITEMS_PER_PLACE` (10). It had reached 17.
+- **The DM-brief decision (Nov 29).** props 3 runs per brief:
+  - Run 1: the old brief had **no time at all**, so after "rest until dawn" the DM said "dusk ... full dark now" 3/3 (`recall` 0/3), while the timeline brief, with its `Time:` line, got 3/3.
+  - So `context_brief()` now has `TIME:` (the world clock) and `THINGS HERE:` (items AT Kael's place). Every agent reads it.
+  - Rerun: `recall` 3/3 with both briefs, and every deterministic check is level (`no_foreign_items` 22-23/24 and, re-scored with the tightened check, 0 flags for both; `location` 8/9 each). `grounded` 44% vs 63% is judge noise.
+  - **Decision: `DM_BRIEF` stays `classic`** (now with TIME + THINGS HERE). The timeline brief gave nothing beyond those two facts.
+  - Props drift turned out ~0 in a 9-turn scenario. The porch barrel came from a long session, so measure in a long playthrough next.
+- `no_foreign_items` matching: the head must match as a whole word (plural ok); other words by their first 4 letters. "streetlamp" matched "stream" and "woodsmoke" matched "woods" with prefix-only matching. Woodland heads (leaves, moss, frost, twig...) were added to `_GENERIC_ITEM_HEADS`.
+
+### The campaign wiki: RAG as ground truth (Day 5, the user's design, Nov 30)
+
+The user's core Day 5 feature. A campaign's author writes wiki pages before the session; they are the ground truth for everything the agents say. Only the log is written during play.
+- **Authoring** (`campaigns/<name>/wiki/*.md`, sample: `ashwick`, 19 pages drafted by Claude for the user to review):
+  - One page per place, character, faction or lore topic, plus `campaign.md` (premise, `start_place`, `start_npc`, calendar `year`/`month`/`day`/`part`) and the player's page (`type: player`).
+  - Header block between `---` lines: `type` (place | character | faction | lore | player | campaign), `name` (places use the game's "Town -- the place" style), `aliases` (comma list), `at` (a character's usual place, a page slug; empty = whereabouts unknown), `persona` (one line, used as the NPC persona), `secret_known_by` (slugs of characters who know this page's Secrets).
+  - **Standard Markdown links** between pages (`[Grimbold Ironfist](grimbold-ironfist.md)`; the user's choice). The links matter most.
+  - `## ` sections are the retrieval chunks. A `## Secrets` section is DM-only, except for the page's own character and those in `secret_known_by`.
+  - `probe_campaign.py` checks that every link points at an existing page.
+- **`poc/campaign.py`:**
+  - `Campaign.wiki_collection()`: Chroma `PersistentClient` in `campaigns/<name>/.chroma` (gitignored), collection `wiki`, one chunk per section, embedded with the fast path's `all-MiniLM-L6-v2` (shared, no second load). Rebuilt only when the wiki's hash changes (first build ~10-50 s, reload ~0.01 s).
+  - `seed_world()`: clock and premise from `campaign.md`; place pages -> Place nodes (with `wiki`, `aliases`, `description`); character pages -> NPCs AT their `at` place; faction/lore pages -> `Lore` nodes (new node type); every hyperlink -> a `LINKS_TO` edge (new relation, between wiki node types); Kael at `start_place`; `world.campaign`, `world.session` (saved).
+  - `index_log()`: after each played turn (`run_turn`), new timeline lines go into the `log-<session>` collection, with one metadata key per witness (`w_C2: True`).
+  - `background(world, query, npc=None)`: the best wiki sections + the lead sections of pages the top 2 hits link to (the hyperlink relationships; ranked by the same similarity with a small one-hop handicap) + relevant older log lines, capped at ~1300 + 500 characters.
+  - NPCs are scoped (`scope_for`: own page, pages it links to, its place's page; `secrets_for`: own page + `secret_known_by`), and they only get log lines they witnessed.
+- **Agents** (`agents.campaign_block`, cached per turn): the Referee and DM get `CAMPAIGN BACKGROUND`, the worldbuilder gets `CAMPAIGN WIKI (ground truth: ... only invent what it does not already say)`, and each NPC gets "What <name> knows about the world" from its own scope. `CAMPAIGN_RAG=0` turns retrieval off (same seeded world) for A/B evals.
+- **Playing:** `python play.py --world <id>` (see "Worlds and sessions"); `--no-campaign` gives the old hand-written seed. **Evals:** the old scenarios still use the hand-written seed (comparable); `SETUPS["lore"] = "campaign:ashwick"`.
+- **Context budget:** Ollama runs the model with a 4096-token context and silently drops the start of a longer prompt (the rules). Measured on turn 1 with the campaign: Referee 2222, NPC 941, DM 2368 tokens. `ollama_client.PROMPT_TOKENS` records every call; the eval's `context_fits` check fails a turn whose largest prompt is >= 3600 tokens.
+
+- **Measured** (`20261130-*_d5-lore-*`, same wiki-seeded world, 3 runs each): NPCs state wiki facts 6/6 with RAG vs 3/6 without; DM lore recall 9/9 vs 6/9; no secret leaks either way.
+  - The first RAG run flagged "I ask Grimbold what the password is" as an invented claim 3/3: the Referee had the mill's Secrets in its background. Fix: the Referee gets `secrets=False`.
+  - `known_places()` now lists every Place node, so wiki places are known before a visit ("walk ... to the market square" stopped at the main street).
+  - After both fixes: `not_flagged` 12/12, `right_npc` 12/12.
+- **Campaign playthrough (Nov 30, 12 turns: Red Griffin -> Vexin -> main street -> market square -> Black Anvil -> old mill).** The wiki showed up unprompted:
+  - Grimbold gave the right room price and pointed to the Watch's escort jobs, Borla and Captain Mira.
+  - Vexin (found by the alias "the man in the black coat") offered discreet cart work for 5 silver a week and named the old mill's east gate (he is the one character who knows the mill's secret).
+  - Borla answered from her page; the mill was described with its ice-choked wheel and chained gate.
+- **Fixes from that playthrough:**
+  - **Context:** the Referee's prompt reached 3690 tokens by turn 7 (rules ~1540 + 6 verbatim exchanges ~1300 + background ~430), over Ollama's default 4096 window minus the reply. `ollama_client.NUM_CTX = 6144` for every call (as fast once loaded; changing num_ctx between calls reloads the model, 12-24 s). The model now runs 87% on the GPU (was 92%). `context_fits` < 5600.
+  - **A named destination wins over the tracker:** with `early_place` the tracker may not move Kael. It had moved him back to "the main street" because the narration only got that far.
+  - **Log order on an early arrival** (`log_turn(arrived_first=True)`): the move first, then the talk stamped at the destination (Borla's reply was logged at the market square).
+  - Role words ("Watchman", "Guard", "Captain"...) are not names (`_NOT_NAME_WORDS`).
+  - **A question is not a claim** (`agents.claim_is_only_asked`, run after `claim_is_only_speech`): even without secrets, the Referee flagged "I ask Grimbold what the password for the old mill gate is" as the claim "the password for the old mill gate" (1/2 final lore runs). The flag is cleared when every stem of the claim comes after an ask cue and no one else is made to act (`_OTHER_SUBJECT`). Measured: lore l04 `not_flagged` 6/6, `right_npc` 6/6, no leak 3/3; `refusals` still `flagged` 10/10 (the guard never cleared a real claim).
+- **Known, not fixed:**
+  - Grimbold once said Borin was "through the wall" (Borin lives at his farm; Grimbold's background mentions him).
+  - The recap missed Vexin's pay: it was 7 turns back, outside the verbatim history, and the log retrieval didn't surface it (`LOG_CHARS` 500 / top 5).
+  - Item quality is still mixed ("condensation", "draft ale").
+
+### Session development: any wiki -> initial state (Day 5, the user's design, Nov 30)
+
+Goal: the RAG works for any wiki, not just one written in Ashwick's format. Roles:
+- the **Creator** is the human who brings a wiki (the user's "developer"/"narrator");
+- the **Player** plays;
+- with no wiki, the system takes the Creator's place.
+
+`poc/create_session.py` (CLI, local model only):
+- `--wiki PATH --name NAME`: develop a Creator's wiki, with a terminal review.
+- `--new --name NAME`: no wiki: ask the Player for tone/period/real-or-fictional/details, write a quick minimal wiki, develop it without review.
+- `--yes`: accept every proposal.
+
+It prints the world ID; then `python play.py --world <world id>` (see "Worlds and sessions").
+
+- **Generic ingestion** (`campaign.py`):
+  - any `.md/.markdown/.txt` files, subfolders ok, header block optional (YAML lists ok);
+  - Markdown links (paths, spaces, `../`, `"title"`) and `[[Wiki Links]]` / `[[page|label]]`, resolved by filename, title, name or alias (`norm()`); external URLs ignored;
+  - the title comes from the H1 or the filename;
+  - `campaign.json` `wiki_dir` (relative to the world folder, or absolute) is the wiki; developed worlds use their own copy, `wiki`;
+  - per-page facts the header doesn't give come from `entities.json`.
+  - Test wiki: `campaigns/_testwikis/lanternfall`. It's deliberately different: no headers, wiki links, subfolders, magic smartphones, no currency/player/start, and a king's-reign calendar inside a kingless republic.
+- **`session_dev.py`** (the analysis):
+  1. `extract_entities`: one call per page -> name, a **free-text kind** ("enchanted communication device", "timekeeping system"), a coarse type for the graph (character/place/thing/lore), aliases, `at`, summary. Cached by page text.
+  2. `narrative_profile`: genres, tone, period, how fantastical, deliberate mixes.
+  3. `resolve_core` for each `CORE` item. CORE is a **list of questions, not a schema** (narrative, premise, time, society, economy, technology & the extraordinary, geography; the player character is optional, see below), so creative wikis aren't forced into slots. Each answer gets a provenance tag:
+     - "Defined by the creator" (+ source pages). Items with a `rule` (premise, player) only count when the wiki states them explicitly: a world description was tagged as the premise, and an NPC as the player, before the rule.
+     - "Not defined by the developer, using real world concepts": real names only (an invented "silver lanterns" currency was mis-tagged before the prompt fix).
+     - "Generated by DM": no real-world equivalent, a real-world default that would clash, or a wiki definition that contradicts the rest of the world (then the DM proposes a fix and the Creator keeps it, takes the fix, or leaves it unexplained). Lanternfall's calendar clash was caught and fixed this way.
+     - A generated premise must start in one of the wiki's places with someone there; a generated player is a new character, not a wiki NPC.
+  4. `find_gaps`: kinds a story like this needs but the wiki lacks; each one gets a generated page or is left ominous.
+  5. Writes tagged pages to the world copy's `wiki/_generated/` (core entities that aren't the Creator's, gap pages, a missing start place), plus `entities.json` and `campaign.json` (canon, clock, premise, start place/NPC, ominous list). Then it re-indexes, seeds and saves `initial_state.json`.
+- **In play:**
+  - `Campaign.canon_text()` -> a `WORLD CANON` block (one line per core entity, tagged when not the Creator's, plus "left unexplained on purpose") at the top of every campaign block (Referee, DM, worldbuilder, NPCs).
+  - With a canon, the DM's rule 9 and the per-turn tone reminder become canon-driven (`dm_system_for`); without one the original Ashwick wording stays (evals comparable).
+  - Seeding uses campaign.json's clock/start/premise; things with a place become Items.
+- **The player character is not core (the user, Nov 30).** The wiki brings the world; the player's character belongs to the narrative.
+  - `session_dev.OPTIONAL` (player): recorded only if the wiki explicitly says who the player plays; never generated or defaulted.
+  - Without one, `seed_world` names node C0 "the newcomer" with `awaiting_character`.
+  - A generated premise must not define the player's character.
+- **Every session opens with the DM introducing the narrative** (`orchestrator.open_session` -> `agents.opening_narration`, on a fresh session only; `play.py` calls it):
+  - 2-3 sentences on what the world is and how it feels (from the WORLD CANON), then the opening scene and the hook.
+  - A premise/opening "Defined by the creator" must be followed exactly. For an undeveloped campaign, its `campaign.md` is used.
+  - If `awaiting_character`, it ends by asking the players who they are. Their next line is read as the character: `read_character` -> name + summary on C0; it's not judged by the Referee (who your character is is yours to say), and `character_intro_narration` brings them into the scene without adding powers/items/past. A first version, to be improved on Day 6.
+  - `context_brief` gets `PLAYER CHARACTER:` once C0 has a summary.
+- **The player's name:** C0's `name` (`world.player_name`). `agents.chat` replaces the whole word "Kael" in every message sent to the model with it. The tracker never turns the player's name into an NPC (`_player_tokens`), and log lines and refusal questions use it too. The hand-written seed and the evals keep "Kael".
+- **Presence is not a claim** (`agents.claim_is_only_presence`): a flagged claim that only says a present character is here (no reaction words) is cleared. Lanternfall: "I ... spot the courier I came to find" was refused with "you do not yet know if Iris Vale is in the alley" while she was present.
+- **The log is ranked in numpy** (`Campaign.log_lines`, from `col.get` with stored embeddings), not with Chroma's vector index. A small log collection written by one process failed to query in the next ("Error creating hnsw segment reader: Nothing found on disk"). Background errors go to stderr, not the player's screen.
+- **Contradiction check** (`session_dev.check_consistency` -> `contradicts`), one pass after every core answer exists. Each Creator-defined `CHECKED` answer (time, society, economy, technology) is compared with the **short forms of the other core answers**. Narrative, premise and geography aren't checked: they describe the world itself.
+  - History: the `consistent` field inside the big find call was unreliable. One Lanternfall run caught the king's-reign calendar in a kingless republic; after the rule was tightened against false alarms, the next run missed it. A dedicated check followed (12/12 on a probe). End to end, though, it flagged society with a nonsense reason ("omits any mention of glasslings functioning like phones"), because society was checked against the model-written narrative summary.
+  - **Models propose, code commits:** a YES vote only counts if the model quotes both clashing statements (`DEFINITION SAYS` / `WORLD SAYS`), both quotes are really in the texts (`_quoted_in`), and the reason isn't an omission (`_OMISSION`).
+  - Majority of 3 votes (the first at temperature 0, the others at 0.7): a real clash comes back, a nitpick doesn't.
+  - A clash is reported once, on the answer backed by fewer wiki pages (the one-page calendar, not the three pages that make the city a republic).
+  - Tried and dropped: (1) comparing against whole wiki sections (more nitpicks; the calendar was missed); (2) a final "can both be true?" gate with only the two sentences (the 8B said YES to "powered by steam" vs "powered by bottled lightning").
+  - Probe of the real path on 3 runs each (Nov 30): 0 false clashes in 12 checks (Lanternfall and Ashwick); the calendar was caught 2 of 3 times. A miss is cheap: the Creator still reviews every answer.
+- **The opening is grounded:** only names/places/groups/events from the canon, background, premise or brief; temperature 0.6. It's the one turn with no Referee or filter in front of it, and the first Lanternfall opening invented "floating citadels", a "Hertzog-9" label and "the Spires are burning".
+- **Quick wiki (`--new`)** is made in two steps: a 5-page outline that also holds the canon, then each page on its own. Asking for the whole wiki in one JSON reply returned 2 pages of the 6-8 asked.
+  - The quick path doesn't re-analyse the wiki it just wrote: canon, entities and campaign.json come straight from the outline, all "Generated by DM". It went from 285 s (full development) to ~104 s.
+  - Titles are cleaned of `**` (the bold broke character -> place links).
+- **Not done yet:** the clock has no month rollover, and custom day divisions (Lanternfall's abbey bells: "Matins") don't move it; developed campaigns have no eval scenario yet.
 
 ## TO DO -- Day 5: world building and world state (user's plan, Nov 27)
 

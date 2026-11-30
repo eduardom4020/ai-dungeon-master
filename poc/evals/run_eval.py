@@ -40,14 +40,22 @@ def run_scenario(turns, use_judge, run_idx, total_runs, setup=None):
     import orchestrator
     from play import seed_world
 
-    world = seed_world()
-    if setup:
-        setup(world)
+    import ollama_client
+    # A setup is either a function run on the default seed, or "campaign:<name>"
+    # to start from that campaign's wiki (Day 5).
+    if isinstance(setup, str) and setup.startswith("campaign:"):
+        world = seed_world(setup.split(":", 1)[1])
+    else:
+        world = seed_world()
+        if setup:
+            setup(world)
     out = []
     for turn in turns:
         marks = {}
         t0 = time.monotonic()
         retries = 0
+        prev_location = world.location
+        ollama_client.PROMPT_TOKENS.clear()
         while True:
             try:
                 narration, verdict = orchestrator.run_turn(
@@ -69,6 +77,11 @@ def run_scenario(turns, use_judge, run_idx, total_runs, setup=None):
         verdict["_visited"] = list(world.places)
         verdict["_npc_where"] = {n.name: n.location for n in world.npcs.values()}
         verdict["_clock"] = world.clock_text()
+        # Day 5: things by place, and where Kael was before this turn (props drift check).
+        verdict["_prev_location"] = prev_location
+        verdict["_max_prompt_tokens"] = max(ollama_client.PROMPT_TOKENS, default=0)
+        verdict["_items"] = {p: [world.graph.node(i)["name"] for i in world.items_at(p)]
+                             for p in world.known_places()}
         results = checks.run_checks(turn, narration, verdict, use_judge=use_judge)
         fails = [r["name"] for r in results if r["passed"] is False]
         print(f"  run {run_idx}/{total_runs} {turn.id:<22} {len(narration.split()):>4}w "

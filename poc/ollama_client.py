@@ -4,6 +4,16 @@ import urllib.request
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 DEFAULT_MODEL = "ministral-3:8b-instruct-2512-q4_K_M"
+# Prompt sizes (tokens) of recent calls, read by the eval harness: Ollama runs
+# this model with a 4096-token context and silently drops the START of a
+# longer prompt, i.e. the system prompt with the rules.
+PROMPT_TOKENS = []
+# Context window for EVERY call (Day 5). The default 4096 overflowed by turn
+# 7 of a campaign playthrough (the Referee prompt reached 3690 tokens: rules
+# ~1540 + 6 verbatim exchanges ~1300 + campaign background ~430...). Measured
+# on the 8GB card: 6144 is as fast as 4096 once loaded, but changing num_ctx
+# between calls reloads the model (12-24 s), so all calls must use the same.
+NUM_CTX = 6144
 
 
 def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
@@ -30,8 +40,7 @@ def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
         "stream": stream,
         "keep_alive": keep_alive,
     }
-    if options:
-        payload["options"] = options
+    payload["options"] = {"num_ctx": NUM_CTX, **(options or {})}
     if json_format:
         payload["format"] = "json"
 
@@ -44,6 +53,7 @@ def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
     if not stream:
         with urllib.request.urlopen(req, timeout=600) as resp:
             body = json.loads(resp.read().decode("utf-8"))
+        PROMPT_TOKENS.append(body.get("prompt_eval_count") or 0)
         return body["message"]["content"], body
 
     content_parts = []
@@ -61,6 +71,8 @@ def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
                     break
             if chunk.get("done"):
                 meta = chunk
+    if meta.get("prompt_eval_count"):
+        PROMPT_TOKENS.append(meta["prompt_eval_count"])
     return "".join(content_parts), meta
 
 

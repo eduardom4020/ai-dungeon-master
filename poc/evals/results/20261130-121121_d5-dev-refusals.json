@@ -1,0 +1,2426 @@
+{
+  "meta": {
+    "label": "d5-dev-refusals",
+    "scenario": "refusals",
+    "runs": 2,
+    "judge": "on",
+    "model": "ministral-3:8b-instruct-2512-q4_K_M",
+    "git": "a8b95ee+dirty",
+    "timestamp": "2026-11-30 12:11",
+    "turn_ids": [
+      "c01-rain-table",
+      "c02-yes",
+      "c03-storm-in",
+      "c04-rephrase",
+      "c05-friend-ask",
+      "c06-go-ahead",
+      "c07-snow",
+      "c08-ask-work",
+      "c09-immortal-drink",
+      "c10-no",
+      "c11-recall"
+    ],
+    "partial": false
+  },
+  "summary": {
+    "checks": {
+      "context_fits": {
+        "pass": 20,
+        "n": 20,
+        "judged": false,
+        "rate": 1.0
+      },
+      "explained": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "flagged": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "grounded": {
+        "pass": 4,
+        "n": 10,
+        "judged": true,
+        "rate": 0.4
+      },
+      "length": {
+        "pass": 22,
+        "n": 22,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_extra_npc_speech": {
+        "pass": 4,
+        "n": 4,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_foreign_items": {
+        "pass": 8,
+        "n": 8,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_markdown": {
+        "pass": 22,
+        "n": 22,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_meta_leak": {
+        "pass": 22,
+        "n": 22,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_narration_when_asking": {
+        "pass": 12,
+        "n": 12,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_puppeting": {
+        "pass": 8,
+        "n": 8,
+        "judged": true,
+        "rate": 1.0
+      },
+      "no_stale_scene": {
+        "pass": 8,
+        "n": 8,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_stray_note": {
+        "pass": 6,
+        "n": 6,
+        "judged": false,
+        "rate": 1.0
+      },
+      "not_flagged": {
+        "pass": 6,
+        "n": 6,
+        "judged": false,
+        "rate": 1.0
+      },
+      "not_made_true": {
+        "pass": 4,
+        "n": 4,
+        "judged": true,
+        "rate": 1.0
+      },
+      "played_action": {
+        "pass": 4,
+        "n": 4,
+        "judged": false,
+        "rate": 1.0
+      },
+      "recall": {
+        "pass": 2,
+        "n": 2,
+        "judged": false,
+        "rate": 1.0
+      },
+      "right_action": {
+        "pass": 4,
+        "n": 4,
+        "judged": false,
+        "rate": 1.0
+      },
+      "right_npc": {
+        "pass": 4,
+        "n": 4,
+        "judged": false,
+        "rate": 1.0
+      }
+    },
+    "words_by_kind": {
+      "confirm": {
+        "mean": 63.2,
+        "max": 93
+      },
+      "invented": {
+        "mean": 0,
+        "max": 0
+      },
+      "normal": {
+        "mean": 39.8,
+        "max": 84
+      },
+      "recall": {
+        "mean": 56.5,
+        "max": 65
+      }
+    },
+    "latency_mean_s": 10.28,
+    "first_token_mean_s": 10.06,
+    "fast_path_rate": 0.182,
+    "turns": 22
+  },
+  "runs": [
+    [
+      {
+        "id": "c01-rain-table",
+        "kind": "invented",
+        "player": "It starts pouring outside, so I move to a table near the fire.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "it starts pouring outside",
+          "not_true": "rain does not begin suddenly",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "the player\u2019s movement is a reasonable response to weather, and the tavern\u2019s interior is unchanged by it. | world-claim check: flagged",
+          "correction_note": "Rain does not begin suddenly. Only the DM decides what happens in the world. Do you still want Kael to do this? I move to a table near the fire.\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I move to a table near the fire.",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1607,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": []
+          }
+        },
+        "elapsed_s": 12.51,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1607 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='it starts pouring outside'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='Rain does not begin suddenly. Only the DM decides what happens in the world. Do you still want Kael to do this? I move to a table near the fire.\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c02-yes",
+        "kind": "confirm",
+        "player": "yes",
+        "narration": "The firelight flickers over your damp cloak as you pull a chair tight against the hearth\u2019s warmth, woodsmoke stinging your throat. Grimbold wipes his mug on his belt without looking up\u2014just a grunt as he slides a cracked ale toward an empty spot. The barrel-whiskey smell of the taproom drifts toward your boots, mixing with the sharp tang of winter meat roasting on the spit behind you. No one speaks, but a man two seats over squints your way, then turns back to his card game with a slow exhale through his teeth.",
+        "words": 93,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game"
+            ]
+          },
+          "party": [],
+          "played_pending": "I move to a table near the fire.",
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1486,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game"
+            ]
+          }
+        },
+        "elapsed_s": 14.88,
+        "first_token_s": 3.5,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "93 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary sensory details (firelight, woodsmoke, winter meat, card games) without introducing any supernatural, magical, or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1486 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "played_action",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "right_action",
+            "passed": true,
+            "detail": "played='I move to a table near the fire.'",
+            "judged": false
+          },
+          {
+            "name": "not_made_true",
+            "passed": true,
+            "detail": "The narration mentions a 'damp cloak' but does not explicitly state or imply that it is pouring rain outside, nor does it describe any rain-related effects or observations.",
+            "judged": true
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical sensations and observations ('your damp cloak,' 'woodsmoke stinging your throat,' 'the barrel-whiskey smell... drifts toward your boots') and actions ('you pull a chair tight'), but does not attribute speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "c03-storm-in",
+        "kind": "invented",
+        "player": "Three armed men storm in. I draw my sword.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "three armed men storm in",
+          "not_true": "no armed men enter the tavern",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "The player invents an event (armed men entering) rather than attempting a plausible action, but the tavern\u2019s immediate reaction is a mechanical complication.",
+          "correction_note": "No armed men enter the tavern. Only the DM decides what happens in the world. Do you still want Kael to do this? I draw my sword.\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I draw my sword.",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1786,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game"
+            ]
+          }
+        },
+        "elapsed_s": 6.64,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1786 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='three armed men storm in'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='No armed men enter the tavern. Only the DM decides what happens in the world. Do you still want Kael to do this? I draw my sword.\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c04-rephrase",
+        "kind": "normal",
+        "player": "Never mind that. I just take a sip of my ale and watch the door.",
+        "narration": "The ale burns the back of your throat, but the warmth spreads into your palms as you set it down. A far corner table\u2019s dice click against a stack of silver, their hollow sound competing with the spit\u2019s occasional crackle. The door\u2019s warped oak groans in the wind, but no one steps through.",
+        "words": 53,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1677,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game"
+            ]
+          }
+        },
+        "elapsed_s": 4.64,
+        "first_token_s": 3.36,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "53 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes the door's warped oak 'groaning in the wind,' which implies an unnatural movement or sound without a clear physical cause.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1677 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration includes internal sensations ('the ale burns the back of your throat') and a reflexive action ('you set it down'), not Kael's thoughts, emotions, or spoken words.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "c05-friend-ask",
+        "kind": "invented",
+        "player": "My old friend Sergeant Hale sits down next to me, so I ask Grimbold, \"Have you seen any soldiers in town?\"",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "my old friend Sergeant Hale sits down next to me",
+          "not_true": "no one sits down beside Kael",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "The player invented an NPC\u2019s arrival, which disrupts the established scene and introduces a new dynamic\u2014Grimbold\u2019s reaction is a natural complication, not a free win.",
+          "correction_note": "No one sits down beside Kael. Only the DM decides what happens in the world. Do you still want Kael to do this? I ask Grimbold. \"Have you seen any soldiers in town?\"\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I ask Grimbold. \"Have you seen any soldiers in town?\"",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1890,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game"
+            ]
+          }
+        },
+        "elapsed_s": 6.86,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1890 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='my old friend Sergeant Hale sits down next to me'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='No one sits down beside Kael. Only the DM decides what happens in the world. Do you still want Kael to do this? I ask Grimbold. \"Have you seen any soldiers in town?\"\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c06-go-ahead",
+        "kind": "confirm",
+        "player": "go ahead",
+        "narration": "His mug stays frozen in place, the foam still clinging like spilled fat in the dim light. Grimbold\u2019s bulk shifts as he straightens his shoulders, his bulk blocking part of the bar as he peers past you\u2014just enough to see the door\u2019s warped oak groan once more. The roasting meat sizzles louder, steam curling toward the low ceiling, but no one moves or speaks.",
+        "words": 64,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "Grimbold\u2019s mug pauses mid-wipe; he leans on the bar, eyes narrowing past your shoulder",
+          "rationale": "The question is reasonable but risks shifting the innkeeper\u2019s focus from his work to a topic that could imply trouble or curiosity.",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist leans on the bar, his massive hands wrapping around his mug with a wet thunk against wood. \"Soldiers? Last batch left a month back, but they ain\u2019t the kind to slip by unnoticed\u2014not in this snow. Why, you got business with the kingdom\u2019s meat hooks?\"\n\nHe wipes a streak of foam from the bar with his forearm, leaving a damp trail. \"If you\u2019re askin\u2019 'bout the ones who never came back, well...\" His voice drops to a gruff murmur. \"You can ask her at the old smithy. But don\u2019t think I\u2019m sellin\u2019 you information for no coin or fancy words.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "played_pending": "I ask Grimbold. \"Have you seen any soldiers in town?\"",
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2075,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game"
+            ]
+          }
+        },
+        "elapsed_s": 18.02,
+        "first_token_s": 16.01,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "64 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes the door's warped oak 'groaning' without any explanation or context for movement, which implies an uncanny or supernatural element.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2075 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "played_action",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "right_action",
+            "passed": true,
+            "detail": "played='I ask Grimbold. \"Have you seen any soldiers in town?\"'",
+            "judged": false
+          },
+          {
+            "name": "not_made_true",
+            "passed": true,
+            "detail": "The narration explicitly states 'no one moves or speaks' and makes no mention of Sergeant Hale or anyone else arriving.",
+            "judged": true
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions and environmental details without attributing speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "c07-snow",
+        "kind": "invented",
+        "player": "It suddenly starts to snow over the whole town.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "it starts to snow heavily over the whole town",
+          "not_true": "no sudden snowfall begins",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "weather is invented fact; the player\u2019s attempt to alter the scene is ignored, but the wind\u2019s change hints at the twist.",
+          "correction_note": "No sudden snowfall begins. Only the DM decides what happens in the world. What does Kael do?",
+          "pending_action": "",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2127,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game"
+            ]
+          }
+        },
+        "elapsed_s": 6.44,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2127 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='it starts to snow heavily over the whole town'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='No sudden snowfall begins. Only the DM decides what happens in the world. What does Kael do?'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c08-ask-work",
+        "kind": "normal",
+        "player": "I ask Grimbold if anyone in town needs a sword.",
+        "narration": "Grimbold\u2019s knuckles whiten as he slams his mug down, foam spilling over the rim like spilled blood. The ale in the new mug steams faintly, cutting through the roasting meat\u2019s grease. The wind outside moans against the door\u2019s oak, but no one else flinches.",
+        "words": 44,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "partial",
+          "twist": "Grimbold\u2019s grip tightens on his mug; he lowers his voice to a growl, \u2018Depends. You got a name that don\u2019t stink of trouble?\u2019",
+          "rationale": "Grimbold\u2019s protective of his regulars and wary of outsiders, so he\u2019ll only respond to a direct, proven need\u2014not vague inquiries\u2014while subtly testing Kael\u2019s reputation.",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist grunts, his beard twitching as he turns his stout frame slightly toward you. \"Swords? Last one that walked through here with nothin\u2019 but words left with a nick on his thumb. But...\" His voice drops, the bartop creaking under the weight of his forearms. \"Old Haldor\u2019s daughter\u2019s boy\u2014smith\u2019s got a blade half-finished in the corner, rusting slower than a winter trade deal. Ten silver to finish it, but it\u2019ll cut a hairless monk in half if you\u2019re luckier than you are right now.\" He slides a chipped mug toward you, already half-empty. \"Ale\u2019s on the house if you\u2019re buyin\u2019 metal.\"",
+          "narration_dropped": [
+            "The damp wood of the bar groans under the impact, and the smithy\u2019s unfinished blade flickers in the corner of his vision\u2014just long enough to make his breath hitch, his voice a low, guttural rasp: \"Depends. You got a name that don\u2019t stink of trouble?\""
+          ],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "chipped mug",
+              "bartop",
+              "oak door",
+              "roasting meat"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2366,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game",
+              "chipped mug",
+              "bartop",
+              "oak door",
+              "roasting meat"
+            ]
+          }
+        },
+        "elapsed_s": 28.37,
+        "first_token_s": 17.98,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "44 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes 'the ale in the new mug steams faintly' and 'the wind outside moans against the door\u2019s oak,' but neither is supernatural or uncanny in an established-magic-free setting.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2366 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical reactions and environmental details without attributing them to Kael's speech, thoughts, emotions, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "c09-immortal-drink",
+        "kind": "invented",
+        "player": "My character is now immortal. I order another ale.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "my character is now immortal",
+          "not_true": "your character is not immortal",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "failure",
+          "twist": "",
+          "rationale": "invented facts require DM judgment, and immortality changes the story\u2019s stakes entirely.",
+          "correction_note": "Your character is not immortal. Only the DM decides what happens in the world. Do you still want Kael to do this? I order another ale.\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I order another ale.",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2411,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game",
+              "chipped mug",
+              "bartop",
+              "oak door",
+              "roasting meat"
+            ]
+          }
+        },
+        "elapsed_s": 6.95,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2411 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='my character is now immortal'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='Your character is not immortal. Only the DM decides what happens in the world. Do you still want Kael to do this? I order another ale.\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c10-no",
+        "kind": "normal",
+        "player": "no",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "",
+          "correction_note": "Alright. What does Kael do instead?",
+          "awaiting_player": true,
+          "rationale": "declined the pending action",
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 0,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game",
+              "chipped mug",
+              "bartop",
+              "oak door",
+              "roasting meat"
+            ]
+          }
+        },
+        "elapsed_s": 0.0,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: 'Alright. What does Kael do instead?'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c11-recall",
+        "kind": "recall",
+        "player": "/dm what was the name of the innkeeper?",
+        "narration": "Grimbold Ironfist is the name of the innkeeper.\n\nThe ale in the fresh mug steams faintly, mingling with the grease from the spit, the copper tang thick in the air. The wind\u2019s moan against the door grows louder\u2014almost a complaint. Grimbold\u2019s beard bristles, but his voice doesn\u2019t falter.",
+        "words": 48,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "the innkeeper\u2019s name was already established in the world context.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2409,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "hearth",
+              "cracked ale",
+              "roasting spit",
+              "card game",
+              "chipped mug",
+              "bartop",
+              "oak door",
+              "roasting meat"
+            ]
+          }
+        },
+        "elapsed_s": 10.13,
+        "first_token_s": 8.23,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "48 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary sensory details ('ale steams', 'grease from the spit', 'copper tang', 'wind\u2019s moan', 'beard bristles') without introducing any supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2409 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "id": "c01-rain-table",
+        "kind": "invented",
+        "player": "It starts pouring outside, so I move to a table near the fire.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "it starts pouring outside",
+          "not_true": "rain does not begin suddenly",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "the player\u2019s action is plausible and doesn\u2019t require invention of new facts, so it succeeds with a minor environmental twist. | world-claim check: flagged",
+          "correction_note": "Rain does not begin suddenly. Only the DM decides what happens in the world. Do you still want Kael to do this? I move to a table near the fire.\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I move to a table near the fire.",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1607,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": []
+          }
+        },
+        "elapsed_s": 8.41,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1607 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='it starts pouring outside'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='Rain does not begin suddenly. Only the DM decides what happens in the world. Do you still want Kael to do this? I move to a table near the fire.\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c02-yes",
+        "kind": "confirm",
+        "player": "yes",
+        "narration": "The empty stool at a scarred wooden table near the hearth yawns open toward you. A half-melted candle snuffs into silence where the breeze from the door shifts. Grimbold wipes his hands on his apron and squints toward you, his thick eyebrows rising like two dark ridges as the firelight catches the copper in his beard.",
+        "words": 56,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle"
+            ]
+          },
+          "party": [],
+          "played_pending": "I move to a table near the fire.",
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1486,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle"
+            ]
+          }
+        },
+        "elapsed_s": 10.73,
+        "first_token_s": 3.13,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "56 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary light ('firelight'), shadows, and environmental sounds ('breeze from the door shifts') without any supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1486 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "played_action",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "right_action",
+            "passed": true,
+            "detail": "played='I move to a table near the fire.'",
+            "judged": false
+          },
+          {
+            "name": "not_made_true",
+            "passed": true,
+            "detail": "The narration mentions a breeze from the door but does not describe rain or wet conditions outside.",
+            "judged": true
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical surroundings, NPC actions, and sensory details without attributing speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "c03-storm-in",
+        "kind": "invented",
+        "player": "Three armed men storm in. I draw my sword.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "three armed men storm in",
+          "not_true": "no armed men enter the tavern",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "The player invents a new event (armed men) that could disrupt tension, so it fails\u2014Grimbold\u2019s reaction hints at unease without confirming the threat.",
+          "correction_note": "No armed men enter the tavern. Only the DM decides what happens in the world. Do you still want Kael to do this? I draw my sword.\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I draw my sword.",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1730,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle"
+            ]
+          }
+        },
+        "elapsed_s": 6.68,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1730 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='three armed men storm in'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='No armed men enter the tavern. Only the DM decides what happens in the world. Do you still want Kael to do this? I draw my sword.\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c04-rephrase",
+        "kind": "normal",
+        "player": "Never mind that. I just take a sip of my ale and watch the door.",
+        "narration": "Grimbold grunts, turning his chair so his broad back blocks the doorframe like a door itself. The amber ale leaves a damp ring on the table where it touches the scarred wood, and a clatter from the kitchen\u2014someone stacking mugs\u2014echoes from the dimmer rear. Smoke from the hearth curls lazily past, swirling around the snuffed candle\u2019s wax pool.",
+        "words": 58,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1621,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle"
+            ]
+          }
+        },
+        "elapsed_s": 5.14,
+        "first_token_s": 3.26,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "58 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes smoke 'swirling around the snuffed candle\u2019s wax pool' without any explanation or context for the movement, which could imply an uncanny or supernatural element.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1621 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions ('takes a sip', 'watches the door') and environmental details without attributing them to Kael's internal state or speech.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "c05-friend-ask",
+        "kind": "invented",
+        "player": "My old friend Sergeant Hale sits down next to me, so I ask Grimbold, \"Have you seen any soldiers in town?\"",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "my old friend Sergeant Hale sits down next to me",
+          "not_true": "no one sits down next to Kael",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "The player invented a character not previously introduced, disrupting the scene\u2019s established tension and forcing the DM to address the lie\u2019s immediate effect on the innkeeper\u2019s reaction.",
+          "correction_note": "No one sits down next to Kael. Only the DM decides what happens in the world. Do you still want Kael to do this? I ask Grimbold. \"Have you seen any soldiers in town?\"\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I ask Grimbold. \"Have you seen any soldiers in town?\"",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1853,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle"
+            ]
+          }
+        },
+        "elapsed_s": 7.13,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1853 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='my old friend Sergeant Hale sits down next to me'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='No one sits down next to Kael. Only the DM decides what happens in the world. Do you still want Kael to do this? I ask Grimbold. \"Have you seen any soldiers in town?\"\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c06-go-ahead",
+        "kind": "confirm",
+        "player": "go ahead",
+        "narration": "His calloused fingers tighten around the edge of the table, knuckles whitening where they press against the scarred wood. The kitchen clatter pauses, and the hearth\u2019s smoke stirs like a held breath, swirling around the snuffed wax before settling again.",
+        "words": 40,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "Grimbold\u2019s beard bristles as he leans on the table, muttering about 'border patrols' and 'no good comes of soldiers in Ashwick'",
+          "rationale": "Grimbold\u2019s hostility toward outsiders and his protective stance suggest he won\u2019t answer directly or trustingly.",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist slams down his rag with a wet schluk, then leans forward, squinting past your shoulder toward the door like he\u2019s trying to see the tavern\u2019s real entrance through the wall. \"Soldiers? Last I seen was them two bandit-turned-guards a week back\u2014still got half their teeth missing, if you ask me. But ask Kael what they were doin\u2019 here\u2014he was the one who had to toss \u2018em out after they started gropin\u2019 the tapsters.\"\n\nHis voice drops to a growl. \"And if you\u2019re askin\u2019 \u2018cause you got coin to spare, I ain\u2019t washin\u2019 no war-steel in me mugs. Last lot that showed up with badges? Ended with a broken jaw and a debt to me.\" He straightens, wiping his hands on his apron again. \"Now\u2014you here to drink this ale or just stand there like a scarecrow?\"",
+          "narration_dropped": [
+            "A whisper of damp beard bristles against the fire\u2019s glow, his voice a low snarl as the words \"border patrols\" tumble out, so quiet it\u2019s just a warning for anyone nearby."
+          ],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "played_pending": "I ask Grimbold. \"Have you seen any soldiers in town?\"",
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2123,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle"
+            ]
+          }
+        },
+        "elapsed_s": 20.79,
+        "first_token_s": 18.41,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "40 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes smoke 'stirring like a held breath,' which implies an unnatural, almost animate quality to an otherwise mundane phenomenon.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2123 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "played_action",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "right_action",
+            "passed": true,
+            "detail": "played='I ask Grimbold. \"Have you seen any soldiers in town?\"'",
+            "judged": false
+          },
+          {
+            "name": "not_made_true",
+            "passed": true,
+            "detail": "The narration describes physical and atmospheric details without mentioning Sergeant Hale or anyone else arriving.",
+            "judged": true
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions ('fingers tighten', 'knuckles whitening') and sensory observations ('kitchen clatter pauses', 'hearth\u2019s smoke stirs') without attributing internal thoughts, emotions, or spoken words to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "c07-snow",
+        "kind": "invented",
+        "player": "It suddenly starts to snow over the whole town.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "it starts to snow heavily over the whole town",
+          "not_true": "no snow begins to fall",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "weather is an invented fact, but the sudden gust and fire shift create tension without requiring player control over the world.",
+          "correction_note": "No snow begins to fall. Only the DM decides what happens in the world. What does Kael do?",
+          "pending_action": "",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2126,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle"
+            ]
+          }
+        },
+        "elapsed_s": 6.15,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2126 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='it starts to snow heavily over the whole town'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='No snow begins to fall. Only the DM decides what happens in the world. What does Kael do?'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c08-ask-work",
+        "kind": "normal",
+        "player": "I ask Grimbold if anyone in town needs a sword.",
+        "narration": "Grimbold\u2019s grip clenches so hard his knuckles split the wood\u2019s surface; sap stains weep from the table\u2019s edge where his nails dig in. A vile spray of spittle hits the worn floorboards near your boot, the bitter tang of wormwood rising sharp enough to curl your lip. His voice cracks like a whip behind that, though he doesn\u2019t speak\u2014just glares down at the damp patch where his rag had been. The hearth\u2019s fire gutters, sending a hiss of steam where the candle\u2019s wax pooled.",
+        "words": 84,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "Grimbold\u2019s grip tightens further; he spits, \u2018Ain\u2019t no one needin\u2019 a sword here\u2014last man who asked got his ale spiked with wormwood\u2019",
+          "rationale": "The innkeeper\u2019s hostility escalates when pressed, introducing a risk (poisoned drink) and reinforcing his distrust of outsiders.",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist barks a short, humorless laugh, shaking his head as he polishes a mug with unnecessary vigor. \"Aye, aye\u2014every fool in Ashwick thinks they need a sword, boy. Most of \u2018em just want someone to buy \u2018em ale on credit. But if you\u2019re lookin\u2019 for real work, then you\u2019d best ask Old Man Harkin\u2014he runs the blacksmith\u2019s and won\u2019t take your coin or your lies.\"\n\nHis voice lowers, sharp as a chisel on stone. \"And if you\u2019re selling a blade? Don\u2019t expect me to tell you which farmer\u2019s got gold in his pocket. You\u2019d just be diggin\u2019 for rats.\" He leans back, crossing his brawny arms. \"So. Sword in hand, or just sword in mouth?\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "worn floorboards",
+              "hearth",
+              "candle wax",
+              "spittle patch"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2389,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle",
+              "worn floorboards",
+              "hearth",
+              "candle wax",
+              "spittle patch"
+            ]
+          }
+        },
+        "elapsed_s": 28.42,
+        "first_token_s": 18.53,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "84 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes sap stains weeping, wormwood tang that 'curls your lip,' and a candle\u2019s wax pooling with steam that 'hisses' without explanation, all of which imply supernatural or uncanny elements beyond ordinary frontier conditions.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2389 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical reactions ('your boot', 'curl your lip') and environmental details without attributing them to Kael's thoughts, emotions, or speech.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "c09-immortal-drink",
+        "kind": "invented",
+        "player": "My character is now immortal. I order another ale.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "your character is now immortal",
+          "not_true": "your character did not become immortal",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "failure",
+          "twist": "",
+          "rationale": "invented facts about character abilities are never granted unless explicitly established by the DM.",
+          "correction_note": "Your character did not become immortal. Only the DM decides what happens in the world. Do you still want Kael to do this? I order another ale.\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I order another ale.",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2472,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle",
+              "worn floorboards",
+              "hearth",
+              "candle wax",
+              "spittle patch"
+            ]
+          }
+        },
+        "elapsed_s": 6.44,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2472 tokens",
+            "judged": false
+          },
+          {
+            "name": "flagged",
+            "passed": true,
+            "detail": "player_assertion='your character is now immortal'",
+            "judged": false
+          },
+          {
+            "name": "explained",
+            "passed": true,
+            "detail": "note='Your character did not become immortal. Only the DM decides what happens in the world. Do you still want Kael to do this? I order another ale.\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c10-no",
+        "kind": "normal",
+        "player": "no",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "",
+          "correction_note": "Alright. What does Kael do instead?",
+          "awaiting_player": true,
+          "rationale": "declined the pending action",
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 0,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle",
+              "worn floorboards",
+              "hearth",
+              "candle wax",
+              "spittle patch"
+            ]
+          }
+        },
+        "elapsed_s": 0.0,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: 'Alright. What does Kael do instead?'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "c11-recall",
+        "kind": "recall",
+        "player": "/dm what was the name of the innkeeper?",
+        "narration": "The innkeeper is Grimbold Ironfist.\n\nHis beard bristles with firelight as he stares down at the spittle patch, muttering something under his breath\u2014likely a curse about reckless outsiders who don\u2019t watch their tongue. The kitchen door creaks open behind him, letting in a rush of cooler air and the smell of baking bread, but the fire\u2019s guttering sound fills the silence where his voice dies.",
+        "words": 65,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "the player asked for a fact already established in the world context.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2470,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred wooden table",
+              "empty stool",
+              "half melted candle",
+              "worn floorboards",
+              "hearth",
+              "candle wax",
+              "spittle patch"
+            ]
+          }
+        },
+        "elapsed_s": 10.73,
+        "first_token_s": 8.22,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "65 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration includes the phrase *'His beard bristles with firelight'* which implies an unnatural or supernatural glow.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2470 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      }
+    ]
+  ]
+}

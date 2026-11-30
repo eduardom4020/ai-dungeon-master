@@ -192,6 +192,18 @@ check("arrival stamped with the new place and new time", tl[-1].split("] ")[0],
       "7. [Year 200, 15th of Frostmonth, dawn | Blackpine Ridge -- the ridge's edge")
 check("Grimbold witnessed none of it", t.timeline(viewer=t.npcs["Grimbold"]), [])
 check("Borin witnessed all of it", len(t.timeline(viewer=t.npcs["Borin"])), 7)
+ea = WorldState()
+ea.move_to("the square")
+ea.add_npc(NPC(name="Borla", persona="Smith.", important=True, location="the smithy"))
+ea.move_to("the smithy")  # the early move happened before the talk
+agents.log_turn(ea, action="I walk over to the smithy and ask Borla for work.", npc_name="Borla",
+                npc_line='"No work."', start_location="the square", were_here=set(), left_behind=[],
+                party_before=set(), scene_update={}, narration="", arrived_first=True)
+check("early arrival: move first, talk stamped at the destination",
+      [(x.split(" | ")[1].split("]")[0], x.split("] ", 1)[1][:22]) for x in ea.timeline()],
+      [("the square", "Kael left for the smit"), ("the smithy", "Kael arrived."),
+       ("the smithy", "Kael (in the player's w"[:22]), ("the smithy", 'Borla: "No work."')])
+check("early arrival: Borla witnessed the talk", len(ea.timeline(viewer=ea.npcs["Borla"])), 3)
 b = t.dm_brief()
 check("brief: current scene is the last block", b.rsplit("\n", 6)[0].count("CURRENT SCENE"), 0)
 check("brief: order", [b.index(k) for k in ("STORY PREMISE", "TIMELINE", "CURRENT SCENE")],
@@ -203,6 +215,37 @@ check("scene block", t.scene_block().splitlines()[:3], [
 t2 = WorldState.from_dict(json.loads(json.dumps(t.to_dict())))
 check("clock and timeline survive save/load", (t2.clock_text(), t2.timeline()), (t.clock_text(), tl))
 check("exchanges and log lines stay separate", t.events_known_by(t.npcs["Borin"]), [])
+
+# ---- things: Item nodes AT a place (Day 5) -----------------------------------
+it = WorldState()
+it.move_to("Borin's farm")
+check("add an item", bool(it.add_item("herring barrel", detail="on the porch")), True)
+check("same name at the same place: not added twice", it.add_item("herring barrel"), "")
+it.add_item("split-rail fence")
+check("items_at", [it.graph.node(i)["name"] for i in it.items_at("Borin's farm")],
+      ["herring barrel", "split-rail fence"])
+check("scene block lists the things here", "Things here: herring barrel (on the porch); split-rail fence"
+      in it.scene_block(), True)
+it.move_to("the ridge")
+check("things stay where they are", (it.items_at("the ridge"), "Things here" in it.scene_block()), ([], False))
+check("same name elsewhere is a different thing", bool(it.add_item("herring barrel")), True)
+it2 = WorldState.from_dict(json.loads(json.dumps(it.to_dict())))
+check("items survive save/load", len(it2.items_at("Borin's farm")), 2)
+upd = agents.apply_scene_update(it, {"moved": False, "objects": [
+    {"name": "Wolf tracks", "detail": "in the frost"}, {"name": "golden crown", "detail": ""},
+    {"name": "the dead campfire", "detail": "cold"}]},
+    source_text="Wolf tracks cross the frost. A dead campfire lies by the rocks.")
+check("tracker objects: only things the narration names are added",
+      upd["objects"], ["wolf tracks", "dead campfire"])
+it.move_to("Ashwick -- the river ford")
+upd = agents.apply_scene_update(it, {"moved": False, "objects": [
+    {"name": "coppery scent"}, {"name": "orange glow"}, {"name": "river ford"}, {"name": "smooth stones"},
+    {"name": "flat stone"}, {"name": "willow roots"}]},
+    source_text="A coppery scent, an orange glow over the river ford, smooth stones, a flat stone, willow roots.")
+check("not things (smell, light, the place itself) and one per kind", upd["objects"],
+      ["smooth stones", "willow roots"])
+check("brief has TIME and THINGS HERE", ("TIME: Year 200" in it.context_brief(),
+      "THINGS HERE: smooth stones; willow roots" in it.context_brief()), (True, True))
 
 # ---- old saves -------------------------------------------------------------
 legacy = {

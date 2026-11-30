@@ -91,6 +91,10 @@ class WorldState:
                  flags=None, active_npc: str = "", recent_history=None,
                  places=None, pending_action: str = "", clock=None):
         self.clock = dict(clock or DEFAULT_CLOCK)
+        # The campaign wiki this session plays in (campaigns/<name>), "" = none,
+        # and this session's id (names its log collection in Chroma).
+        self.campaign = ""
+        self.session = ""
         self.graph = WorldGraph()
         self.graph.add_node("Character", node_id=PLAYER_ID, name="Kael", player=True)
         self.scene_summary = scene_summary
@@ -132,6 +136,12 @@ class WorldState:
             self.graph.remove_edge(node_id, "AT")
 
     @property
+    def player_name(self) -> str:
+        """The player character's name (node C0): "Kael" unless the
+        campaign's canon gives another (Day 5)."""
+        return self.graph.node(PLAYER_ID).get("name") or "Kael"
+
+    @property
     def location(self) -> str:
         return self.place_name(self.graph.target(PLAYER_ID, "AT"))
 
@@ -157,8 +167,13 @@ class WorldState:
             npc.location = new_location
 
     def known_places(self) -> list:
+        """Visited places first, then the rest of the graph's places (Day 5:
+        places seeded from the campaign wiki are known before Kael goes
+        there; "walk ... to the market square" stopped at the main street
+        because the square wasn't listed)."""
         seen = []
-        for p in self.places + [self.location] + [n.location for n in self.npcs.values()]:
+        others = [self.place_name(p) for p in self.graph.nodes("Place")]
+        for p in self.places + [self.location] + [n.location for n in self.npcs.values()] + others:
             if p and p not in seen:
                 seen.append(p)
         return seen
@@ -206,6 +221,24 @@ class WorldState:
             if tokens & npc.name_tokens():
                 return npc
         return None
+
+    # ---- things (Day 5): Item nodes AT a place ----------------------------
+    def items_at(self, place: str) -> list:
+        pid = self.place_id(place, create=False)
+        return [i for i in self.graph.sources(pid, "AT") if self.graph.type_of(i) == "Item"] if pid else []
+
+    def add_item(self, name: str, detail: str = "", place: str = None, by: str = "") -> str:
+        """Put a thing at a place (default: where Kael is). Returns its id,
+        or "" if the place already has one with the same name."""
+        place = self.location if place is None else place
+        pid = self.place_id(place)
+        if not name or not pid:
+            return ""
+        if any(self.graph.node(i)["name"] == name for i in self.items_at(place)):
+            return ""
+        iid = self.graph.add_node("Item", name=name, detail=detail)
+        self.graph.add_edge(iid, "AT", pid, by=by)
+        return iid
 
     # ---- facts -----------------------------------------------------------
     @property
@@ -299,6 +332,12 @@ class WorldState:
         here = self.present_npcs()
         lines.append("Here: Kael" + "".join(
             f"; {n.name}{' (travelling with Kael)' if n.name in party else ''}: {n.persona}" for n in here))
+        things = self.items_at(self.location)
+        if things:
+            lines.append("Things here: " + "; ".join(
+                self.graph.node(i)["name"] + (f" ({self.graph.node(i)['detail']})"
+                                              if self.graph.node(i).get("detail") else "")
+                for i in things))
         active = self.npcs.get(self.active_npc)
         if self.is_present(active):
             lines.append(f"Talking with: {active.name}")
@@ -309,7 +348,21 @@ class WorldState:
         return "\n".join(lines)
 
     def context_brief(self) -> str:
-        lines = [f"LOCATION: {self.location}", f"SCENE: {self.scene_summary}"]
+        me = self.graph.node(PLAYER_ID)
+        player_line = ([f"PLAYER CHARACTER: {me.get('name')} -- {me['summary']}"]
+                       if me.get("summary") else [])
+        lines = player_line + [f"LOCATION: {self.location}",
+                 # Day 5: the time and the things here come from the world
+                 # state. Without TIME, after "rest until dawn" the DM said
+                 # "dusk ... full dark now" in 3/3 props runs (clock was right).
+                 f"TIME: {self.clock_text()}",
+                 f"SCENE: {self.scene_summary}"]
+        things = self.items_at(self.location)
+        if things:
+            lines.append("THINGS HERE: " + "; ".join(
+                self.graph.node(i)["name"] + (f" ({self.graph.node(i)['detail']})"
+                                              if self.graph.node(i).get("detail") else "")
+                for i in things))
         here = self.present_npcs()
         elsewhere = [n for n in self.npcs.values() if not self.is_present(n)]
         if here:
@@ -366,6 +419,8 @@ class WorldState:
     # ---- persistence -------------------------------------------------------
     def to_dict(self):
         return {
+            "campaign": self.campaign,
+            "session": self.session,
             "clock": self.clock,
             "graph": self.graph.to_dict(),
             "scene_summary": self.scene_summary,
@@ -386,6 +441,8 @@ class WorldState:
                     recent_history=[tuple(x) for x in d.get("recent_history", [])],
                     pending_action=d.get("pending_action", ""), clock=d.get("clock"))
         world.graph = WorldGraph.from_dict(d["graph"])
+        world.campaign = d.get("campaign", "")
+        world.session = d.get("session", "")
         for name, data in d.get("npcs", {}).items():
             npc = NPC(name=name, persona="", known_facts=data.get("known_facts"),
                       thread=data.get("thread"))

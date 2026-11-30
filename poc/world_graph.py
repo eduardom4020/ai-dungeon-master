@@ -16,7 +16,11 @@ import networkx as nx
 # Node type -> id prefix.
 # Event: one played turn (player line + what was said/narrated). Characters
 # who were there KNOW it; NPC agents only hear events they witnessed.
-NODE_TYPES = {"Character": "C", "Place": "P", "Item": "I", "Fact": "F", "Event": "E"}
+NODE_TYPES = {"Character": "C", "Place": "P", "Item": "I", "Fact": "F", "Event": "E",
+              # Lore (Day 5): a campaign wiki page that is not a character or
+              # a place (a faction, a war, a legend).
+              "Lore": "L"}
+_WIKI_TYPES = ("Character", "Place", "Item", "Lore")
 
 # Relation -> allowed (from type, to type) pairs.
 EDGE_TYPES = {
@@ -28,6 +32,8 @@ EDGE_TYPES = {
     "KNOWS": {("Character", "Fact"), ("Character", "Character"), ("Character", "Event")},
     "AT_PLACE": {("Event", "Place")},  # where an event happened
     "ABOUT": {("Fact", t) for t in NODE_TYPES},
+    # A hyperlink between two campaign wiki pages (Day 5).
+    "LINKS_TO": {(a, b) for a in _WIKI_TYPES for b in _WIKI_TYPES},
 }
 
 # Relations a node can have at most one of, going out (a character is in

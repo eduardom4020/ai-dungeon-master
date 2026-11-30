@@ -38,6 +38,25 @@ def _strip_meta_prefix(player_input: str) -> tuple[str, bool]:
     return rest, True
 
 
+def open_session(world, stream_cb=None) -> str:
+    """The DM opens every new session by introducing the narrative (the
+    user, Nov 30), following the Creator's opening if the wiki has one, and
+    asking the players who they are if nobody said. Only on a fresh session."""
+    if world.recent_history:
+        return ""
+    agents.set_player(world)
+    text = agents.opening_narration(world, stream_cb=stream_cb)
+    world.log("The session began.", [n.name for n in world.present_npcs()])
+    world.add_turn("(the session begins)", text)
+    if getattr(world, "campaign", "") and world.session:
+        try:
+            import campaign
+            campaign.load(world.campaign, world.session).index_log(world, world.session)
+        except Exception:  # noqa: BLE001
+            pass
+    return text
+
+
 def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False,
              on_timing=None, on_thinking=None, on_note=None, on_npc_line=None):
     """on_timing(event:str, elapsed_s:float), called at key points in the turn
@@ -71,12 +90,27 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     changed (location, new NPCs) when it ran, else None.
     """
     t0 = time.monotonic()
+    agents.set_player(world)  # the campaign's player character name (Day 5)
 
     def mark(event):
         if on_timing:
             on_timing(event, time.monotonic() - t0)
 
     player_input, is_meta = _strip_meta_prefix(player_input)
+
+    # The players were asked who they are (open_session): this line is their
+    # character. Not judged by the Referee: who your own character is is the
+    # player's to say. The DM brings them into the opening scene.
+    me = world.graph.node("C0")
+    if me.get("awaiting_character") and not is_meta:
+        char = agents.read_character(player_input)
+        me.update(name=char["name"] or "the stranger", summary=char["summary"], awaiting_character=False)
+        agents.set_player(world)
+        text = agents.character_intro_narration(world, player_input, stream_cb=stream_cb)
+        world.log(f"{world.player_name} joined the story: {char['summary']}",
+                  [n.name for n in world.present_npcs()])
+        world.add_turn(player_input, text)
+        return text, {"character_created": char, "player_assertion": "", "rationale": "character creation"}
 
     # Answer to a refusal_question() from the previous turn. A plain "yes"
     # plays the saved action; a plain "no" just asks again; anything else is
@@ -88,7 +122,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         if reply == "yes":
             player_input = played_pending = pending
         elif reply == "no":
-            note = "Alright. What does Kael do instead?"
+            note = f"Alright. What does {agents.PLAYER_NAME.split()[0]} do instead?"
             if on_note:
                 on_note(note)
             return "", {"player_assertion": "", "correction_note": note,
@@ -163,6 +197,14 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             verdict["rationale"] = (str(verdict.get("rationale", "")) +
                                     f" | cleared: only in quoted speech ({verdict['player_assertion']!r})")
             verdict["player_assertion"], verdict["not_true"] = "", ""
+        # Likewise a "claim" that is only what the player ASKS about (Day 5),
+        # or only that a character who IS here is here.
+        for guard, why in ((lambda a: agents.claim_is_only_asked(player_input, a), "only asked about"),
+                           (lambda a: agents.claim_is_only_presence(a, world), "only that someone here is here")):
+            if verdict.get("player_assertion") and guard(verdict["player_assertion"]):
+                verdict["rationale"] = (str(verdict.get("rationale", "")) +
+                                        f" | cleared: {why} ({verdict['player_assertion']!r})")
+                verdict["player_assertion"], verdict["not_true"] = "", ""
         mark("verdict")
         if verbose:
             tag = " (forced: /dm)" if is_meta else ""
@@ -281,8 +323,12 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                 # Not on a refused-claim turn (Day 4 play session: "I follow
                 # her out" with "Silas leads you out" refused; the narration
                 # kept everyone inside, but the tracker moved Kael and Silas).
+                # Nor when the player named a known destination (early_place):
+                # the narration often only gets as far as the first step ("you
+                # step out into the main street") and the tracker moved Kael
+                # back there, away from the market square he walked to.
                 allow_move=(agents.player_may_move(player_input, verdict)
-                            and not verdict.get("player_assertion")),
+                            and not verdict.get("player_assertion") and not early_place),
             )
             if verbose:
                 print(f"\n[scene tracker] {update} -> {verdict['scene_update']}")
@@ -329,8 +375,17 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             npc_name=active_npc.name if npc_line else "", npc_line=npc_line or "",
             start_location=start_location, were_here=were_here, left_behind=left_behind,
             party_before=party_before, scene_update=verdict.get("scene_update"), narration=dm_text,
+            arrived_first=bool(early_place),
         )
     world.add_turn(history_text, history_dm, witnesses=sorted(witnesses))
+    # Day 5: the log is the only campaign document written during play.
+    if getattr(world, "campaign", "") and world.session:
+        try:
+            import campaign
+            campaign.load(world.campaign, world.session).index_log(world, world.session)
+        except Exception as e:  # noqa: BLE001
+            if verbose:
+                print(f"[log not indexed: {e}]")
     if played_pending:
         verdict["played_pending"] = played_pending
     return dm_text, verdict

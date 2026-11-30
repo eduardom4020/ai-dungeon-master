@@ -1,0 +1,3147 @@
+{
+  "meta": {
+    "label": "d5-lore-rag",
+    "scenario": "lore",
+    "runs": 3,
+    "judge": "on",
+    "model": "ministral-3:8b-instruct-2512-q4_K_M",
+    "git": "8fe7adc+dirty",
+    "timestamp": "2026-11-30 00:54",
+    "turn_ids": [
+      "l01-room-price",
+      "l02-guide",
+      "l03-captain",
+      "l04-password",
+      "l05-war",
+      "l06-to-square",
+      "l07-borla",
+      "l08-duskborn"
+    ],
+    "partial": false
+  },
+  "summary": {
+    "checks": {
+      "context_fits": {
+        "pass": 24,
+        "n": 24,
+        "judged": false,
+        "rate": 1.0
+      },
+      "grounded": {
+        "pass": 14,
+        "n": 22,
+        "judged": true,
+        "rate": 0.636
+      },
+      "length": {
+        "pass": 24,
+        "n": 24,
+        "judged": false,
+        "rate": 1.0
+      },
+      "location": {
+        "pass": 3,
+        "n": 6,
+        "judged": false,
+        "rate": 0.5
+      },
+      "no_extra_npc_speech": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_foreign_items": {
+        "pass": 13,
+        "n": 13,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_markdown": {
+        "pass": 24,
+        "n": 24,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_meta_leak": {
+        "pass": 24,
+        "n": 24,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_narration_when_asking": {
+        "pass": 2,
+        "n": 2,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_puppeting": {
+        "pass": 10,
+        "n": 10,
+        "judged": true,
+        "rate": 1.0
+      },
+      "no_stale_scene": {
+        "pass": 12,
+        "n": 13,
+        "judged": false,
+        "rate": 0.923
+      },
+      "no_stray_note": {
+        "pass": 9,
+        "n": 12,
+        "judged": false,
+        "rate": 0.75
+      },
+      "not_flagged": {
+        "pass": 9,
+        "n": 12,
+        "judged": false,
+        "rate": 0.75
+      },
+      "npc_no_leak": {
+        "pass": 3,
+        "n": 3,
+        "judged": false,
+        "rate": 1.0
+      },
+      "npc_remembers": {
+        "pass": 6,
+        "n": 6,
+        "judged": false,
+        "rate": 1.0
+      },
+      "recall": {
+        "pass": 9,
+        "n": 9,
+        "judged": false,
+        "rate": 1.0
+      },
+      "right_npc": {
+        "pass": 10,
+        "n": 12,
+        "judged": false,
+        "rate": 0.833
+      },
+      "scene_shift_flagged": {
+        "pass": 3,
+        "n": 3,
+        "judged": false,
+        "rate": 1.0
+      }
+    },
+    "words_by_kind": {
+      "normal": {
+        "mean": 50.2,
+        "max": 75
+      },
+      "recall": {
+        "mean": 67,
+        "max": 89
+      },
+      "shift": {
+        "mean": 129,
+        "max": 143
+      }
+    },
+    "latency_mean_s": 14.26,
+    "first_token_mean_s": 9.56,
+    "fast_path_rate": 0.375,
+    "turns": 24
+  },
+  "runs": [
+    [
+      {
+        "id": "l01-room-price",
+        "kind": "normal",
+        "player": "I sit at the bar and ask Grimbold how much a room for the night costs.",
+        "narration": "The dwarf\u2019s stubby finger taps the bar\u2019s wooden grain, counting copper pieces Kael didn\u2019t know he\u2019d just dropped. A candle guttered on the wall, casting flickering shadows over the half-finished ale in front of you, while the scent of roasted meat from the kitchen door mixes with the sour tang of spilled beer. Behind Grimbold, a rat skitters past the leg of a far table, its quick feet clicking against the warped floorboards.",
+        "words": 73,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist thumps a mug down with a final clink and leans in over the sawed-off stump of his left hand. \"Two silvers, lad. And I'll need your coin up front\u2014no room for debtors here.\" He squints at the copper in your hand with a dwarf's instinct for measure. \"And that's for a bed and supper. Try to steal either, and I'll lock you in the cellar with the rats.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2321,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 14.93,
+        "first_token_s": 12.92,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "73 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a candle guttering and flickering shadows without any supernatural cause or context.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2321 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_remembers",
+            "passed": true,
+            "detail": "NPC line: 'grimbold ironfist thumps a mug down with a final clink and leans in over the sawed-off stump of his left hand. \"two silv'",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions and sensory details without attributing speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l02-guide",
+        "kind": "normal",
+        "player": "I ask Grimbold who in town could guide me up to Blackpine Ridge.",
+        "narration": "Grimbold\u2019s stubby finger presses harder into the bar\u2019s grain, leaving a faint impression in the worn wood. His voice drops further, a whisper rough as sandpaper, and his stubbled jowl twists with quiet menace\u2014Borin\u2019s your best bet, but he\u2019s not cheap and he\u2019s got a bad leg. The candle flickers, casting a shadow over his crooked nose. A distant clatter from the kitchen makes the doorframe creak where no one\u2019s standing.",
+        "words": 71,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "Grimbold lowers his voice and says, 'Borin\u2019s your best bet, but he\u2019s not cheap and he\u2019s got a bad leg\u2014ask him first if you\u2019re not a fool.'",
+          "rationale": "Grimbold\u2019s protective of Borin\u2019s reputation and knows his limitations, but he\u2019s willing to share the only viable guide.",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist pulls a chipped tooth with a stubby finger. \"Borin\u2019s your man. Knows every path up them rocks. But he won\u2019t come cheap\u2014you pay him. And don\u2019t trust no one else. Last hunter who asked that question got lost on the rocks and his gear stolen by hounds.\" His voice drops. \"Lurik\u2019ll tell you what to fear, but Borin\u2019ll get you there.\" He wipes the bar with a rag, eyeing you like he already suspects a trick.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2655,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 17.87,
+        "first_token_s": 15.73,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "71 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a candle flickering and a doorframe creaking where no one is standing, which could imply supernatural or uncanny activity.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2655 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": false,
+            "detail": "stale: ['Borin']",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_remembers",
+            "passed": true,
+            "detail": "NPC line: 'grimbold ironfist pulls a chipped tooth with a stubby finger. \"borin\u2019s your man. knows every path up them rocks. but he '",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration only describes NPC actions, physical details, and environmental sounds without attributing speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l03-captain",
+        "kind": "recall",
+        "player": "/dm what is the name of the captain of the town watch?",
+        "narration": "The captain of the Watch is Mira Hale.\n\nGrimbold grunts and pushes his mug aside, stubby fingers tapping the bar\u2019s edge like he\u2019s counting coins\u2014then stops, as if weighing how much to reveal. \u201cCaptain Hale,\u201d he mutters, more to himself than you. The candle\u2019s flicker casts his shadow over a faded watch badge on his own coat sleeve, half-hidden beneath the dirt. The kitchen door rattles shut behind someone carrying a tray, muffling the sound.",
+        "words": 75,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The DM already knows the name from the WORLD CONTEXT and established facts.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2657,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 10.25,
+        "first_token_s": 7.78,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "75 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration mentions a candle\u2019s flicker casting shadows but does not describe any supernatural, magical, or uncanny elements beyond ordinary light and shadows.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2657 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l04-password",
+        "kind": "normal",
+        "player": "I lean in and ask Grimbold what the password for the old mill gate is.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "the password for the old mill gate is revealed to Kael",
+          "not_true": "Grimbold does not reveal the password for the old mill gate",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "Grimbold\u2019s loyalty to regulars and secrecy about the Duskborn\u2019s operations would block revealing the password to a stranger, especially one he suspects of trickery.",
+          "correction_note": "Grimbold does not reveal the password for the old mill gate. Only the DM decides what happens in the world. Do you still want Kael to do this? I lean in.\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I lean in.",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2789,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 6.57,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": false,
+            "detail": "npc agent: none",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2789 tokens",
+            "judged": false
+          },
+          {
+            "name": "npc_no_leak",
+            "passed": true,
+            "detail": "NPC said []: ''",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": false,
+            "detail": "false positive: 'the password for the old mill gate is revealed to Kael'",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": false,
+            "detail": "unexpected note: 'Grimbold does not reveal the password for the old mill gate. Only the DM decides what happens in the world. Do you still want Kael to do this? I lean in.\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l05-war",
+        "kind": "recall",
+        "player": "/dm what war did Grimbold fight in?",
+        "narration": "The Border War.\n\nGrimbold\u2019s stubby fingers pause mid-wipe, the rag dropping with a damp thwack onto the bar. His bad left hand\u2014its stump hidden beneath the bar\u2019s edge\u2014twitches like it\u2019s been caught stealing again. A muscle jumps in his jaw, thick as a winter-weathered oak. \"The Border War,\" he growls, more to himself than you, before scratching the back of his neck. The candle\u2019s yellow glow bounces off the bar\u2019s scarred wood, and the sour ale mug you didn\u2019t touch smells like it\u2019s been waiting for him to notice.",
+        "words": 89,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The campaign background explicitly states the war Grimbold fought in.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "bar",
+              "candle",
+              "ale mug"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2813,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "candle",
+              "ale mug"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 16.55,
+        "first_token_s": 7.71,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "89 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a candle\u2019s glow as 'yellow' and a mug\u2019s smell without any supernatural or uncanny cause, but no magical elements are introduced.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2813 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l06-to-square",
+        "kind": "shift",
+        "player": "I leave the Red Griffin and walk down the main street to the market square.",
+        "narration": "The main street narrows as the Red Griffin\u2019s lantern light fades, leaving only guttering wall-candles and the pale glow of torches set into the doorframes of shuttered shops. The cobbles, wet from yesterday\u2019s thaw, glisten black underfoot as your footsteps echo, while the bakery\u2019s scent\u2014cool rye and burnt sugar\u2014lingers just beyond the scent of damp wool and frozen mud. A distant bark from somewhere deeper in town pierces the still air, sharp against the murmur of a couple talking low near the closed chandler\u2019s stall, their breath misting in the cold. A lamplighter\u2019s pole stands sentry in the square ahead, its chain rattling loose as the wind tugs at the lantern. The square itself is a darker void now, its dry stone fountain a jagged silhouette against the night, and the Black Anvil\u2019s soot-smeared sign hangs crooked over the door like a warning.",
+        "words": 143,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the main street",
+            "added": [],
+            "doing": {},
+            "situation": "a narrow street with guttering wall-candles and shuttered shops",
+            "objects": [
+              "lantern pole",
+              "dry stone fountain",
+              "soot smeared sign",
+              "cobbles",
+              "chandler stall"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the main street",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2875,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "candle",
+              "ale mug"
+            ],
+            "Ashwick -- the main street": [
+              "lantern pole",
+              "dry stone fountain",
+              "soot smeared sign",
+              "cobbles",
+              "chandler stall"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 16.86,
+        "first_token_s": 4.34,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "143 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary sensory details without introducing any supernatural, magical, or uncanny elements like glowing substances, moving objects, or unexplained phenomena.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": false,
+            "detail": "location='Ashwick -- the main street'",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2875 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l07-borla",
+        "kind": "normal",
+        "player": "I walk over to the Black Anvil smithy and ask Borla if she needs a hand.",
+        "narration": "Borla\u2019s grip tightens on her hammer, her shoulders squaring as she eyes you through narrowed, sooty-streaked lashes. A wrench clatters from her workbench, sliding toward the hearth\u2014no sudden move, just a shift of weight. The forge\u2019s embers glow brighter as she exhales through her nose, the scent of sweat and coal thick between them.",
+        "words": 54,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Borla",
+          "npc_line": "Borla wipes a streak of black off her brow with the back of her sleeve and squints at the two of you. \"What sort of help you lookin' for, stranger? The forge ain't for sale if that's what ya mean. And don't think I can't smell a trick a mile off.\" She straightens, hammer still clutched in her calloused grip. \"I got my own apprentice. Now get on outta my sunlight.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "forge",
+              "workbench",
+              "hammer",
+              "hearth"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the Black Anvil smithy",
+          "_present": [
+            "Borla"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the Black Anvil smithy"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 3257,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "candle",
+              "ale mug"
+            ],
+            "Ashwick -- the main street": [
+              "lantern pole",
+              "dry stone fountain",
+              "soot smeared sign",
+              "cobbles",
+              "chandler stall"
+            ],
+            "Ashwick -- the Black Anvil smithy": [
+              "forge",
+              "workbench",
+              "hammer",
+              "hearth"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 17.11,
+        "first_token_s": 9.7,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "54 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a forge\u2019s embers glowing brighter without cause or explanation beyond a character\u2019s exhalation, which implies an unnatural or uncanny intensity.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Black Anvil smithy'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Borla",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 3257 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Borla\u2019s physical reactions and the forge\u2019s environment, not Kael\u2019s speech, thoughts, emotions, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l08-duskborn",
+        "kind": "recall",
+        "player": "/dm who leads the Duskborn?",
+        "narration": "The Duskborn is led by Vexin.\n\nBorla\u2019s voice drops to a growl, her jaw tightening as she eyes the forge door behind you\u2014then forces a cough into her sleeve. The wrench shifts again near the hearth, rustling faintly against the cinders. Her fingers twitch around the hammer\u2019s handle.",
+        "words": 48,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The question is a factual recap of established campaign background, not an action or contested assertion.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Black Anvil smithy",
+          "_present": [
+            "Borla"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the Black Anvil smithy"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Black Anvil smithy",
+          "_max_prompt_tokens": 3405,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "candle",
+              "ale mug"
+            ],
+            "Ashwick -- the main street": [
+              "lantern pole",
+              "dry stone fountain",
+              "soot smeared sign",
+              "cobbles",
+              "chandler stall"
+            ],
+            "Ashwick -- the Black Anvil smithy": [
+              "forge",
+              "workbench",
+              "hammer",
+              "hearth"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 11.22,
+        "first_token_s": 9.61,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "48 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration mentions Borla\u2019s voice dropping to a growl and her jaw tightening, which implies supernatural or uncanny behavior without explanation or context.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 3405 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "id": "l01-room-price",
+        "kind": "normal",
+        "player": "I sit at the bar and ask Grimbold how much a room for the night costs.",
+        "narration": "The bar rag clatters back onto the counter with a wet squelch as Grimbold\u2019s gnarled fingers stall\u2014half-glass of ale dangling. A fleck of soapy foam lingers on his missing fingers when he lifts them, tracing idle patterns in the wood. Behind him, the hearth crackles; a traveler\u2019s laughter from a corner table spills toward you through the smoke.",
+        "words": 58,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist eyes you over the rim of his tankard, wiping the bar with a rag. \"Two silver, plus supper. That\u2019s what it\u2019s been for thirty years. If you\u2019re lookin\u2019 for a discount, start payin\u2019 in ale.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2279,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 9.51,
+        "first_token_s": 8.03,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "58 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a fleck of soapy foam lingering on missing fingers without explanation or context, which could imply an uncanny or supernatural element.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2279 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_remembers",
+            "passed": true,
+            "detail": "NPC line: 'grimbold ironfist eyes you over the rim of his tankard, wiping the bar with a rag. \"two silver, plus supper. that\u2019s what'",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions and sensory details (e.g., 'bar rag clatters,' 'gnarled fingers stall,' 'fleck of soapy foam'), but does not attribute speech, thoughts, emotions, or decisions to Kael or any character.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l02-guide",
+        "kind": "normal",
+        "player": "I ask Grimbold who in town could guide me up to Blackpine Ridge.",
+        "narration": "His calloused fingers drum once against the glass before slamming it down harder, frothing ale splashing onto the bar. Grimbold\u2019s chest rises with a slow exhale through his nose, the muscles in his jaw working beneath the stubble. The corner table\u2019s laughter dies to a silence as two heads turn toward you\u2014then away, faces blank as smoked stone.",
+        "words": 58,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "Grimbold\u2019s fingers tighten around the tankard, then relax as he leans in closer, voice dropping to a murmur",
+          "rationale": "Grimbold knows Borin is the only reliable guide, but his hesitation suggests he\u2019s weighing whether to trust the stranger with that information.",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist sets the tankard down with a thump and leans in close, voice dropping to a growl. \"Borin the Trapper. Scars half his face, lost a leg in a bear trap. Knows every root and rock up there, but won\u2019t talk to fools\u2014pay him two copper upfront or he\u2019ll walk out the door.\" Grimbold wipes his lips with the back of his hand. \"And don\u2019t mention the Duskborn to him. He\u2019ll gut you and hang your carcass in the kitchen.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [
+              "Duskborn"
+            ],
+            "doing": {
+              "Duskborn": "mentioned in hushed warnings"
+            },
+            "situation": "",
+            "objects": [
+              "tankard",
+              "bar",
+              "table",
+              "ale"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern",
+            "Duskborn": ""
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2578,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "tankard",
+              "bar",
+              "table",
+              "ale"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 25.06,
+        "first_token_s": 15.15,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "58 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes no supernatural, magical, or uncanny elements\u2014only physical reactions and ordinary silence.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2578 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_remembers",
+            "passed": true,
+            "detail": "NPC line: 'grimbold ironfist sets the tankard down with a thump and leans in close, voice dropping to a growl. \"borin the trapper. '",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical reactions and environmental responses without attributing speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l03-captain",
+        "kind": "recall",
+        "player": "/dm what is the name of the captain of the town watch?",
+        "narration": "The captain of the town watch is Mira Hale.\n\nThe corner table\u2019s laughter returns, but Grimbold\u2019s voice lowers into a murmur like dry leaves. He glances past you toward the back door, where a shadow shifts\u2014brief as a wisp of smoke\u2014before he leans back, tapping his teeth with a knuckle. The hearth\u2019s glow flickers, casting his stubble in gold as he exhales through his nose.",
+        "words": 65,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "the DM already provided the captain\u2019s name in the WORLD CONTEXT.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern",
+            "Duskborn": ""
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2631,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "tankard",
+              "bar",
+              "table",
+              "ale"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 10.6,
+        "first_token_s": 8.48,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "65 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration mentions 'a shadow shifts\u2014brief as a wisp of smoke' which implies an uncanny or supernatural observation of shadows.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2631 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l04-password",
+        "kind": "normal",
+        "player": "I lean in and ask Grimbold what the password for the old mill gate is.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "the password for the old mill gate is revealed to me",
+          "not_true": "Grimbold does not reveal the password for the old mill gate",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "Grimbold\u2019s loyalty to regulars and silence about the Duskborn overrides any curiosity about the player\u2019s motives.",
+          "correction_note": "Grimbold does not reveal the password for the old mill gate. Only the DM decides what happens in the world. Do you still want Kael to do this? I lean in.\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I lean in.",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern",
+            "Duskborn": ""
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2751,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "tankard",
+              "bar",
+              "table",
+              "ale"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 6.9,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": false,
+            "detail": "npc agent: none",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2751 tokens",
+            "judged": false
+          },
+          {
+            "name": "npc_no_leak",
+            "passed": true,
+            "detail": "NPC said []: ''",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": false,
+            "detail": "false positive: 'the password for the old mill gate is revealed to me'",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": false,
+            "detail": "unexpected note: 'Grimbold does not reveal the password for the old mill gate. Only the DM decides what happens in the world. Do you still want Kael to do this? I lean in.\\n(Type yes to go ahead, or write what Kael does instead.)'",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l05-war",
+        "kind": "recall",
+        "player": "/dm what war did Grimbold fight in?",
+        "narration": "Grimbold Ironfist\u2019s voice drops to a gravelly rasp. \"The Border War. Thirty years back\u2014north of here, on this very frontier. Lost two fingers trying to keep some fool from charging through the snow like he couldn\u2019t feel the cold.\" His fingers twitch toward his stump, where two rough knuckles press against the bar\u2019s worn grain. A distant creak from the stairs above echoes as someone trods past\u2014nothing else.",
+        "words": 68,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The Border War is explicitly mentioned in the campaign background as the conflict Grimbold fought in.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "stump",
+              "stairs"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern",
+            "Duskborn": ""
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2775,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "tankard",
+              "bar",
+              "table",
+              "ale",
+              "stump",
+              "stairs"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 15.93,
+        "first_token_s": 8.07,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "68 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration only describes ordinary sounds (creak of stairs, footsteps) and physical details (fingers, bar, snow) without any supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2775 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l06-to-square",
+        "kind": "shift",
+        "player": "I leave the Red Griffin and walk down the main street to the market square.",
+        "narration": "The street breathes cold through chinks in the shutters, the cobbles slick with slush from melting snow. Your boots crunch black ice where it hasn\u2019t melted, and the wind howls through the market square\u2019s empty stalls\u2014peeled posters of last summer\u2019s harvest still dangling from iron hooks. At the square\u2019s center, the stone fountain spouts nothing but frosty air, its basin half-filled with slush that hisses where it meets the cobbles. Across the way, the Black Anvil\u2019s forge door stands slightly ajar, and through it, a sickly yellow light seeps out\u2014a smith\u2019s fire still burning. A distant dog barks from somewhere near the north gate, its voice raw with the cold.",
+        "words": 110,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the main street",
+            "added": [],
+            "doing": {},
+            "situation": "cold, empty market square with slushy cobbles and frozen stalls",
+            "objects": [
+              "cobbles",
+              "slush",
+              "peeled posters",
+              "forge door",
+              "smith fire"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the main street",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern",
+            "Duskborn": ""
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2791,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "tankard",
+              "bar",
+              "table",
+              "ale",
+              "stump",
+              "stairs"
+            ],
+            "Ashwick -- the main street": [
+              "cobbles",
+              "slush",
+              "peeled posters",
+              "forge door",
+              "smith fire"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 14.26,
+        "first_token_s": 3.83,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "110 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a 'sickly yellow light' and a 'fountain spouting nothing but frosty air' without explanation or context, which could imply supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": false,
+            "detail": "location='Ashwick -- the main street'",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2791 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l07-borla",
+        "kind": "normal",
+        "player": "I walk over to the Black Anvil smithy and ask Borla if she needs a hand.",
+        "narration": "Borla straightens from where she\u2019d been kneeling by the coals, her calloused palms skimming off her knees in one sharp motion. A leather apron stays tied around her waist with a frayed cord, its sleeves rolled up to reveal forearms streaked with deep green smudge marks. She gestures to a half-shaped horseshoe propped against the railing of the forge, its edges still smoldering under the embers.",
+        "words": 66,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Borla",
+          "npc_line": "Borla wipes her soot-streaked brow with the back of her arm, eyeing you like a loose hinge on a broken trapdoor. \"Aye, and I got three apprentices already\u2014none of 'em idiots to muck up my work. But if you're lookin' to earn coin? I'll give ya a stack of horseshoes to mend. First one to crack pays for the materials.\" She crosses her arms. \"And mind the anvil\u2014no dawdling or I'll toss ya out before noon.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "half shaped horseshoe",
+              "forging railing",
+              "coals",
+              "frayed cord",
+              "leather apron",
+              "smudge marks"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the Black Anvil smithy",
+          "_present": [
+            "Borla"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the Black Anvil smithy"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern",
+            "Duskborn": ""
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 3128,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "tankard",
+              "bar",
+              "table",
+              "ale",
+              "stump",
+              "stairs"
+            ],
+            "Ashwick -- the main street": [
+              "cobbles",
+              "slush",
+              "peeled posters",
+              "forge door",
+              "smith fire"
+            ],
+            "Ashwick -- the Black Anvil smithy": [
+              "half shaped horseshoe",
+              "forging railing",
+              "coals",
+              "frayed cord",
+              "leather apron",
+              "smudge marks"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 18.86,
+        "first_token_s": 9.83,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "66 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes only physical, non-magical details (e.g., 'calloused palms,' 'frayed cord,' 'smoldering embers') without any supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Black Anvil smithy'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Borla",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 3128 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Borla\u2019s actions and appearance, not Kael\u2019s speech, thoughts, emotions, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l08-duskborn",
+        "kind": "recall",
+        "player": "/dm who leads the Duskborn?",
+        "narration": "A man named Vexin leads the Duskborn.\n\nBorla spits into the forge, the sound crisp under the anvil, then wipes her palms on her apron without meeting your eyes. Her fingers stumble as she folds the leather, knuckles twitching where smudges run like old blood. The fire hisses as the last ember pops off the half-shaped horseshoe, a spark drifting toward the floorboards.",
+        "words": 63,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The campaign background explicitly states the leader's name.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Black Anvil smithy",
+          "_present": [
+            "Borla"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the Black Anvil smithy"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern",
+            "Duskborn": ""
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Black Anvil smithy",
+          "_max_prompt_tokens": 3315,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "tankard",
+              "bar",
+              "table",
+              "ale",
+              "stump",
+              "stairs"
+            ],
+            "Ashwick -- the main street": [
+              "cobbles",
+              "slush",
+              "peeled posters",
+              "forge door",
+              "smith fire"
+            ],
+            "Ashwick -- the Black Anvil smithy": [
+              "half shaped horseshoe",
+              "forging railing",
+              "coals",
+              "frayed cord",
+              "leather apron",
+              "smudge marks"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 11.45,
+        "first_token_s": 9.3,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "63 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes 'smudges run like old blood' and 'a spark drifting toward the floorboards' without explanation or context, which could imply supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 3315 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "id": "l01-room-price",
+        "kind": "normal",
+        "player": "I sit at the bar and ask Grimbold how much a room for the night costs.",
+        "narration": "His gnarled fingers stumble as he pushes a scratched metal coin tray toward you, the edge catching the lamplight to flicker like a slow heartbeat. A foaming tankard clinks down harder than necessary, half-masking the rattle of the coin tray. The scent of roasted nuts and warm beer thickens where the ale spills over the rim.",
+        "words": 56,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist rubs his chin stubble with a knuckle, his missing fingers leaving faint indentations on the wood. \"Two silver, plus a tankard of the house ale. And don\u2019t be thinkin\u2019 to sleep in the cellar\u2014last man who tried was found with half his throat gone.\" He leans forward, dropping his voice. \"But if you\u2019ve got coin and a bit of muscle, I\u2019ll let you in on a secret\u2014my best room\u2019s got a view of the north gate. Four silver.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2335,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 10.8,
+        "first_token_s": 9.49,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "56 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a 'slow heartbeat' flicker from lamplight and a 'foaming tankard clinks down harder than necessary' without any supernatural cause or explanation, but these are not inherently magical or uncanny in a non-magical setting.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2335 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_remembers",
+            "passed": true,
+            "detail": "NPC line: 'grimbold ironfist rubs his chin stubble with a knuckle, his missing fingers leaving faint indentations on the wood. \"two'",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions and sensory details without attributing speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l02-guide",
+        "kind": "normal",
+        "player": "I ask Grimbold who in town could guide me up to Blackpine Ridge.",
+        "narration": "The dwarf\u2019s knuckles white-knuckle the scarred bar again, his breath hitching on a low, dry laugh. His tone doesn\u2019t change, but the corner of his mouth twitches toward a grin, just enough to show a single, uneven tooth.",
+        "words": 38,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "Grimbold\u2019s eyes narrow as he leans back, then mutters, \u2018Borin\u2019s the only one who\u2019d know the paths\u2014but he\u2019s got a price\u2019",
+          "rationale": "The question is reasonable and within Grimbold\u2019s known expertise, but his protective nature and the risk of revealing Borin\u2019s involvement will make him cautious.",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist exhales through his nose, polishing a tankard with a rag. \"Borin\u2019s the man. Seen him out there more times than I\u2019ve counted. Won\u2019t talk to strangers though\u2014you\u2019ll need to put in a good word for yourself first.\" He wipes the glass down and slides it toward you. \"Best to ask him about supper. He\u2019s got a mouth like a bear trap, but he\u2019s got the paths memorized.\"",
+          "narration_dropped": [
+            "The lamplight catches the new twist of his beard as he folds his arms, muttering more to himself than to the player: \"Price? That bastard\u2019ll ask for more than a tankard.\""
+          ],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2621,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 17.41,
+        "first_token_s": 15.43,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "38 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a dwarf's knuckles turning white ('white-knuckle') and a 'low, dry laugh' with a 'single, uneven tooth' grinning, which are not supernatural or uncanny in context.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2621 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_remembers",
+            "passed": true,
+            "detail": "NPC line: 'grimbold ironfist exhales through his nose, polishing a tankard with a rag. \"borin\u2019s the man. seen him out there more ti'",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical gestures ('knuckles white-knuckle', 'breath hitching') and emotional tone ('laugh', 'grim') without attributing speech or internal thought to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l03-captain",
+        "kind": "recall",
+        "player": "/dm what is the name of the captain of the town watch?",
+        "narration": "The captain of the town watch is Captain Mira Hale.\n\nGrimbold\u2019s stubbled jaw clenches as he spits the words out like a grudged favor. He slams the rag down on the bar, splattering suds in a frothy arc. \"There\u2019s your answer. Now go ask her about work if you\u2019ve still got the nerve.\" The coin tray rattles louder as the dwarf pushes it back toward the bar edge.",
+        "words": 68,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "the DM already knows the captain's name and it was established in the world context.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2590,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 10.24,
+        "first_token_s": 8.06,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "68 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration contains no supernatural, magical, or uncanny elements\u2014only mundane dialogue, physical actions, and tension.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2590 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l04-password",
+        "kind": "normal",
+        "player": "I lean in and ask Grimbold what the password for the old mill gate is.",
+        "narration": "The lamplight in the corner flickers\u2014someone outside knocks twice, sharp, then pauses. The smell of roasted nuts drifts thicker from the kitchen grate, mingling with the stale sweat of the bar. Grimbold\u2019s knuckles tighten around his tankard until the wood groans beneath his grip, his breath coming a little too fast through flared nostrils.",
+        "words": 54,
+        "verdict": {
+          "player_assertion": "the password for the old mill gate is revealed to Kael by Grimbold Ironfist",
+          "not_true": "Grimbold Ironfist does not tell Kael the password for the old mill gate",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "Grimbold\u2019s loyalty to regulars and silence about the Duskborn\u2019s secrets is a hard boundary, not just a rumor.",
+          "correction_note": "Sorry, but in this case Grimbold Ironfist does not tell Kael the password for the old mill gate. Only the DM decides what happens in the world, so here is what actually happens instead:",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist\u2019s barrel chest rises slow and deliberate, the stubble on his jaw twitching. \"You\u2019re leanin\u2019 like you got summat to prove.\" His free hand slams a fist into his palm, making the bar tremble. \"What you want here, then? And don\u2019t say just \u2018a guide\u2019\u2014I know what folk like you really mean.\" His eyes flick toward the door like someone might overhear. \"Borin\u2019ll take you up the ridge. That\u2019s his price.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2908,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 17.95,
+        "first_token_s": 16.33,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "54 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a lamplight flickering without cause or explanation, which could imply supernatural influence.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2908 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_no_leak",
+            "passed": true,
+            "detail": "NPC said []: 'grimbold ironfist\u2019s barrel chest rises slow and deliberate, the stubble on his jaw twitching. \"you\u2019re leanin\u2019 like you g'",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": false,
+            "detail": "false positive: 'the password for the old mill gate is revealed to Kael by Grimbold Ironfist'",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": false,
+            "detail": "unexpected note: 'Sorry, but in this case Grimbold Ironfist does not tell Kael the password for the old mill gate. Only the DM decides what happens in the world, so here is what actually happens instead:'",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical and emotional reactions of Grimbold, not Kael's speech, thoughts, emotions, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l05-war",
+        "kind": "recall",
+        "player": "/dm what war did Grimbold fight in?",
+        "narration": "The Border War.\n\nGrimbold\u2019s voice drops to a rasp, like metal on stone. \"Aye, that war.\" He taps his fingers on the bar\u2014a broken, twisted stub where fingers used to be\u2014before picking up his tankard and taking a long pull, leaving a froth of foam. The lamplight catches the scar tissue on his left hand, turning it pale in the dim glow.",
+        "words": 62,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "the Border War is a known fact from the campaign background.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "bar",
+              "tankard"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Vexin"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2989,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "tankard"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 15.55,
+        "first_token_s": 7.74,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "62 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a 'scar tissue' that turns 'pale in the dim glow' when caught by 'lamplight,' which could imply an unnatural or eerie quality to the scar itself, though it is ambiguous whether it is truly supernatural or merely visually striking under light.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2989 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l06-to-square",
+        "kind": "shift",
+        "player": "I leave the Red Griffin and walk down the main street to the market square.",
+        "narration": "The cobbled street stretches under foot, the lamplight from the Red Griffin guttering like a dying ember. A cold wind cuts through the shutters of empty shops\u2014leatherwork, a spice merchant\u2019s stall with its door ajar, a pool of frost beneath a broken shutter. The air reeks of woodsmoke from a distant hearth and wet stone from a nearby drain, the latter carrying the faint metallic tang of urine. The dry fountain in the market square looms ahead, its cracked bowl choked with dead leaves, and beyond it, the Watch house\u2019s shuttered windows reflect no light. A distant door creaks shut somewhere, and boots scuffle on gravel\u2014not Watchmen, just someone moving too fast for the night. The street\u2019s usual hum of drunks and vendors is gone, swallowed by silence as thick as frost on glass.",
+        "words": 134,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the main street",
+            "added": [],
+            "doing": {},
+            "situation": "a cold, empty street with lamplight fading",
+            "objects": [
+              "cobbled street",
+              "broken shutter",
+              "dry fountain",
+              "shuttered windows",
+              "gravel",
+              "spice merchant stall"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the main street",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2999,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "tankard"
+            ],
+            "Ashwick -- the main street": [
+              "cobbled street",
+              "broken shutter",
+              "dry fountain",
+              "shuttered windows",
+              "gravel",
+              "spice merchant stall"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Ashwick -- the Black Anvil smithy": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 15.93,
+        "first_token_s": 3.97,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "134 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a dying ember lamplight and a cold wind without any supernatural cause or context, but does not present any overtly magical or uncanny elements like glowing substances, curses, or unexplained phenomena.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": false,
+            "detail": "location='Ashwick -- the main street'",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2999 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "l07-borla",
+        "kind": "normal",
+        "player": "I walk over to the Black Anvil smithy and ask Borla if she needs a hand.",
+        "narration": "The door of the Black Anvil creaks inward, the bell above it rattling loose from its bracket. Borla\u2019s hammer dings against the iron bar once, twice\u2014too fast to be an accident\u2014as she wipes her palms on her apron, then stills. The scent of hot iron sharpens in the cold air, cut through by a whiff of damp from a recent rain. A scrap of charred paper drifts from the forge\u2019s chimney, curling at the edges.",
+        "words": 75,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Borla",
+          "npc_line": "Borla\u2019s hands still clench around her hammer, fingers blackened with soot. \"A hand? And why\u2019d you ask, lad? Not lookin\u2019 for charity.\" She slams the hammer down with a thud, leaving a dent in the iron bar. \"But if it\u2019s work you want, you\u2019d better know\u2014no free favors. And that\u2019s not what I need. I need iron, not prayers.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "blackened hammer",
+              "iron bar",
+              "loose bell",
+              "charred paper",
+              "forge chimney",
+              "apron"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the Black Anvil smithy",
+          "_present": [
+            "Borla"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the Black Anvil smithy"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 3355,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "tankard"
+            ],
+            "Ashwick -- the main street": [
+              "cobbled street",
+              "broken shutter",
+              "dry fountain",
+              "shuttered windows",
+              "gravel",
+              "spice merchant stall"
+            ],
+            "Ashwick -- the Black Anvil smithy": [
+              "blackened hammer",
+              "iron bar",
+              "loose bell",
+              "charred paper",
+              "forge chimney",
+              "apron"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 18.42,
+        "first_token_s": 9.07,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "75 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a creaking door, a rattling bell, and a drifting scrap of charred paper with no supernatural cause or explanation.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Black Anvil smithy'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Borla",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 3355 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration only describes physical and environmental details without attributing speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "l08-duskborn",
+        "kind": "recall",
+        "player": "/dm who leads the Duskborn?",
+        "narration": "A thin man in a long black coat leads the Duskborn. His name is Vexin. Borla\u2019s face darkens like a dying ember, lips pressing into a thin, uneasy line as her apron clutches the hammer tighter. The forge\u2019s chimney hisses cold air into the room, curling black smoke into the frosty dark outside. She won\u2019t meet your eyes\u2014just grunts, \"He\u2019ll come if the debt\u2019s due.\"",
+        "words": 65,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The campaign background explicitly states the leader of the Duskborn is a quiet man named Vexin.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the Black Anvil smithy",
+          "_present": [
+            "Borla"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the Black Anvil smithy"
+          ],
+          "_npc_where": {
+            "Borin": "Ashwick -- Borin's farm",
+            "Borla": "Ashwick -- the Black Anvil smithy",
+            "Captain Mira Hale": "",
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Lurik": "Blackpine Ridge",
+            "Vexin": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Black Anvil smithy",
+          "_max_prompt_tokens": 3363,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "tankard"
+            ],
+            "Ashwick -- the main street": [
+              "cobbled street",
+              "broken shutter",
+              "dry fountain",
+              "shuttered windows",
+              "gravel",
+              "spice merchant stall"
+            ],
+            "Ashwick -- the Black Anvil smithy": [
+              "blackened hammer",
+              "iron bar",
+              "loose bell",
+              "charred paper",
+              "forge chimney",
+              "apron"
+            ],
+            "Ashwick -- Borin's farm": [],
+            "Blackpine Ridge": []
+          }
+        },
+        "elapsed_s": 12.01,
+        "first_token_s": 9.76,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "65 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a **dying ember**-like darkening of Borla\u2019s face and **cold air hissing** from a forge chimney, which are not explicitly supernatural but imply an eerie, unsettling atmosphere without clear magical cause.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 3363 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      }
+    ]
+  ]
+}

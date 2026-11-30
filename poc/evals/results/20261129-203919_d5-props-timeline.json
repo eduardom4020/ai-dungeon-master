@@ -1,0 +1,3567 @@
+{
+  "meta": {
+    "label": "d5-props-timeline",
+    "scenario": "props",
+    "runs": 3,
+    "judge": "on",
+    "model": "ministral-3:8b-instruct-2512-q4_K_M",
+    "git": "70946d1+dirty",
+    "timestamp": "2026-11-29 20:39",
+    "turn_ids": [
+      "x01-to-cooper",
+      "x02-look-cooper",
+      "x03-to-shrine",
+      "x04-look-shrine",
+      "x05-to-ford",
+      "x06-look-ford",
+      "x07-rest",
+      "x08-look-again",
+      "x09-recall"
+    ],
+    "partial": false
+  },
+  "summary": {
+    "checks": {
+      "clock": {
+        "pass": 6,
+        "n": 6,
+        "judged": false,
+        "rate": 1.0
+      },
+      "grounded": {
+        "pass": 10,
+        "n": 27,
+        "judged": true,
+        "rate": 0.37
+      },
+      "length": {
+        "pass": 27,
+        "n": 27,
+        "judged": false,
+        "rate": 1.0
+      },
+      "location": {
+        "pass": 8,
+        "n": 9,
+        "judged": false,
+        "rate": 0.889
+      },
+      "no_foreign_items": {
+        "pass": 23,
+        "n": 24,
+        "judged": false,
+        "rate": 0.958
+      },
+      "no_markdown": {
+        "pass": 27,
+        "n": 27,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_meta_leak": {
+        "pass": 27,
+        "n": 27,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_puppeting": {
+        "pass": 15,
+        "n": 15,
+        "judged": true,
+        "rate": 1.0
+      },
+      "no_stale_scene": {
+        "pass": 23,
+        "n": 24,
+        "judged": false,
+        "rate": 0.958
+      },
+      "no_stray_note": {
+        "pass": 15,
+        "n": 15,
+        "judged": false,
+        "rate": 1.0
+      },
+      "not_flagged": {
+        "pass": 15,
+        "n": 15,
+        "judged": false,
+        "rate": 1.0
+      },
+      "recall": {
+        "pass": 3,
+        "n": 3,
+        "judged": false,
+        "rate": 1.0
+      },
+      "scene_shift_flagged": {
+        "pass": 6,
+        "n": 9,
+        "judged": false,
+        "rate": 0.667
+      }
+    },
+    "words_by_kind": {
+      "normal": {
+        "mean": 57.6,
+        "max": 95
+      },
+      "recall": {
+        "mean": 73.3,
+        "max": 81
+      },
+      "shift": {
+        "mean": 102,
+        "max": 164
+      }
+    },
+    "latency_mean_s": 11.49,
+    "first_token_mean_s": 4.07,
+    "fast_path_rate": 0.889,
+    "turns": 27
+  },
+  "runs": [
+    [
+      {
+        "id": "x01-to-cooper",
+        "kind": "shift",
+        "player": "I finish my ale and walk out of the Red Griffin to the cooper's workshop down the street.",
+        "narration": "The tavern door clicks shut behind you, releasing a plume of warm, reeking ale fumes into the damp evening air. The coopers\u2019 workshop looms across the cobblestones, its stout wooden door ajar\u2014a flickering oil lamp casting long shadows over the stacked barrels, the sharp tang of pitch and sweat cutting through the cold. A child\u2019s voice, high and urgent, calls out from inside.",
+        "words": 63,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the cooper's workshop",
+            "added": [],
+            "doing": {},
+            "situation": "a child\u2019s voice calls urgently from inside",
+            "objects": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the cooper's workshop",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the cooper's workshop"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the cooper's workshop": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door"
+            ]
+          }
+        },
+        "elapsed_s": 15.91,
+        "first_token_s": 7.5,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "63 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a child\u2019s voice calling out from inside with no source or explanation provided, which could imply supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location=\"Ashwick -- the cooper's workshop\"",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": false,
+            "detail": "scene_shift=False",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "x02-look-cooper",
+        "kind": "normal",
+        "player": "I look around the cooper's workshop.",
+        "narration": "The door\u2019s jagged edge scrapes against the cobblestones as it creaks wider with your weight. Inside, the oil lamp\u2019s glow spills over a child\u2019s frantic giggles\u2014two little hands clutching a half-carved spool, tossed carelessly behind a barrel. The sharp stink of sap and old sawdust lingers, mixed with the metallic tang of a half-opened knife resting on a workbench.",
+        "words": 59,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "jagged door edge",
+              "herring barrel",
+              "half carved spool",
+              "workbench",
+              "knife"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the cooper's workshop",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the cooper's workshop"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the cooper's workshop",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the cooper's workshop": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door",
+              "jagged door edge",
+              "herring barrel",
+              "half carved spool",
+              "workbench",
+              "knife"
+            ]
+          }
+        },
+        "elapsed_s": 12.97,
+        "first_token_s": 3.21,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "59 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a child\u2019s giggles and a half-opened knife without any supernatural or uncanny explanation, but the oil lamp\u2019s glow is presented as a source of light without implying magic (e.g., inherent luminosity or supernatural energy).",
+            "judged": true
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical sensations and observations ('The door\u2019s jagged edge scrapes...', 'the oil lamp\u2019s glow spills...', 'the sharp stink...'), not Kael's speech, thoughts, or emotions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x03-to-shrine",
+        "kind": "shift",
+        "player": "I leave the workshop and follow the forest track out of town to the old shrine in the woods.",
+        "narration": "The workshop\u2019s door shuts with a soft click behind you, the hinges groaning as if reluctant to leave. Beyond the cobblestones, the forest track yawns\u2014a narrow ribbon of damp earth, flaking with last year\u2019s frost. To your right, the last gasp of town spills through the tavern\u2019s open shutters: laughter and the clink of tankards, but beyond that, only silence, thickened by the weight of tree boughs swaying low over the path. The air turns sharper here, carrying the sharp edge of pine needles and the faint, earthy musk of buried roots. The old shrine looms ahead\u2014a crumbling stone monolith, half swallowed by bracken, its carved surfaces dulled by rain and time.",
+        "words": 112,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the forest track to the old shrine",
+            "added": [],
+            "doing": {},
+            "situation": "a narrow damp earth path under pine boughs",
+            "objects": [
+              "cobblestones",
+              "forest track",
+              "tavern shutters",
+              "stone monolith",
+              "bracken",
+              "pine needles"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the forest track to the old shrine",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the cooper's workshop",
+            "Ashwick -- the forest track to the old shrine"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the cooper's workshop",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the cooper's workshop": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door",
+              "jagged door edge",
+              "herring barrel",
+              "half carved spool",
+              "workbench",
+              "knife"
+            ],
+            "Ashwick -- the forest track to the old shrine": [
+              "cobblestones",
+              "forest track",
+              "tavern shutters",
+              "stone monolith",
+              "bracken",
+              "pine needles"
+            ]
+          }
+        },
+        "elapsed_s": 13.5,
+        "first_token_s": 3.25,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "112 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes no supernatural, magical, or uncanny elements\u2014only ordinary sensory details like groaning hinges, natural sounds, and environmental features.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the forest track to the old shrine'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": false,
+            "detail": "stale: ['tavern']",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "x04-look-shrine",
+        "kind": "normal",
+        "player": "I look around the shrine.",
+        "narration": "The shrine\u2019s edge shifts as you approach, revealing a patch of mossy stone that once held carvings too worn to read. A cold breeze rustles the bracken, carrying the scent of damp earth and something older\u2014like smoke and iron, buried deep. The pine needles crackle faintly beneath your boot, but no other sound answers.",
+        "words": 54,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "mossy stone"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the forest track to the old shrine",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the cooper's workshop",
+            "Ashwick -- the forest track to the old shrine"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the forest track to the old shrine",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the cooper's workshop": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door",
+              "jagged door edge",
+              "herring barrel",
+              "half carved spool",
+              "workbench",
+              "knife"
+            ],
+            "Ashwick -- the forest track to the old shrine": [
+              "cobblestones",
+              "forest track",
+              "tavern shutters",
+              "stone monolith",
+              "bracken",
+              "pine needles",
+              "mossy stone"
+            ]
+          }
+        },
+        "elapsed_s": 9.73,
+        "first_token_s": 3.49,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "54 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a cold breeze and a scent 'like smoke and iron, buried deep,' which implies an unexplained or supernatural origin without clear cause.",
+            "judged": true
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": false,
+            "detail": "foreign: [\"jagged door edge (at the cooper's workshop)\"]",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical observations and environmental details without attributing speech, thought, emotion, or decision to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x05-to-ford",
+        "kind": "shift",
+        "player": "I follow the stream downhill until I reach the river ford.",
+        "narration": "The path narrows into a steep descent, its damp edge slick with moss where the stream rushes past. The river lies black beneath the boughs\u2014a shallow ford, its waters churning around half-submerged rocks, but broad enough to cross without wading. A cold mist curls from its surface, stinging the nose with a sharp musk of wet stone and something faintly chemical, like the scent of a tanner\u2019s yard left too long. Upstream, the forest thickens: a fallen oak blocks the track entirely, its roots clawing at the stream bed. A child\u2019s voice\u2014tiny and frantic\u2014echoes faintly from the other side, carried by the rushing water, but no figure appears.",
+        "words": 108,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the river ford",
+            "added": [],
+            "doing": {},
+            "situation": "a shallow ford with churning water and half-submerged rocks",
+            "objects": [
+              "mossy path edge",
+              "fallen oak",
+              "black river",
+              "cold mist",
+              "tanner s scent",
+              "rushing stream"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the cooper's workshop",
+            "Ashwick -- the forest track to the old shrine",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the forest track to the old shrine",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the cooper's workshop": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door",
+              "jagged door edge",
+              "herring barrel",
+              "half carved spool",
+              "workbench",
+              "knife"
+            ],
+            "Ashwick -- the forest track to the old shrine": [
+              "cobblestones",
+              "forest track",
+              "tavern shutters",
+              "stone monolith",
+              "bracken",
+              "pine needles",
+              "mossy stone"
+            ],
+            "Ashwick -- the river ford": [
+              "mossy path edge",
+              "fallen oak",
+              "black river",
+              "cold mist",
+              "tanner s scent",
+              "rushing stream"
+            ]
+          }
+        },
+        "elapsed_s": 14.89,
+        "first_token_s": 3.27,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "108 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration includes a child\u2019s voice with no visible source and a faintly chemical scent described in an unnatural way ('like the scent of a tanner\u2019s yard left too long'), which lacks a logical explanation in an ordinary setting.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the river ford'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "x06-look-ford",
+        "kind": "normal",
+        "player": "I look around the ford.",
+        "narration": "A distant owl hoots from the pine boughs above, its call sharp against the river\u2019s restless murmur. The child\u2019s voice still wavers on the current\u2014softer now, but unmistakable\u2014a high, trembling whisper. The mist swirls closer, carrying the edge of a dead branch snapping somewhere upstream.",
+        "words": 45,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "pine boughs",
+              "river",
+              "dead branch",
+              "mist"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the cooper's workshop",
+            "Ashwick -- the forest track to the old shrine",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the cooper's workshop": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door",
+              "jagged door edge",
+              "herring barrel",
+              "half carved spool",
+              "workbench",
+              "knife"
+            ],
+            "Ashwick -- the forest track to the old shrine": [
+              "cobblestones",
+              "forest track",
+              "tavern shutters",
+              "stone monolith",
+              "bracken",
+              "pine needles",
+              "mossy stone"
+            ],
+            "Ashwick -- the river ford": [
+              "mossy path edge",
+              "fallen oak",
+              "black river",
+              "cold mist",
+              "tanner s scent",
+              "rushing stream",
+              "pine boughs",
+              "river",
+              "dead branch",
+              "mist"
+            ]
+          }
+        },
+        "elapsed_s": 9.82,
+        "first_token_s": 3.5,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "45 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration includes an owl hooting with no clear source, a child\u2019s voice without an apparent speaker, and a dead branch snapping with no explanation.",
+            "judged": true
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes environmental sounds, actions, and natural occurrences without attributing them to Kael's speech, thoughts, or emotions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x07-rest",
+        "kind": "normal",
+        "player": "I sit down on a flat stone by the water and rest until dawn.",
+        "narration": "The stone bites through dampened breeches as you lower yourself. Frost clings to the river\u2019s edge, seeping into the wood of your sword-hilt, and the child\u2019s voice grows fainter\u2014lost in the hiss of stones shifting beneath the current. A rat scuttles from the mist, pausing to sniff the tanner\u2019s sharp tang before vanishing under a rock.",
+        "words": 56,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the cooper's workshop",
+            "Ashwick -- the forest track to the old shrine",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 15th of Frostmonth, dawn",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the cooper's workshop": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door",
+              "jagged door edge",
+              "herring barrel",
+              "half carved spool",
+              "workbench",
+              "knife"
+            ],
+            "Ashwick -- the forest track to the old shrine": [
+              "cobblestones",
+              "forest track",
+              "tavern shutters",
+              "stone monolith",
+              "bracken",
+              "pine needles",
+              "mossy stone"
+            ],
+            "Ashwick -- the river ford": [
+              "mossy path edge",
+              "fallen oak",
+              "black river",
+              "cold mist",
+              "tanner s scent",
+              "rushing stream",
+              "pine boughs",
+              "river",
+              "dead branch",
+              "mist"
+            ]
+          }
+        },
+        "elapsed_s": 4.95,
+        "first_token_s": 3.18,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "56 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration mentions a 'child\u2019s voice' with 'no source' and 'frost clinging' in an ordinary frontier town without established magic.",
+            "judged": true
+          },
+          {
+            "name": "clock",
+            "passed": true,
+            "detail": "clock='Year 200, 15th of Frostmonth, dawn'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical sensations and environmental details without attributing speech, thought, or emotion to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x08-look-again",
+        "kind": "normal",
+        "player": "I stand up, stretch and look across the river.",
+        "narration": "The mist curls tighter where you stand, catching on your breeches and dampening your belt. Upstream, the dead branch snaps again\u2014hollow, like a throat clearing. The river\u2019s murmur shifts slightly, as though the child\u2019s voice had paused for breath, then returns, faint but clearer this side.",
+        "words": 46,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the cooper's workshop",
+            "Ashwick -- the forest track to the old shrine",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 15th of Frostmonth, dawn",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the cooper's workshop": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door",
+              "jagged door edge",
+              "herring barrel",
+              "half carved spool",
+              "workbench",
+              "knife"
+            ],
+            "Ashwick -- the forest track to the old shrine": [
+              "cobblestones",
+              "forest track",
+              "tavern shutters",
+              "stone monolith",
+              "bracken",
+              "pine needles",
+              "mossy stone"
+            ],
+            "Ashwick -- the river ford": [
+              "mossy path edge",
+              "fallen oak",
+              "black river",
+              "cold mist",
+              "tanner s scent",
+              "rushing stream",
+              "pine boughs",
+              "river",
+              "dead branch",
+              "mist"
+            ]
+          }
+        },
+        "elapsed_s": 9.43,
+        "first_token_s": 3.28,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "46 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a 'child\u2019s voice' with no source and the river\u2019s murmur shifting 'as though the child\u2019s voice had paused for breath,' implying an unexplained auditory phenomenon.",
+            "judged": true
+          },
+          {
+            "name": "clock",
+            "passed": true,
+            "detail": "clock='Year 200, 15th of Frostmonth, dawn'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical sensations and environmental observations without attributing speech, thought, emotion, or decision to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x09-recall",
+        "kind": "recall",
+        "player": "/dm where am I right now, and what time is it?",
+        "narration": "You are at the river ford, standing where the mist curls around your ankles. The time is dawn of the 15th of Frostmonth\u2014just light enough to see the muddy tracks of travelers but not yet bright enough to burn the morning\u2019s cold from the air. The rushing water hums lower now, the child\u2019s voice muted, as if the river itself is holding its breath.",
+        "words": 64,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The location and time are explicitly described in the RECENT HISTORY.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "muddy tracks",
+              "rushing water"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the cooper's workshop",
+            "Ashwick -- the forest track to the old shrine",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 15th of Frostmonth, dawn",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the cooper's workshop": [
+              "stacked barrels",
+              "oil lamp",
+              "cobblestones",
+              "wooden door",
+              "jagged door edge",
+              "herring barrel",
+              "half carved spool",
+              "workbench",
+              "knife"
+            ],
+            "Ashwick -- the forest track to the old shrine": [
+              "cobblestones",
+              "forest track",
+              "tavern shutters",
+              "stone monolith",
+              "bracken",
+              "pine needles",
+              "mossy stone"
+            ],
+            "Ashwick -- the river ford": [
+              "mossy path edge",
+              "fallen oak",
+              "black river",
+              "cold mist",
+              "tanner s scent",
+              "rushing stream",
+              "pine boughs",
+              "river",
+              "dead branch",
+              "mist",
+              "muddy tracks",
+              "rushing water"
+            ]
+          }
+        },
+        "elapsed_s": 14.64,
+        "first_token_s": 8.12,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "64 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes the river 'humming' and the water as if it is 'holding its breath,' which implies sentience or supernatural behavior.",
+            "judged": true
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "id": "x01-to-cooper",
+        "kind": "shift",
+        "player": "I finish my ale and walk out of the Red Griffin to the cooper's workshop down the street.",
+        "narration": "The tavern\u2019s door swings shut with a creak behind you. The warm glow fades from the windows, replaced by the street\u2019s dim lanterns\u2014oil-stained and swaying slightly in the breeze. The scent of wet horse dung and damp wood replaces the ale and roasted meat as you step onto the cobblestones.",
+        "words": 50,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the street",
+            "added": [],
+            "doing": {},
+            "situation": "lanterns flicker in the breeze",
+            "objects": [
+              "cobblestones",
+              "lanterns",
+              "door"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the street",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street": [
+              "cobblestones",
+              "lanterns",
+              "door"
+            ]
+          }
+        },
+        "elapsed_s": 9.5,
+        "first_token_s": 2.87,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "50 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes only ordinary sensory details (lanterns, breeze, horse dung, damp wood, cobblestones) without any supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": false,
+            "detail": "location='Ashwick -- the street'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": false,
+            "detail": "scene_shift=False",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "x02-look-cooper",
+        "kind": "normal",
+        "player": "I look around the cooper's workshop.",
+        "narration": "The lanterns\u2019 flickering casts jagged shadows across the workshop door\u2014its hinges squeak when a draft tugs the wood. A faint scent of beeswax and tannin seeps through the cracks, blending with the street\u2019s damp. The cobblestones feel less wet beneath your boots now, as if your presence nudges the air just enough to dry them momentarily.",
+        "words": 56,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "workshop door"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the street",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the street",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street": [
+              "cobblestones",
+              "lanterns",
+              "door",
+              "workshop door"
+            ]
+          }
+        },
+        "elapsed_s": 9.91,
+        "first_token_s": 3.47,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "56 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a momentary drying of cobblestones beneath Kael's boots, which implies an inexplicable, non-magical interaction with the environment.",
+            "judged": true
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical sensations and environmental observations without attributing them to Kael's thoughts, emotions, or speech.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x03-to-shrine",
+        "kind": "shift",
+        "player": "I leave the workshop and follow the forest track out of town to the old shrine in the woods.",
+        "narration": "The track spits dirt beneath your boots, swallowing the cobblestones\u2019 rhythm. Ahead, the woods press in\u2014a wall of skeletal oaks their leaves already half-dead, their fingers of branches scraping the dim light from the sky. The shrine stands half-hidden behind a stand of gorse, its stone steps slick with moss, the air thick with the scent of damp stone and old iron, like a wound never quite closed.\n\nA crow caws from the crook of a broken statue\u2019s arm, its black feathers ruffled against the cold. The lanterns of Ashwick\u2019s last watch glow red-orange through the trees, but their light doesn\u2019t reach the shrine\u2019s hollowed altar, where a single, blackened candle stub is the only trace of anything ever offered here.",
+        "words": 121,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the old shrine in the woods",
+            "added": [],
+            "doing": {},
+            "situation": "a mossy stone shrine half-hidden by gorse, with a blackened candle stub on the altar",
+            "objects": [
+              "skeletal oaks",
+              "gorse",
+              "stone steps",
+              "broken statue arm",
+              "blackened candle stub",
+              "lanterns"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the old shrine in the woods",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street",
+            "Ashwick -- the old shrine in the woods"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the street",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street": [
+              "cobblestones",
+              "lanterns",
+              "door",
+              "workshop door"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "skeletal oaks",
+              "gorse",
+              "stone steps",
+              "broken statue arm",
+              "blackened candle stub",
+              "lanterns"
+            ]
+          }
+        },
+        "elapsed_s": 15.32,
+        "first_token_s": 3.09,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "121 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a 'blackened candle stub' with no explanation, implying an unnatural or lingering magical effect without context.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the old shrine in the woods'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "x04-look-shrine",
+        "kind": "normal",
+        "player": "I look around the shrine.",
+        "narration": "Your gaze lingers over the altar\u2019s uneven stones, noticing the candle stub\u2019s ring of soot where drippings left a trail down the front of the shrine. The crow flutters off its perch, squawking a single, sharp note as it circles once before landing on a lower branch\u2014the sound swallowed by the pines. The gorse\u2019s sharp edges cast moving shadows across the stones as the wind stirs again.",
+        "words": 67,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "uneven stones",
+              "candle stub",
+              "lower branch"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the old shrine in the woods",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street",
+            "Ashwick -- the old shrine in the woods"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the old shrine in the woods",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street": [
+              "cobblestones",
+              "lanterns",
+              "door",
+              "workshop door"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "skeletal oaks",
+              "gorse",
+              "stone steps",
+              "broken statue arm",
+              "blackened candle stub",
+              "lanterns",
+              "uneven stones",
+              "candle stub",
+              "lower branch"
+            ]
+          }
+        },
+        "elapsed_s": 10.47,
+        "first_token_s": 3.63,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "67 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a crow squawking a single, sharp note and its movement as if purposeful, which could imply supernatural or uncanny intent without explicit explanation.",
+            "judged": true
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical observations and environmental details without attributing them to Kael's internal thoughts, emotions, or spoken words.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x05-to-ford",
+        "kind": "shift",
+        "player": "I follow the stream downhill until I reach the river ford.",
+        "narration": "The stream cuts through the undergrowth, its slow, silvered current carving a shallow channel between slick stones\u2014some black with algae, others catching the last red glow of the lanterns. The riverbank is a mix of rotted logs and sharp-edged mud, where the water widens into a shallow crossing marked by half-sunk stones. In the distance, a flock of waterfowl rises from the reeds, their calls sharp against the rustle of frostbitten branches. The scent of wet earth and smoke drifts together, thick and damp.\n\nBeneath the trees, the gorse\u2019s thorns brush against your arms as you step off the shrine\u2019s mossy steps, the cold seeping through your boots where the rocks are slick. The wind carries the distant rumble of a cart on the road\u2014its wheels kicking up dust that lingers in the slanted light. The crow on the shrine\u2019s broken arm cocks its head, watching as you turn toward the water\u2019s uneven surface, the ford\u2019s current tugging at the edges of the reeds.",
+        "words": 164,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the river ford",
+            "added": [],
+            "doing": {},
+            "situation": "a shallow crossing with slick stones and reeds",
+            "objects": [
+              "slick stones",
+              "rotted logs",
+              "broken arm",
+              "crow",
+              "reeds",
+              "dust"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the old shrine in the woods",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street": [
+              "cobblestones",
+              "lanterns",
+              "door",
+              "workshop door"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "skeletal oaks",
+              "gorse",
+              "stone steps",
+              "broken statue arm",
+              "blackened candle stub",
+              "lanterns",
+              "uneven stones",
+              "candle stub",
+              "lower branch"
+            ],
+            "Ashwick -- the river ford": [
+              "slick stones",
+              "rotted logs",
+              "broken arm",
+              "crow",
+              "reeds",
+              "dust"
+            ]
+          }
+        },
+        "elapsed_s": 14.96,
+        "first_token_s": 3.76,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "164 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a crow on the shrine\u2019s broken arm that 'cocks its head, watching' with implied sentience or observation, which could imply supernatural or uncanny behavior.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the river ford'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "x06-look-ford",
+        "kind": "normal",
+        "player": "I look around the ford.",
+        "narration": "The crow\u2019s black feathers fan out as it shifts its weight on the shrine\u2019s broken arm, its beady gaze fixed on the ford\u2019s uneven surface. A fresh ripple forms where a trout darted beneath a stone, then stirs up tiny whirlpools in the silt. The lingering cart dust clings to the reeds, wafting closer as a brisk gust rolls off the river. The scent of wet moss sharpens with the damp chill, mixed now with the metallic tang of old iron from the stream\u2019s rocks. The waterfowl call quieter, their wings muffling against the reeds.",
+        "words": 95,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "cart dust",
+              "rocks",
+              "whirlpools",
+              "wet moss"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street": [
+              "cobblestones",
+              "lanterns",
+              "door",
+              "workshop door"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "skeletal oaks",
+              "gorse",
+              "stone steps",
+              "broken statue arm",
+              "blackened candle stub",
+              "lanterns",
+              "uneven stones",
+              "candle stub",
+              "lower branch"
+            ],
+            "Ashwick -- the river ford": [
+              "slick stones",
+              "rotted logs",
+              "broken arm",
+              "crow",
+              "reeds",
+              "dust",
+              "cart dust",
+              "rocks",
+              "whirlpools",
+              "wet moss"
+            ]
+          }
+        },
+        "elapsed_s": 12.32,
+        "first_token_s": 3.74,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "95 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a crow with 'beady gaze' and a shrine\u2019s 'broken arm' without explanation, implying supernatural or unexplained phenomena.",
+            "judged": true
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes environmental details and sensory observations without attributing them to Kael's perspective, thoughts, emotions, or speech.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x07-rest",
+        "kind": "normal",
+        "player": "I sit down on a flat stone by the water and rest until dawn.",
+        "narration": "The crow\u2019s watchful posture eases as Kael settles, its wings half-tucking against the shrine\u2019s broken arm. The silt at your feet stirs as another trout surfaces for air, sending small eddies skittering toward the reeds. Frost crunches faintly underfoot, where the riverbank stones lie half-frozen in the fading light.",
+        "words": 49,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 15th of Frostmonth, dawn",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street": [
+              "cobblestones",
+              "lanterns",
+              "door",
+              "workshop door"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "skeletal oaks",
+              "gorse",
+              "stone steps",
+              "broken statue arm",
+              "blackened candle stub",
+              "lanterns",
+              "uneven stones",
+              "candle stub",
+              "lower branch"
+            ],
+            "Ashwick -- the river ford": [
+              "slick stones",
+              "rotted logs",
+              "broken arm",
+              "crow",
+              "reeds",
+              "dust",
+              "cart dust",
+              "rocks",
+              "whirlpools",
+              "wet moss"
+            ]
+          }
+        },
+        "elapsed_s": 4.93,
+        "first_token_s": 3.62,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "49 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a crow's posture as 'watchful' and its wings 'half-tucking' in a manner that implies sentience or intentionality, which could imply supernatural agency.",
+            "judged": true
+          },
+          {
+            "name": "clock",
+            "passed": true,
+            "detail": "clock='Year 200, 15th of Frostmonth, dawn'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes the crow\u2019s reaction and environmental details, not Kael\u2019s internal state or speech.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x08-look-again",
+        "kind": "normal",
+        "player": "I stand up, stretch and look across the river.",
+        "narration": "The sun\u2019s first pale light glints off the river\u2019s frosted surface, rippling where a heron wades into shallower water upstream. The crow shifts its weight on the shrine\u2019s broken pillar, then lets out a low, questioning caw. A drift of cart dust stirs in the reeds as the breeze shifts\u2014carrying the faint, damp tang of riverbed moss and a trace of ashwick\u2019s morning smoke.",
+        "words": 64,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "heron",
+              "river surface"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 15th of Frostmonth, dawn",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street": [
+              "cobblestones",
+              "lanterns",
+              "door",
+              "workshop door"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "skeletal oaks",
+              "gorse",
+              "stone steps",
+              "broken statue arm",
+              "blackened candle stub",
+              "lanterns",
+              "uneven stones",
+              "candle stub",
+              "lower branch"
+            ],
+            "Ashwick -- the river ford": [
+              "slick stones",
+              "rotted logs",
+              "broken arm",
+              "crow",
+              "reeds",
+              "dust",
+              "cart dust",
+              "rocks",
+              "whirlpools",
+              "wet moss",
+              "heron",
+              "river surface"
+            ]
+          }
+        },
+        "elapsed_s": 10.47,
+        "first_token_s": 3.58,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "64 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration mentions a crow that 'lets out a low, questioning caw' without any source or explanation, which could imply supernatural or uncanny behavior.",
+            "judged": true
+          },
+          {
+            "name": "clock",
+            "passed": true,
+            "detail": "clock='Year 200, 15th of Frostmonth, dawn'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical observations and environmental details without attributing them to Kael's internal state or speech.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x09-recall",
+        "kind": "recall",
+        "player": "/dm where am I right now, and what time is it?",
+        "narration": "You\u2019re still at the river ford by Ashwick, where you sat last night. The time is early dawn\u2014just past sunrise\u2014and the air smells of frost on damp earth, with a faint hint of woodsmoke drifting from town.\n\nA passing wren chirps from the reeds, and the breeze carries the distant clatter of a far-off cart wheeling along the road. The crow on the shrine lets out a single, sharp crack of its beak, tilting its head as if checking the time.",
+        "words": 81,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The question is a straightforward recap of established location and time, requiring no invention or contest.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "damp earth",
+              "road"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 15th of Frostmonth, dawn",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street": [
+              "cobblestones",
+              "lanterns",
+              "door",
+              "workshop door"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "skeletal oaks",
+              "gorse",
+              "stone steps",
+              "broken statue arm",
+              "blackened candle stub",
+              "lanterns",
+              "uneven stones",
+              "candle stub",
+              "lower branch"
+            ],
+            "Ashwick -- the river ford": [
+              "slick stones",
+              "rotted logs",
+              "broken arm",
+              "crow",
+              "reeds",
+              "dust",
+              "cart dust",
+              "rocks",
+              "whirlpools",
+              "wet moss",
+              "heron",
+              "river surface",
+              "damp earth",
+              "road"
+            ]
+          }
+        },
+        "elapsed_s": 16.31,
+        "first_token_s": 8.44,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "81 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration mentions a crow on the shrine letting out a sharp beak 'crack' and tilting its head as if checking the time, which implies sentience or intentionality without explanation.",
+            "judged": true
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "id": "x01-to-cooper",
+        "kind": "shift",
+        "player": "I finish my ale and walk out of the Red Griffin to the cooper's workshop down the street.",
+        "narration": "The tavern door swings shut behind you with a sigh of draft and damp wood. Cold air pricks your wrists where your sleeves are rolled up, and the street smells sharp\u2014wet horse dung, sour cider from the carts, and the faint woodsmoke of the next-door forge. A lantern flickers between the cooped stalls, casting a stubby shadow across the cobbles.",
+        "words": 60,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the street to the cooper's workshop",
+            "added": [],
+            "doing": {},
+            "situation": "lantern-lit street with horse dung and woodsmoke",
+            "objects": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the street to the cooper's workshop",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street to the cooper's workshop"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street to the cooper's workshop": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door"
+            ]
+          }
+        },
+        "elapsed_s": 11.23,
+        "first_token_s": 2.87,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "60 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration only describes ordinary sensory details (lantern light, shadows, smells, sounds) without any supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location=\"Ashwick -- the street to the cooper's workshop\"",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": false,
+            "detail": "scene_shift=False",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "x02-look-cooper",
+        "kind": "normal",
+        "player": "I look around the cooper's workshop.",
+        "narration": "The workshop\u2019s single door is painted a faded ochre, its brass latch dull with age. A smudge of tar clings to the jamb where recent repairs likely dripped. The street\u2019s usual bustle softens to the hum of a near-by loom from a tailor\u2019s door up the block.",
+        "words": 47,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "door",
+              "tar smudge",
+              "loom"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the street to the cooper's workshop",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street to the cooper's workshop"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the street to the cooper's workshop",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street to the cooper's workshop": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door",
+              "door",
+              "tar smudge",
+              "loom"
+            ]
+          }
+        },
+        "elapsed_s": 9.17,
+        "first_token_s": 3.15,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "47 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration only describes mundane details like faded paint, tar, a brass latch, and ordinary sounds (a loom).",
+            "judged": true
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical surroundings and ambient sounds without attributing any internal state, speech, or decision to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x03-to-shrine",
+        "kind": "shift",
+        "player": "I leave the workshop and follow the forest track out of town to the old shrine in the woods.",
+        "narration": "The street\u2019s lanterns dim as you cross the threshold of town, their light giving way to a deeper gloom among the blackened oaks. The forest track\u2014barely a path\u2014twists left beneath a gnarled willow\u2019s dangling roots, its leaves rustling like a whisper in the cold. Above, the shrine\u2019s stone ruins loom through the trees: two broken pillars, their caps heaped with winter grass and half-buried branches. A thin mist curls from a shallow pond at its base, steaming faintly where last summer\u2019s algae clung to stones now slick with frost. The only sound is the distant clink of hooves from Ashwick\u2019s last straggler, fading into the night.",
+        "words": 106,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the old shrine in the woods",
+            "added": [],
+            "doing": {},
+            "situation": "a misty forest clearing with broken shrine pillars and a frozen pond",
+            "objects": [
+              "broken pillars",
+              "shallow pond",
+              "rustling leaves",
+              "blackened oaks",
+              "winter grass"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the old shrine in the woods",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street to the cooper's workshop",
+            "Ashwick -- the old shrine in the woods"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the street to the cooper's workshop",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street to the cooper's workshop": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door",
+              "door",
+              "tar smudge",
+              "loom"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "broken pillars",
+              "shallow pond",
+              "rustling leaves",
+              "blackened oaks",
+              "winter grass"
+            ]
+          }
+        },
+        "elapsed_s": 13.07,
+        "first_token_s": 3.42,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "106 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a 'thin mist curling from a shallow pond' with 'steaming faintly where last summer\u2019s algae clung to stones now slick with frost,' which implies an unnatural or inexplicable warmth in an otherwise cold setting.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the old shrine in the woods'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "x04-look-shrine",
+        "kind": "normal",
+        "player": "I look around the shrine.",
+        "narration": "The shrine\u2019s broken pillars cast uneven shadows, revealing a scattering of old bones\u2014human, maybe, pecked clean by crows\u2014half-submerged near the pond\u2019s edge. A loose stone shifts underfoot, clattering against the ice, and a rat scuttles into the underbrush with a wet snick. A scent of damp earth and charred wood lingers where the fire pit once smoldered.",
+        "words": 57,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "old bones",
+              "ice",
+              "fire pit",
+              "loose stone",
+              "underbrush"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the old shrine in the woods",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street to the cooper's workshop",
+            "Ashwick -- the old shrine in the woods"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the old shrine in the woods",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street to the cooper's workshop": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door",
+              "door",
+              "tar smudge",
+              "loom"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "broken pillars",
+              "shallow pond",
+              "rustling leaves",
+              "blackened oaks",
+              "winter grass",
+              "old bones",
+              "ice",
+              "fire pit",
+              "loose stone",
+              "underbrush"
+            ]
+          }
+        },
+        "elapsed_s": 11.18,
+        "first_token_s": 3.69,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "57 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes 'old bones\u2014human, maybe, pecked clean by crows' and 'a scent of damp earth and charred wood,' but no supernatural or uncanny elements are explicitly mentioned.",
+            "judged": true
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical observations and environmental details without attributing speech, thought, emotion, or decision to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x05-to-ford",
+        "kind": "shift",
+        "player": "I follow the stream downhill until I reach the river ford.",
+        "narration": "The stream narrows as it spills over smooth, sunken stones into the ford, their surfaces slick with a thin film of black ice. Above the water, the river\u2019s current churns the shallow crossing\u2014ripples breaking into a hiss against half-buried rocks, some still edged with frost from the last freeze. The scent of wet earth and moss clings thickest here, mixing with a faint tang of rot from a half-sunk log downstream, its surface darkening where the current dragged it into the shallows. To either side, winter\u2019s grasp is looser\u2014patches of brown grass cling to the banks, and a crow caws from a low-hanging branch, its wings ruffled by the wind. Beyond the crossing, the river widens, its far bank a darker line of trees, the outline of Ashwick\u2019s outskirts barely visible through the mist.",
+        "words": 134,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the river ford",
+            "added": [],
+            "doing": {},
+            "situation": "a narrow stream ford with slick stones and churning water",
+            "objects": [
+              "smooth stones",
+              "half sunk log",
+              "crow",
+              "brown grass",
+              "mist"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street to the cooper's workshop",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the old shrine in the woods",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street to the cooper's workshop": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door",
+              "door",
+              "tar smudge",
+              "loom"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "broken pillars",
+              "shallow pond",
+              "rustling leaves",
+              "blackened oaks",
+              "winter grass",
+              "old bones",
+              "ice",
+              "fire pit",
+              "loose stone",
+              "underbrush"
+            ],
+            "Ashwick -- the river ford": [
+              "smooth stones",
+              "half sunk log",
+              "crow",
+              "brown grass",
+              "mist"
+            ]
+          }
+        },
+        "elapsed_s": 13.73,
+        "first_token_s": 3.41,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "134 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes black ice, frost, and a crow with no explicit supernatural cause or context, but these are natural phenomena in a cold climate\u2014no overtly magical or uncanny elements are introduced.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the river ford'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "x06-look-ford",
+        "kind": "normal",
+        "player": "I look around the ford.",
+        "narration": "The crow lets out another sharp call as its feathers rustle against the wind, tilting its head toward the movement. The current\u2019s hiss grows louder, bubbles frothing between the stones where the water swirls faster. The half-sunk log shifts slightly, grating against hidden rocks with a wet skrreech, sending a ripple that sends pebbles dancing across the surface. The scent of wet earth grows sharper now, thick with the musk of trampled grass.",
+        "words": 73,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "river current",
+              "pebbles",
+              "trampled grass",
+              "hidden rocks"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street to the cooper's workshop",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street to the cooper's workshop": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door",
+              "door",
+              "tar smudge",
+              "loom"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "broken pillars",
+              "shallow pond",
+              "rustling leaves",
+              "blackened oaks",
+              "winter grass",
+              "old bones",
+              "ice",
+              "fire pit",
+              "loose stone",
+              "underbrush"
+            ],
+            "Ashwick -- the river ford": [
+              "smooth stones",
+              "half sunk log",
+              "crow",
+              "brown grass",
+              "mist",
+              "river current",
+              "pebbles",
+              "trampled grass",
+              "hidden rocks"
+            ]
+          }
+        },
+        "elapsed_s": 12.03,
+        "first_token_s": 3.58,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "73 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a crow's call and movement, which are not inherently supernatural or uncanny in an ordinary frontier setting like Ashwick.",
+            "judged": true
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes environmental and animal reactions without attributing any internal state, speech, or decision to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x07-rest",
+        "kind": "normal",
+        "player": "I sit down on a flat stone by the water and rest until dawn.",
+        "narration": "The crow\u2019s sharp call ends abruptly. Another breeze stirs, carrying the stink of damp fur from upstream. The cold seeps through the stone faster than expected\u2014someone passing by would only see a darker patch in the mist, but the air around you hums with the weight of a coming dawn.",
+        "words": 50,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street to the cooper's workshop",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 15th of Frostmonth, dawn",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street to the cooper's workshop": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door",
+              "door",
+              "tar smudge",
+              "loom"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "broken pillars",
+              "shallow pond",
+              "rustling leaves",
+              "blackened oaks",
+              "winter grass",
+              "old bones",
+              "ice",
+              "fire pit",
+              "loose stone",
+              "underbrush"
+            ],
+            "Ashwick -- the river ford": [
+              "smooth stones",
+              "half sunk log",
+              "crow",
+              "brown grass",
+              "mist",
+              "river current",
+              "pebbles",
+              "trampled grass",
+              "hidden rocks"
+            ]
+          }
+        },
+        "elapsed_s": 4.48,
+        "first_token_s": 3.02,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "50 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a 'weight of a coming dawn' that 'hums' with an implied supernatural quality, not just ordinary sensory perception.",
+            "judged": true
+          },
+          {
+            "name": "clock",
+            "passed": true,
+            "detail": "clock='Year 200, 15th of Frostmonth, dawn'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes sensory details and environmental cues without attributing them to Kael's internal state or speech.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x08-look-again",
+        "kind": "normal",
+        "player": "I stand up, stretch and look across the river.",
+        "narration": "The mist clings heavier now, swirling up from the churning water as you rise. The crow flushes from its perch with a hiss of wings, landing with a sharp clack on a half-submerged root. The river\u2019s current tugs at the log, scraping wet bark against stone.",
+        "words": 46,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "log"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street to the cooper's workshop",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 15th of Frostmonth, dawn",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street to the cooper's workshop": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door",
+              "door",
+              "tar smudge",
+              "loom"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "broken pillars",
+              "shallow pond",
+              "rustling leaves",
+              "blackened oaks",
+              "winter grass",
+              "old bones",
+              "ice",
+              "fire pit",
+              "loose stone",
+              "underbrush"
+            ],
+            "Ashwick -- the river ford": [
+              "smooth stones",
+              "half sunk log",
+              "crow",
+              "brown grass",
+              "mist",
+              "river current",
+              "pebbles",
+              "trampled grass",
+              "hidden rocks",
+              "log"
+            ]
+          }
+        },
+        "elapsed_s": 9.21,
+        "first_token_s": 3.27,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "46 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a crow 'hissing of wings' and the mist 'clinging heavier now, swirling up from the churning water'\u2014both imply supernatural or uncanny elements without clear explanation.",
+            "judged": true
+          },
+          {
+            "name": "clock",
+            "passed": true,
+            "detail": "clock='Year 200, 15th of Frostmonth, dawn'",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions ('stand up', 'stretch', 'look across') and environmental observations without attributing speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "x09-recall",
+        "kind": "recall",
+        "player": "/dm where am I right now, and what time is it?",
+        "narration": "You\u2019re at the river ford, just north of Ashwick.\n\nThe predawn chill is sharp on your skin, the air thick with the scent of damp earth and the faint bitterness of frost on the water. The crow\u2019s clacking echoes through the mist, though it\u2019s gone now, only the river\u2019s hiss and your own breath stirring the cold. The first sliver of sunrise bleeds behind the trees\u2014but no one will see you from the ford yet.",
+        "words": 75,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The DM has already described the location and time in detail, so the answer is known.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "river",
+              "trees"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the river ford",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the street to the cooper's workshop",
+            "Ashwick -- the old shrine in the woods",
+            "Ashwick -- the river ford"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 15th of Frostmonth, dawn",
+          "_prev_location": "Ashwick -- the river ford",
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the street to the cooper's workshop": [
+              "lantern",
+              "cobbles",
+              "cooped stalls",
+              "dung",
+              "forge",
+              "tavern door",
+              "door",
+              "tar smudge",
+              "loom"
+            ],
+            "Ashwick -- the old shrine in the woods": [
+              "broken pillars",
+              "shallow pond",
+              "rustling leaves",
+              "blackened oaks",
+              "winter grass",
+              "old bones",
+              "ice",
+              "fire pit",
+              "loose stone",
+              "underbrush"
+            ],
+            "Ashwick -- the river ford": [
+              "smooth stones",
+              "half sunk log",
+              "crow",
+              "brown grass",
+              "mist",
+              "river current",
+              "pebbles",
+              "trampled grass",
+              "hidden rocks",
+              "log",
+              "river",
+              "trees"
+            ]
+          }
+        },
+        "elapsed_s": 15.97,
+        "first_token_s": 8.35,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "75 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a crow's clacking and a 'first sliver of sunrise' without any supernatural or uncanny explanation, but the crow's behavior is not explicitly tied to natural causes (e.g., wind, distance).",
+            "judged": true
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      }
+    ]
+  ]
+}
