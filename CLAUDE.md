@@ -26,9 +26,39 @@ python smoke_test.py                # non-interactive, 5 scripted turns, no typi
 The user-facing how-to is in `README.md` ("Running it"); keep both in sync.
 
 **Worlds and sessions (the user, Nov 30):**
-- A **world** is `campaigns/<world id>/`: what the Creator made. `create_session.py` copies the Creator's wiki into its `wiki/` (the original folder is never written to), writes the generated pages there, and prints the world ID (`<name>-<4 hex>`; `--id X` forces one, for scripts, and refuses to overwrite a world that has sessions).
-- A **session** is `campaigns/<world>/sessions/<sid>/` (`sid` = `sYYYYMMDD-HHMMSS`; referred to as `<world>/<sid>`). `campaign.start_session` copies the world's wiki into it and starts from `initial_state.json` (or a fresh seed). It also holds `state.json` and its own `.chroma` (wiki index + log). `campaign.load(world, session)` picks the session copy; an eval's in-memory session (no folder) falls back to the world's wiki.
-- `/reset` = a new session from the world's initial state; the old session stays saved. `campaigns/.last_session` holds the latest ref. Sessions are gitignored.
+- **All persisted data lives in the data folder** `campaign.DATA_DIR`: `$ADM_DATA_DIR`, which is `/data` (the shared volume) in Docker and `<repo>/data` (gitignored) otherwise. Each world is a `session-<world id>/` folder there (the user's naming: "a session-<id> folder in a shared volume"). `campaigns/` in the repo only holds read-only samples and test wikis; `install_sample` copies a sample into the data folder the first time it's used (evals included). Ollama's models are NOT in the data folder: they have their own volume (`/models`, `OLLAMA_MODELS`).
+- A **world** is `<data>/session-<world id>/`: what the Creator made. `create_session.py` copies the Creator's wiki into its `wiki/` (the original folder is never written to), writes the generated pages there, and prints the world ID (`<name>-<4 hex>`; `--id X` forces one, for scripts, and refuses to overwrite a world that has sessions). `campaign.json` stores only the source wiki's folder name, no host paths.
+- A **play session** is `<data>/session-<world>/plays/<sid>/` (`sid` = `sYYYYMMDD-HHMMSS`; referred to as `<world>/<sid>`). `campaign.start_session` copies the world's wiki into it and starts from `initial_state.json` (or a fresh seed). It also holds `state.json` (world graph, clock, history), `transcript.log` (play.py appends the player's lines and the DM's) and its own `.chroma` (wiki index + event log). `campaign.load(world, session)` picks the session copy; an eval's in-memory session (no folder) falls back to the world's wiki.
+- `/reset` = a new session from the world's initial state; the old session stays saved. `<data>/.last_session` holds the latest ref. `--no-campaign` saves to `<data>/session-no-campaign/state.json`.
+
+**Docker (the user, Nov 30):**
+- `Dockerfile` (2.8 GB, built from 11.1 GB): `ubuntu:24.04`, plus from `ollama/ollama:0.40.17` (the host's Ollama version) **only the binary and the CPU core**. The official image's GPU backends (cuda_v12 1.3 GB, cuda_v13 1.1 GB, mlx_cuda_v13 2.0 GB, vulkan) are removed in a build stage. On top: a Python venv with CPU-only torch (embeddings on the CPU keep the GPU for the LLM), the pinned `poc/requirements.txt`, and all-MiniLM-L6-v2 downloaded at build time (`HF_HOME=/opt/hf`, then `HF_HUB_OFFLINE=1`). Chroma is embedded (a Python library), so it has no server. The model was never in the image; it has always lived in `/models`.
+- **Host check first** (`docker/preflight.py`, the user, Nov 30): runs at every start before anything else and exits 3 on failure, printing an `[ok]`/`[FAIL]` report on stderr; stdout gets the chosen backend. It checks:
+  - the CPU architecture;
+  - the GPU and the backend it needs. NVIDIA, from `nvidia-smi` (injected by the toolkit; `NVIDIA_DRIVER_CAPABILITIES=compute,utility`): compute capability ≥ 7.5 and driver ≥ 580 -> `cuda_v13`; ≥ 5.0 and ≥ 525 -> `cuda_v12`. AMD: `/dev/kfd` -> `rocm`. Jetson isn't supported;
+  - VRAM ≥ `ADM_MIN_VRAM_MB` (5900);
+  - RAM ≥ `ADM_MIN_RAM_MB` (6000; MemTotal or the cgroup limit);
+  - free disk for whatever still has to be downloaded.
+  `ADM_SKIP_CHECKS=1` reports failures but carries on. Tested: normal (cuda_v13), no `--gpus`, `-m 2g`, `ADM_MIN_VRAM_MB=12000`. The three failures exit 3.
+- **GPU libraries at the first start** (`docker/entrypoint.sh`): `<gpu>/ollama-<version>-<backend>/` gets a copy of the image's binary and core libs, plus `lib/ollama/<backend>` streamed out of the official release (`ollama-linux-<arch>[-rocm].tar.zst` from GitHub; the whole ~1.5 GB is downloaded, but only the one backend is kept, ~1.1 GB). It's written to `.part` and gets a `.complete` marker. Ollama finds its libraries at `bin/../lib/ollama`, so it runs from that folder. First start ~5 min; later starts ~30 s.
+- `docker/entrypoint.sh` (installed as `dm`, run under tini): check -> GPU libraries -> `ollama serve` in the background (log in `/data/ollama.log`) -> pulls `$ADM_MODEL` into `/models` if missing -> `create | play | sessions | check | eval | probe <name> | smoke | shell | help`.
+- `docker-compose.yml`: one service `dm` with an NVIDIA GPU reservation, `stdin_open`/`tty` for the interactive CLI, and three mounts from `.env`:
+  - `ADM_DATA_DIR` -> `/data` (host folder, `./data`);
+  - `ADM_GPU_DIR` -> `/gpu` (host folder, `./data/ollama-gpu`);
+  - `OLLAMA_MODELS_DIR` -> `/models`. **Default: the Docker-managed named volume `adm-models`** (the user, Nov 30), declared at the top level of the compose file. It lives outside the image, so the image stays 2.8 GB, and it loads faster than a Windows bind mount. **Option:** set `OLLAMA_MODELS_DIR` to a host folder (the Creator's own models folder, or the host's `~/.ollama/models` to reuse a model already pulled). Compose then bind-mounts it, and the declared volume goes unused.
+
+  `docker-compose.amd.yml` passes `/dev/kfd` and `/dev/dri` for ROCm; it's untested. Port 11434 isn't published: Ollama is internal to the container. Stop the host's Ollama model first, because the 8 GB card can't hold it twice.
+- **Model download on the first run (tested Nov 30):** with an empty models folder, the check shows "Disk for the model" and the entrypoint pulls the model into the host folder. That took 204 s for 5.7 GB. The next start finds it and doesn't download it again. The build never downloads the model.
+- **Model load over a Windows bind mount is slow** (Docker Desktop's file share). Cold load, cache dropped:
+
+  | Model folder | mmap | no mmap |
+  |---|---|---|
+  | bind mount | 139-183 s | 41 s |
+  | Docker named volume | 20-57 s | 21 s |
+
+  So the image sets `ADM_USE_MMAP=0`, and `ollama_client.LOAD_OPTIONS` then sends `use_mmap: false` with every call (a load option, so it must be the same on every call or the model reloads). The game's warm-up went from 190-210 s to 78-80 s. A named volume would be faster still, but it isn't a host folder. Native (non-Docker) runs keep mmap.
+- Untested so far: AMD/ROCm, arm64 builds, the `cuda_v12` path (this card takes `cuda_v13`).
+- `ollama_client` reads `OLLAMA_HOST`.
 - The "Kael carries a sword" fact is only added for worlds without session development (no canon: Ashwick).
 
 In-game commands: `/state`, `/graph [events]`, `/npc <name>`, `/worldbuild <topic>`, `/verbose`, `/session`, `/reset`, `/quit`.

@@ -32,7 +32,10 @@ All four agents read from one shared `WorldState` (location, scene summary, NPCs
 model-experiment/   Scripts + transcripts used to pick the local LLM (see below)
   results/           Full transcripts from that comparison, one per model
 poc/                 The actual multi-agent implementation (the game)
+campaigns/           Sample worlds (ashwick, lanternfall, quickplay) and test wikis (_testwikis/)
 posts/               LinkedIn "building in public" write-ups documenting the project
+Dockerfile, docker-compose.yml, docker/   The image: Ollama + the game + Chroma + embeddings
+data/                (not in git) runtime data: session-<world id>/ folders, Ollama models
 ```
 
 ## Model selection
@@ -41,7 +44,70 @@ Before writing any agent code, five local models (7B–12B, quantized to fit 8GB
 
 ## Running it
 
-You need [Ollama](https://ollama.com) running locally with the model pulled (`ollama pull ministral-3:8b-instruct-2512-q4_K_M`), and Python with `ollama`, `networkx`, `chromadb` and `sentence-transformers`. All commands run from `poc/`:
+### With Docker (recommended)
+
+Everything the system needs runs inside one image (~2.8 GB): Ollama, Python and the game, Chroma (the vector DB) and the embedding model. You need Docker with GPU access:
+
+- **NVIDIA:** Docker with the NVIDIA Container Toolkit, or Docker Desktop with WSL 2 on Windows.
+- **AMD (ROCm, Linux):** add `-f docker-compose.amd.yml` to the commands. This path isn't tested yet.
+
+```bash
+cp .env.example .env              # optional: choose where the shared folders live
+docker compose build              # once
+docker compose run --rm dm check  # optional: does this machine meet the minimum?
+docker compose run --rm dm play --world ashwick
+```
+
+**Minimum requirements**, checked every time the container starts, before anything is downloaded or started. If any check fails, the container stops at once with a report and exit code 3.
+
+| | Minimum |
+|---|---|
+| GPU | NVIDIA with compute capability ≥ 5.0 and driver ≥ 525, or AMD with ROCm |
+| GPU memory | 5900 MiB, so a 6 GB card is enough |
+| RAM visible to the container | 6000 MiB |
+| Free disk | 7 GB for the model and 2.5 GB for the GPU libraries, only while they still have to be downloaded |
+| CPU | x86_64 or arm64 |
+
+**What the first start downloads**, only once, and never into the image (which stays ~2.8 GB):
+
+- **GPU libraries**, into a host folder. The image doesn't carry any: the container looks at the host's GPU and installs only the backend it needs (`cuda_v13` for recent NVIDIA cards and drivers, `cuda_v12` for older ones, `rocm` for AMD). It downloads the official Ollama release once (~1.5 GB) and keeps that one backend (~1.1 GB).
+- **The model** (~6 GB), into the Docker-managed volume `adm-models`. It's kept when the image is rebuilt and shared by every session; `docker volume rm adm-models` deletes it.
+
+**Your own models folder (optional).** Instead of the Docker volume you can use a folder on the host, for example a models folder you prepared yourself, or the one your host's Ollama already uses (to avoid downloading the model twice). Set it in `.env`:
+
+```bash
+OLLAMA_MODELS_DIR=C:/Users/<you>/.ollama/models     # or any folder in Ollama's models layout
+```
+
+The trade-off is speed: Docker reads a host folder more slowly than its own volume, especially on Windows. Each start loads the model. On a Windows laptop with an RTX 4060, the game's warm-up (time to the first answer) took ~57 s with the Docker volume and ~80 s with a host folder. The image already reads the model in one pass instead of memory-mapping it; with memory-mapping, a host folder took 2–3 minutes.
+
+If Ollama is also running on the host, stop it first (`ollama stop <model>`, or quit the app): an 8 GB card can't hold the model twice.
+
+Storage the container uses:
+
+| Set in `.env` | In the container | What's in it |
+|---|---|---|
+| `ADM_DATA_DIR` (host folder, default `./data`) | `/data` | one `session-<world id>/` folder per world: its wiki, vector DB, saved games (world graphs), logs |
+| `OLLAMA_MODELS_DIR` (default: Docker volume `adm-models`; or a host folder) | `/models` | Ollama's models, shared by every session |
+| `ADM_GPU_DIR` (host folder, default `./data/ollama-gpu`) | `/gpu` | the GPU libraries for this host's GPU |
+
+Commands (`docker compose run --rm dm <command>`):
+
+| Command | Same as |
+|---|---|
+| `create --wiki /data/wikis/my-wiki --name my-world` | Creator mode (put your wiki in `<data>/wikis/` on the host) |
+| `create --new --name my-game` | a quick world without a wiki |
+| `play --world <id>` / `play --resume last` | play a session |
+| `sessions` | list worlds and sessions |
+| `check` | only check that this machine meets the minimum requirements |
+| `probe campaign`, `eval ...`, `smoke` | the probes, the eval harness, the smoke test |
+| `shell` | a shell inside the container |
+
+The commands below are written for running without Docker. With Docker, replace `python create_session.py` with `docker compose run --rm dm create`, and `python play.py` with `docker compose run --rm dm play`.
+
+### Without Docker
+
+You need [Ollama](https://ollama.com) running locally with the model pulled (`ollama pull ministral-3:8b-instruct-2512-q4_K_M`), and Python with the packages in `poc/requirements.txt` (`pip install -r poc/requirements.txt`). All commands run from `poc/`, and the data goes to `<repo>/data/` (or wherever `ADM_DATA_DIR` points):
 
 ```bash
 cd poc
@@ -80,7 +146,7 @@ It ends by printing the **world ID**:
    play it:  python play.py --world lanternfall-3f9a
 ```
 
-Everything is saved in `campaigns/<world id>/`:
+Everything is saved in `<data>/session-<world id>/`:
 
 - `wiki/`: a copy of your wiki, plus the DM's tagged pages in `wiki/_generated/`;
 - `campaign.json`: the canon, clock and starting place;
@@ -100,7 +166,7 @@ python play.py                             # continue the last session (or start
 python play.py -v --world <id>             # verbose: shows the Referee's verdicts, NPC lines...
 ```
 
-Each new session starts from the world's initial state, **with its own copy of the world's wiki**: `campaigns/<world id>/sessions/<session id>/wiki/`. The session's save file (`state.json`), its search index and its game log (`.chroma/`) live there too. Play never touches the world itself, so you can always start again from exactly where the Creator left it.
+Each new session starts from the world's initial state, **with its own copy of the world's wiki**: `<data>/session-<world id>/plays/<session id>/wiki/`. That folder also holds the session's save file with the world graph (`state.json`), a plain-text `transcript.log`, and its search index and event log (`.chroma/`). Play never touches the world itself, so you can always start again from exactly where the Creator left it.
 
 The DM opens every session by introducing the world and the opening scene. If the wiki doesn't say who the players are, it asks: reply with your character's name and who they are. Then type what you do, in plain English.
 
@@ -114,7 +180,7 @@ In-game commands:
 | `/reset` | start a new session from the world's initial state (the current one stays saved) |
 | `/quit` | leave (the session is saved after every turn) |
 
-Ready-made worlds in the repo:
+Ready-made worlds in the repo (`campaigns/`), copied into the data folder the first time they're used:
 
 - `ashwick`: the hand-written sample;
 - `lanternfall`: developed from the test wiki in `campaigns/_testwikis/lanternfall`;

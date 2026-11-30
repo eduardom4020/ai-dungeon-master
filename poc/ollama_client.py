@@ -1,8 +1,12 @@
 """Thin shared wrapper around the local Ollama chat API."""
 import json
+import os
 import urllib.request
 
-OLLAMA_URL = "http://localhost:11434/api/chat"
+# OLLAMA_HOST as Ollama itself reads it ("host:port" or a URL).
+_HOST = os.environ.get("OLLAMA_HOST", "") or "localhost:11434"
+_HOST = _HOST if _HOST.startswith("http") else "http://" + _HOST.replace("0.0.0.0", "localhost")
+OLLAMA_URL = _HOST.rstrip("/") + "/api/chat"
 DEFAULT_MODEL = "ministral-3:8b-instruct-2512-q4_K_M"
 # Prompt sizes (tokens) of recent calls, read by the eval harness: Ollama runs
 # this model with a 4096-token context and silently drops the START of a
@@ -14,6 +18,12 @@ PROMPT_TOKENS = []
 # on the 8GB card: 6144 is as fast as 4096 once loaded, but changing num_ctx
 # between calls reloads the model (12-24 s), so all calls must use the same.
 NUM_CTX = 6144
+# Load options sent with EVERY call (a different value would reload the model).
+# ADM_USE_MMAP=0 (set in the Docker image): read the model file in one pass
+# instead of memory-mapping it. With the models folder shared from a Windows
+# host (a bind mount over Docker Desktop's file share), a cold load took
+# 139-183 s with mmap and 41 s without (Nov 30, RTX 4060, cache dropped).
+LOAD_OPTIONS = {"use_mmap": False} if os.environ.get("ADM_USE_MMAP") == "0" else {}
 
 
 def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
@@ -40,7 +50,7 @@ def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
         "stream": stream,
         "keep_alive": keep_alive,
     }
-    payload["options"] = {"num_ctx": NUM_CTX, **(options or {})}
+    payload["options"] = {"num_ctx": NUM_CTX, **LOAD_OPTIONS, **(options or {})}
     if json_format:
         payload["format"] = "json"
 

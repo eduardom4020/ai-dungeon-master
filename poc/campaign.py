@@ -26,11 +26,35 @@ of the place they are at; only log lines they witnessed.
 """
 import hashlib
 import json
+import os
 import re
+import shutil
 from functools import lru_cache
 from pathlib import Path
 
-CAMPAIGNS_DIR = Path(__file__).resolve().parent.parent / "campaigns"
+REPO_DIR = Path(__file__).resolve().parent.parent
+# Sample worlds and test wikis shipped with the code (read-only).
+SAMPLES_DIR = REPO_DIR / "campaigns"
+# Everything the system persists (worlds, wiki copies, vector DB, saved
+# games, logs) lives in the data folder: the shared volume in Docker
+# (ADM_DATA_DIR=/data), <repo>/data otherwise. One folder per world:
+# <data>/session-<world id>/. Ollama's models are elsewhere (their own volume).
+DATA_DIR = Path(os.environ.get("ADM_DATA_DIR") or REPO_DIR / "data")
+WORLD_PREFIX = "session-"
+
+
+def world_dir(world_id: str) -> Path:
+    return DATA_DIR / f"{WORLD_PREFIX}{world_id}"
+
+
+def install_sample(world_id: str) -> bool:
+    """A sample world (campaigns/<id>) is copied into the data folder the
+    first time it is used, so play never writes inside the code."""
+    src, dst = SAMPLES_DIR / world_id, world_dir(world_id)
+    if dst.exists() or world_id.startswith((".", "_")) or not (src / "wiki").is_dir():
+        return dst.exists()
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".chroma", "sessions", "plays"))
+    return True
 # Links in any wiki (Day 5, generic ingestion): Markdown links to local pages
 # ([text](grimbold-ironfist.md), [text](places/The%20Mill.md), [text](mill))
 # and wiki links ([[The Old Mill]], [[old-mill|the mill]]). External URLs are
@@ -136,7 +160,8 @@ class Campaign:
 
     def __init__(self, name: str, wiki_dir=None, session: str = ""):
         self.name = name
-        self.dir = CAMPAIGNS_DIR / name
+        install_sample(name)
+        self.dir = world_dir(name)
         cfg = self.dir / "campaign.json"
         self.config = json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else {}
         # A play session works on its OWN copy of the world's wiki (and its
@@ -455,32 +480,35 @@ def load(name: str, session: str = "") -> Campaign:
 
 
 # ---- worlds and play sessions -------------------------------------------------
-# campaigns/<world id>/            the world as the Creator left it
-#     campaign.json, entities.json, initial_state.json, wiki/
-#     sessions/<session id>/       one play-through
+# <data>/session-<world id>/       the world as the Creator left it
+#     campaign.json, entities.json, initial_state.json, wiki/, .chroma/
+#     plays/<play id>/             one play-through of it
 #         wiki/                    a copy of the world's wiki, made when it began
-#         state.json               the saved game
-#         .chroma/                 its wiki index and its log
-SESSIONS_DIR = "sessions"
-LAST_SESSION = CAMPAIGNS_DIR / ".last_session"
+#         state.json               the saved game (world graph, clock, history)
+#         transcript.log           what the player typed and what the DM said
+#         .chroma/                 its wiki index and its event log
+SESSIONS_DIR = "plays"
+LAST_SESSION = DATA_DIR / ".last_session"
 
 
 def worlds() -> list:
-    """World ids: every campaigns/ folder with a wiki (not _testwikis)."""
-    return sorted(d.name for d in CAMPAIGNS_DIR.iterdir()
-                  if d.is_dir() and not d.name.startswith((".", "_"))
-                  and ((d / "campaign.json").exists() or (d / "wiki").is_dir()))
+    """World ids: the worlds in the data folder, plus the samples not used yet."""
+    made = {d.name[len(WORLD_PREFIX):] for d in DATA_DIR.glob(WORLD_PREFIX + "*")
+            if d.is_dir() and ((d / "campaign.json").exists() or (d / "wiki").is_dir())} if DATA_DIR.is_dir() else set()
+    samples = {d.name for d in SAMPLES_DIR.iterdir()
+               if d.is_dir() and not d.name.startswith((".", "_")) and (d / "wiki").is_dir()}
+    return sorted(made | samples)
 
 
 def sessions(world_id: str) -> list:
-    d = CAMPAIGNS_DIR / world_id / SESSIONS_DIR
+    d = world_dir(world_id) / SESSIONS_DIR
     return sorted(f"{world_id}/{s.name}" for s in d.iterdir() if (s / "state.json").exists()) if d.is_dir() else []
 
 
 def session_path(session_ref: str) -> Path:
     """"<world id>/<session id>" -> the session's state.json."""
     world_id, _, sid = session_ref.partition("/")
-    return CAMPAIGNS_DIR / world_id / SESSIONS_DIR / sid / "state.json"
+    return world_dir(world_id) / SESSIONS_DIR / sid / "state.json"
 
 
 def start_session(world_id: str):
@@ -488,7 +516,6 @@ def start_session(world_id: str):
     session's own folder and starts from the Creator's initial state
     (initial_state.json, else a fresh seed from the wiki). Returns
     (world_state, "<world id>/<session id>")."""
-    import shutil
     import time as _time
     from world_state import WorldState
     camp = Campaign(world_id)
@@ -503,6 +530,7 @@ def start_session(world_id: str):
     world.campaign, world.session = world_id, sid
     ref = f"{world_id}/{sid}"
     world.save(sdir / "state.json")
+    LAST_SESSION.parent.mkdir(parents=True, exist_ok=True)
     LAST_SESSION.write_text(ref, encoding="utf-8")
     return world, ref
 

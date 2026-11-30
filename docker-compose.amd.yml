@@ -1,0 +1,11 @@
+# AMD GPUs (ROCm, Linux hosts):
+#   docker compose -f docker-compose.yml -f docker-compose.amd.yml run --rm dm play --world ashwick
+# Not tested yet (built and tested on an NVIDIA card).
+services:
+  dm:
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+    deploy: !reset {}
