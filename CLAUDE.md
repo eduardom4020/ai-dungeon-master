@@ -43,6 +43,15 @@ The user-facing how-to is in `README.md` ("Running it"); keep both in sync.
 - **GPU libraries at the first start** (`docker/entrypoint.sh`): `<gpu>/ollama-<version>-<backend>/` gets a copy of the image's binary and core libs, plus `lib/ollama/<backend>` streamed out of the official release (`ollama-linux-<arch>[-rocm].tar.zst` from GitHub; the whole ~1.5 GB is downloaded, but only the one backend is kept, ~1.1 GB). It's written to `.part` and gets a `.complete` marker. Ollama finds its libraries at `bin/../lib/ollama`, so it runs from that folder. First start ~5 min; later starts ~30 s.
 - `docker/entrypoint.sh` (installed as `dm`, run under tini): check -> GPU libraries -> `ollama serve` in the background (log in `/data/ollama.log`) -> pulls `$ADM_MODEL` into `/models` if missing -> `create | play | sessions | check | eval | probe <name> | smoke | shell | help`.
 - `docker-compose.yml`: one service `dm` with an NVIDIA GPU reservation, `stdin_open`/`tty` for the interactive CLI, and three bind mounts from `.env`: `ADM_DATA_DIR` -> `/data`, `OLLAMA_MODELS_DIR` -> `/models`, `ADM_GPU_DIR` -> `/gpu` (defaults under `./data`). `docker-compose.amd.yml` passes `/dev/kfd` and `/dev/dri` for ROCm; it's untested. Pointing `OLLAMA_MODELS_DIR` at the host's `~/.ollama/models` reuses the model already pulled. Port 11434 isn't published: Ollama is internal to the container. Stop the host's Ollama model first, because the 8 GB card can't hold it twice.
+- **Model download on the first run (tested Nov 30):** with an empty models folder, the check shows "Disk for the model" and the entrypoint pulls the model into the host folder. That took 204 s for 5.7 GB. The next start finds it and doesn't download it again. The build never downloads the model.
+- **Model load over a Windows bind mount is slow** (Docker Desktop's file share). Cold load, cache dropped:
+
+  | Model folder | mmap | no mmap |
+  |---|---|---|
+  | bind mount | 139-183 s | 41 s |
+  | Docker named volume | 20-57 s | 21 s |
+
+  So the image sets `ADM_USE_MMAP=0`, and `ollama_client.LOAD_OPTIONS` then sends `use_mmap: false` with every call (a load option, so it must be the same on every call or the model reloads). The game's warm-up went from 190-210 s to 78-80 s. A named volume would be faster still, but it isn't a host folder. Native (non-Docker) runs keep mmap.
 - Untested so far: AMD/ROCm, arm64 builds, the `cuda_v12` path (this card takes `cuda_v13`).
 - `ollama_client` reads `OLLAMA_HOST`.
 - The "Kael carries a sword" fact is only added for worlds without session development (no canon: Ashwick).

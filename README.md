@@ -73,6 +73,8 @@ docker compose run --rm dm play --world ashwick
 - **GPU libraries:** the image doesn't carry any. The container looks at the host's GPU and installs only the backend it needs (`cuda_v13` for recent NVIDIA cards and drivers, `cuda_v12` for older ones, `rocm` for AMD). It downloads the official Ollama release once (~1.5 GB) and keeps that one backend (~1.1 GB).
 - **The model** (~6 GB). It never goes into the image. To reuse a model you already pulled with Ollama on the host, set `OLLAMA_MODELS_DIR` in `.env` to that folder, e.g. `C:/Users/<you>/.ollama/models`.
 
+Each start loads the model from the models folder. On a Windows host, a shared folder is slow for Docker to read, so expect about a minute before the DM's first line; Linux hosts are faster. (The image reads the model in one pass instead of memory-mapping it: 41 s instead of 2–3 minutes measured on Windows.)
+
 If Ollama is also running on the host, stop it first (`ollama stop <model>`, or quit the app): an 8 GB card can't hold the model twice.
 
 The container shares three folders with the host:

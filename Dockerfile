@@ -55,6 +55,7 @@ ENV OLLAMA_VERSION=${OLLAMA_VERSION} \
     OLLAMA_MODELS=/models \
     OLLAMA_HOST=127.0.0.1:11434 \
     ADM_MODEL=ministral-3:8b-instruct-2512-q4_K_M \
+    ADM_USE_MMAP=0 \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility
 VOLUME ["/data", "/models", "/gpu"]
 WORKDIR /app/poc
