@@ -1,13 +1,16 @@
 # docker compose run --rm dm play --world ashwick
 # docker compose run --rm dm create --wiki /data/wikis/my-wiki --name my-world
+# docker compose run --rm dm check      # only check that this host meets the minimum
 #
-# Two shared volumes (folders on the host):
+# Shared folders with the host (set them in .env, see .env.example; by
+# default all under ./data):
 #   ADM_DATA_DIR       -> /data    worlds and play sessions, one session-<id>/ folder per world
 #                                  (its wiki, vector DB, graphs, saved games, logs)
 #   OLLAMA_MODELS_DIR  -> /models  Ollama's models, shared by every session
-# Set them in a .env file next to this one (see .env.example); by default both
-# are under ./data. Point OLLAMA_MODELS_DIR at your host's Ollama models folder
-# (e.g. ~/.ollama/models) to reuse a model you already downloaded.
+#   ADM_GPU_DIR        -> /gpu     Ollama's GPU libraries for this host's GPU (installed once)
+# Point OLLAMA_MODELS_DIR at your host's Ollama models folder (e.g.
+# ~/.ollama/models) to reuse a model you already downloaded.
+# NVIDIA GPUs: as is. AMD GPUs (ROCm): add -f docker-compose.amd.yml.
 services:
   dm:
     build: .
@@ -17,6 +20,7 @@ services:
     volumes:
       - ${ADM_DATA_DIR:-./data}:/data
       - ${OLLAMA_MODELS_DIR:-./data/ollama-models}:/models
+      - ${ADM_GPU_DIR:-./data/ollama-gpu}:/gpu
     environment:
       - OLLAMA_KEEP_ALIVE=-1
     deploy:

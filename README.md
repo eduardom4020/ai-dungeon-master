@@ -46,22 +46,42 @@ Before writing any agent code, five local models (7B–12B, quantized to fit 8GB
 
 ### With Docker (recommended)
 
-Everything the system needs runs inside one image: Ollama, Python and the game, Chroma (the vector DB) and the embedding model. You only need Docker with NVIDIA GPU support, which on Windows means Docker Desktop with WSL 2 and a recent NVIDIA driver.
+Everything the system needs runs inside one image (~2.8 GB): Ollama, Python and the game, Chroma (the vector DB) and the embedding model. You need Docker with GPU access:
+
+- **NVIDIA:** Docker with the NVIDIA Container Toolkit, or Docker Desktop with WSL 2 on Windows.
+- **AMD (ROCm, Linux):** add `-f docker-compose.amd.yml` to the commands. This path isn't tested yet.
 
 ```bash
-cp .env.example .env              # optional: choose where the two shared folders live
+cp .env.example .env              # optional: choose where the shared folders live
 docker compose build              # once
+docker compose run --rm dm check  # optional: does this machine meet the minimum?
 docker compose run --rm dm play --world ashwick
 ```
 
-On the first run the model (~6 GB) is downloaded into the models folder. To reuse a model you already pulled with Ollama on the host, set `OLLAMA_MODELS_DIR` in `.env` to that folder, e.g. `C:/Users/<you>/.ollama/models`. If Ollama is also running on the host, stop it first (`ollama stop <model>`, or quit the app): an 8 GB card can't hold the model twice.
+**Minimum requirements**, checked every time the container starts, before anything is downloaded or started. If any check fails, the container stops at once with a report and exit code 3.
 
-The container shares two folders with the host:
+| | Minimum |
+|---|---|
+| GPU | NVIDIA with compute capability ≥ 5.0 and driver ≥ 525, or AMD with ROCm |
+| GPU memory | 5900 MiB, so a 6 GB card is enough |
+| RAM visible to the container | 6000 MiB |
+| Free disk | 7 GB for the model and 2.5 GB for the GPU libraries, only while they still have to be downloaded |
+| CPU | x86_64 or arm64 |
+
+**What the first start downloads**, each into a folder shared with the host and only once:
+
+- **GPU libraries:** the image doesn't carry any. The container looks at the host's GPU and installs only the backend it needs (`cuda_v13` for recent NVIDIA cards and drivers, `cuda_v12` for older ones, `rocm` for AMD). It downloads the official Ollama release once (~1.5 GB) and keeps that one backend (~1.1 GB).
+- **The model** (~6 GB). It never goes into the image. To reuse a model you already pulled with Ollama on the host, set `OLLAMA_MODELS_DIR` in `.env` to that folder, e.g. `C:/Users/<you>/.ollama/models`.
+
+If Ollama is also running on the host, stop it first (`ollama stop <model>`, or quit the app): an 8 GB card can't hold the model twice.
+
+The container shares three folders with the host:
 
 | Host (set in `.env`) | In the container | What's in it |
 |---|---|---|
 | `ADM_DATA_DIR` (default `./data`) | `/data` | one `session-<world id>/` folder per world: its wiki, vector DB, saved games (world graphs), logs |
 | `OLLAMA_MODELS_DIR` (default `./data/ollama-models`) | `/models` | Ollama's models, shared by every session |
+| `ADM_GPU_DIR` (default `./data/ollama-gpu`) | `/gpu` | the GPU libraries for this host's GPU |
 
 Commands (`docker compose run --rm dm <command>`):
 
@@ -71,6 +91,7 @@ Commands (`docker compose run --rm dm <command>`):
 | `create --new --name my-game` | a quick world without a wiki |
 | `play --world <id>` / `play --resume last` | play a session |
 | `sessions` | list worlds and sessions |
+| `check` | only check that this machine meets the minimum requirements |
 | `probe campaign`, `eval ...`, `smoke` | the probes, the eval harness, the smoke test |
 | `shell` | a shell inside the container |
 
