@@ -218,6 +218,25 @@ If asked to improve `looks_simple()` further: grow `_SIMPLE_EXAMPLES`/`_COMPLEX_
   - Props drift turned out ~0 in a 9-turn scenario. The porch barrel came from a long session, so measure in a long playthrough next.
 - `no_foreign_items` matching: the head must match as a whole word (plural ok); other words by their first 4 letters. "streetlamp" matched "stream" and "woodsmoke" matched "woods" with prefix-only matching. Woodland heads (leaves, moss, frost, twig...) were added to `_GENERIC_ITEM_HEADS`.
 
+### The campaign wiki: RAG as ground truth (Day 5, the user's design, Nov 30)
+
+The user's core Day 5 feature. A campaign's author writes wiki pages before the session; they are the ground truth for everything the agents say. Only the log is written during play.
+- **Authoring** (`campaigns/<name>/wiki/*.md`, sample: `ashwick`, 19 pages drafted by Claude for the user to review):
+  - One page per place, character, faction or lore topic, plus `campaign.md` (premise, `start_place`, `start_npc`, calendar `year`/`month`/`day`/`part`) and the player's page (`type: player`).
+  - Header block between `---` lines: `type` (place | character | faction | lore | player | campaign), `name` (places use the game's "Town -- the place" style), `aliases` (comma list), `at` (a character's usual place, a page slug; empty = whereabouts unknown), `persona` (one line, used as the NPC persona), `secret_known_by` (slugs of characters who know this page's Secrets).
+  - **Standard Markdown links** between pages (`[Grimbold Ironfist](grimbold-ironfist.md)`; the user's choice). The links matter most.
+  - `## ` sections are the retrieval chunks. A `## Secrets` section is DM-only, except for the page's own character and those in `secret_known_by`.
+  - `probe_campaign.py` checks that every link points at an existing page.
+- **`poc/campaign.py`:**
+  - `Campaign.wiki_collection()`: Chroma `PersistentClient` in `campaigns/<name>/.chroma` (gitignored), collection `wiki`, one chunk per section, embedded with the fast path's `all-MiniLM-L6-v2` (shared, no second load). Rebuilt only when the wiki's hash changes (first build ~10-50 s, reload ~0.01 s).
+  - `seed_world()`: clock and premise from `campaign.md`; place pages -> Place nodes (with `wiki`, `aliases`, `description`); character pages -> NPCs AT their `at` place; faction/lore pages -> `Lore` nodes (new node type); every hyperlink -> a `LINKS_TO` edge (new relation, between wiki node types); Kael at `start_place`; `world.campaign`, `world.session` (saved).
+  - `index_log()`: after each played turn (`run_turn`), new timeline lines go into the `log-<session>` collection, with one metadata key per witness (`w_C2: True`).
+  - `background(world, query, npc=None)`: the best wiki sections + the lead sections of pages the top 2 hits link to (the hyperlink relationships; ranked by the same similarity with a small one-hop handicap) + relevant older log lines, capped at ~1300 + 500 characters.
+  - NPCs are scoped (`scope_for`: own page, pages it links to, its place's page; `secrets_for`: own page + `secret_known_by`), and they only get log lines they witnessed.
+- **Agents** (`agents.campaign_block`, cached per turn): the Referee and DM get `CAMPAIGN BACKGROUND`, the worldbuilder gets `CAMPAIGN WIKI (ground truth: ... only invent what it does not already say)`, and each NPC gets "What <name> knows about the world" from its own scope. `CAMPAIGN_RAG=0` turns retrieval off (same seeded world) for A/B evals.
+- **Playing:** `python play.py` now starts in the Ashwick campaign; `--no-campaign` gives the old hand-written seed; `--campaign <name>` picks another. **Evals:** the old scenarios still use the hand-written seed (comparable); `SETUPS["lore"] = "campaign:ashwick"`.
+- **Context budget:** Ollama runs the model with a 4096-token context and silently drops the start of a longer prompt (the rules). Measured on turn 1 with the campaign: Referee 2222, NPC 941, DM 2368 tokens. `ollama_client.PROMPT_TOKENS` records every call; the eval's `context_fits` check fails a turn whose largest prompt is >= 3600 tokens.
+
 ## TO DO -- Day 5: world building and world state (user's plan, Nov 27)
 
 - **What other actors do on their own, before and between interactions with Kael.** The timeline log (Day 4) only knows what is recorded as state: Kael's actions (player line), NPC agents' own words, moves/joins/leaves/meetings. Background behaviour exists only as DM prose and never reaches the log. Example from the user: "Bob was drinking a beer with Rose. Both saw Kael leave and followed him. Kael noticed but ignored it." Day 5 should give actors their own activity/whereabouts over time, so these become timeline events with their own witnesses (Kael may or may not perceive them).

@@ -331,6 +331,14 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             party_before=party_before, scene_update=verdict.get("scene_update"), narration=dm_text,
         )
     world.add_turn(history_text, history_dm, witnesses=sorted(witnesses))
+    # Day 5: the log is the only campaign document written during play.
+    if getattr(world, "campaign", "") and world.session:
+        try:
+            import campaign
+            campaign.load(world.campaign).index_log(world, world.session)
+        except Exception as e:  # noqa: BLE001
+            if verbose:
+                print(f"[log not indexed: {e}]")
     if played_pending:
         verdict["played_pending"] = played_pending
     return dm_text, verdict

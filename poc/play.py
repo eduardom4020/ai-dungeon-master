@@ -12,7 +12,19 @@ from world_state import WorldState, NPC
 STATE_PATH = Path(__file__).parent / "session_state.json"
 
 
-def seed_world() -> WorldState:
+DEFAULT_CAMPAIGN = "ashwick"
+
+
+def seed_world(campaign_name: str = "") -> WorldState:
+    """A new session. With a campaign (Day 5), the world comes from its wiki
+    (campaigns/<name>/wiki): characters, places, links, clock, start scene.
+    Without one, the original hand-written seed (the eval scenarios use it,
+    so their results stay comparable)."""
+    if campaign_name:
+        import campaign
+        world = campaign.load(campaign_name).seed_world()
+        world.add_fact("Kael carries a sword and modest travel gear; no known magic or renown.")
+        return world
     world = WorldState(
         scene_summary=(
             "Kael, a former soldier turned sellsword, has just arrived in "
@@ -57,6 +69,12 @@ def print_help():
 
 def main():
     verbose = "-v" in sys.argv
+    # python play.py [--campaign NAME | --no-campaign]; default: the Ashwick wiki.
+    campaign_name = DEFAULT_CAMPAIGN
+    if "--no-campaign" in sys.argv:
+        campaign_name = ""
+    elif "--campaign" in sys.argv:
+        campaign_name = sys.argv[sys.argv.index("--campaign") + 1]
 
     print("[warming up model...]")
     ollama_client.warmup()
@@ -65,8 +83,8 @@ def main():
         world = WorldState.load(STATE_PATH)
         print(f"[loaded existing session: {world.location}]")
     else:
-        world = seed_world()
-        print("[new session started]")
+        world = seed_world(campaign_name)
+        print(f"[new session started{' in campaign ' + campaign_name if campaign_name else ''}]")
 
     print_help()
 
@@ -92,7 +110,7 @@ def main():
             print(f"[verbose={verbose}]")
             continue
         if player_input == "/reset":
-            world = seed_world()
+            world = seed_world(campaign_name)
             if STATE_PATH.exists():
                 STATE_PATH.unlink()
             print("[session reset]")

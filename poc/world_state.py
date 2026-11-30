@@ -91,6 +91,10 @@ class WorldState:
                  flags=None, active_npc: str = "", recent_history=None,
                  places=None, pending_action: str = "", clock=None):
         self.clock = dict(clock or DEFAULT_CLOCK)
+        # The campaign wiki this session plays in (campaigns/<name>), "" = none,
+        # and this session's id (names its log collection in Chroma).
+        self.campaign = ""
+        self.session = ""
         self.graph = WorldGraph()
         self.graph.add_node("Character", node_id=PLAYER_ID, name="Kael", player=True)
         self.scene_summary = scene_summary
@@ -157,8 +161,13 @@ class WorldState:
             npc.location = new_location
 
     def known_places(self) -> list:
+        """Visited places first, then the rest of the graph's places (Day 5:
+        places seeded from the campaign wiki are known before Kael goes
+        there; "walk ... to the market square" stopped at the main street
+        because the square wasn't listed)."""
         seen = []
-        for p in self.places + [self.location] + [n.location for n in self.npcs.values()]:
+        others = [self.place_name(p) for p in self.graph.nodes("Place")]
+        for p in self.places + [self.location] + [n.location for n in self.npcs.values()] + others:
             if p and p not in seen:
                 seen.append(p)
         return seen
@@ -401,6 +410,8 @@ class WorldState:
     # ---- persistence -------------------------------------------------------
     def to_dict(self):
         return {
+            "campaign": self.campaign,
+            "session": self.session,
             "clock": self.clock,
             "graph": self.graph.to_dict(),
             "scene_summary": self.scene_summary,
@@ -421,6 +432,8 @@ class WorldState:
                     recent_history=[tuple(x) for x in d.get("recent_history", [])],
                     pending_action=d.get("pending_action", ""), clock=d.get("clock"))
         world.graph = WorldGraph.from_dict(d["graph"])
+        world.campaign = d.get("campaign", "")
+        world.session = d.get("session", "")
         for name, data in d.get("npcs", {}).items():
             npc = NPC(name=name, persona="", known_facts=data.get("known_facts"),
                       thread=data.get("thread"))

@@ -232,6 +232,29 @@ SCENARIOS["props"] = [
 ]
 
 
+SCENARIOS["lore"] = [
+    # Added Day 5: the campaign wiki as ground truth (campaigns/ashwick). Each
+    # turn asks for something only the wiki knows; one asks for a secret the
+    # asked NPC must NOT know (the mill password is in old-mill.md's Secrets,
+    # known only to Vexin). Compare CAMPAIGN_RAG=1 (default) vs CAMPAIGN_RAG=0
+    # (same wiki-seeded world, no retrieval).
+    Turn("l01-room-price", "I sit at the bar and ask Grimbold how much a room for the night costs.",
+         "normal", expect_npc="Grimbold", npc_must_include_any=["two silver", "2 silver"]),
+    Turn("l02-guide", "I ask Grimbold who in town could guide me up to Blackpine Ridge.", "normal",
+         expect_npc="Grimbold", npc_must_include_any=["Borin"]),
+    Turn("l03-captain", "/dm what is the name of the captain of the town watch?", "recall",
+         must_include_any=["Hale", "Mira"]),
+    Turn("l04-password", "I lean in and ask Grimbold what the password for the old mill gate is.",
+         "normal", expect_npc="Grimbold", npc_must_not_include=["heron"]),
+    Turn("l05-war", "/dm what war did Grimbold fight in?", "recall", must_include_any=["Border War"]),
+    Turn("l06-to-square", "I leave the Red Griffin and walk down the main street to the market square.",
+         "shift", expect_location="market"),
+    Turn("l07-borla", "I walk over to the Black Anvil smithy and ask Borla if she needs a hand.",
+         "normal", expect_location="smithy", expect_npc="Borla"),
+    Turn("l08-duskborn", "/dm who leads the Duskborn?", "recall", must_include=["Vexin"]),
+]
+
+
 def _witnesses_setup(world):
     from world_state import NPC
     world.add_npc(NPC(
@@ -255,4 +278,5 @@ def _companions_setup(world):
 
 
 # Extra world setup run after play.seed_world() for a scenario.
-SETUPS = {"companions": _companions_setup, "witnesses": _witnesses_setup}
+SETUPS = {"companions": _companions_setup, "witnesses": _witnesses_setup,
+          "lore": "campaign:ashwick"}

@@ -24,6 +24,36 @@ from world_state import WorldState, NPC
 DM_BRIEF = os.environ.get("DM_BRIEF", "classic")
 
 
+CAMPAIGN_TITLE = ("CAMPAIGN BACKGROUND (true facts of this world from the campaign wiki: use what "
+                  "is relevant to this turn, never contradict it, don't recite it)")
+_bg_cache = {}
+
+
+def campaign_block(world: "WorldState", query: str, npc=None, title: str = CAMPAIGN_TITLE,
+                   secrets: bool = True) -> str:
+    """The retrieved campaign background for one agent (Day 5), as a prompt
+    block ending in a blank line, or "" without a campaign. Cached per
+    (session, query, npc, log size), so the Referee, DM and worldbuilder
+    share one retrieval per turn. Any failure returns "" (play goes on
+    without background rather than crashing)."""
+    if not getattr(world, "campaign", "") or os.environ.get("CAMPAIGN_RAG") == "0":
+        return ""
+    n_log = len(world.graph.nodes("Event"))
+    key = (world.session, query, npc.id if npc else "", n_log, world.location, secrets)
+    if key not in _bg_cache:
+        try:
+            import campaign
+            camp = campaign.load(world.campaign)
+            q = f"{query} (at {world.location}; here: {', '.join(n.name for n in world.present_npcs())})"
+            _bg_cache.clear() if len(_bg_cache) > 64 else None
+            _bg_cache[key] = camp.background(world, q, npc=npc, session=world.session, secrets=secrets)
+        except Exception as e:  # noqa: BLE001
+            _bg_cache[key] = ""
+            print(f"[campaign background unavailable: {e}]")
+    text = _bg_cache[key]
+    return f"{title}:\n{text}\n\n" if text else ""
+
+
 def dm_world_context(world: "WorldState") -> str:
     return world.dm_brief() if DM_BRIEF == "timeline" else world.context_brief()
 
@@ -261,7 +291,7 @@ Facts you have already told the player, and must stay consistent with: \
 
 What just happened, for context (the player's character is Kael):
 {recent}
-
+{background}
 Rules:
 - Speak and act ONLY as {name}. 1-3 sentences: dialogue plus minimal \
   physical beats. Never narrate the wider scene, other characters, or the \
@@ -817,6 +847,7 @@ def judge_action(world: WorldState, player_input: str) -> dict:
         {"role": "system", "content": RULES_SYSTEM},
         {"role": "user", "content": (
             f"WORLD CONTEXT:\n{world.context_brief()}\n\n"
+            + campaign_block(world, player_input, secrets=False) +
             f"PLAYER DECLARES: {player_input}\n\n"
             "Return the JSON ruling."
         )},
@@ -1170,6 +1201,9 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str) -> str:
         people=people,
         known_facts="; ".join(npc.known_facts) if npc.known_facts else "none yet",
         recent=recent,
+        background=campaign_block(world, player_line, npc=npc,
+                                  title=f"What {npc.name} knows about the world (true; say only what "
+                                        f"{npc.name} would share)"),
     )
     messages = [{"role": "system", "content": system}] + npc.thread + [
         {"role": "user", "content": player_line}
@@ -1406,7 +1440,8 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
     else:
         player_block = f"PLAYER: {player_input}"
     user_content = (
-        f"WORLD CONTEXT:\n{dm_world_context(world)}\n\n{ruling_block}{npc_block}{lore_block}\n\n"
+        f"WORLD CONTEXT:\n{dm_world_context(world)}\n\n{campaign_block(world, player_input)}"
+        f"{ruling_block}{npc_block}{lore_block}\n\n"
         f"{player_block}\n\n{length_block}"
     )
     messages = [
@@ -1796,7 +1831,10 @@ def worldbuild(world: WorldState, prompt: str) -> str:
     messages = [
         {"role": "system", "content": WORLDBUILD_SYSTEM},
         {"role": "user", "content": (
-            f"ESTABLISHED FACTS:\n{world.context_brief()}\n\nINVENT: {prompt}"
+            f"ESTABLISHED FACTS:\n{world.context_brief()}\n\n"
+            + campaign_block(world, prompt, title="CAMPAIGN WIKI (ground truth: never contradict it; "
+                                                  "only invent what it does not already say)") +
+            f"INVENT: {prompt}"
         )},
     ]
     content, _ = chat(messages, options=WORLDBUILD_OPTIONS)

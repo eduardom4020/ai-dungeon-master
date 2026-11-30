@@ -4,6 +4,10 @@ import urllib.request
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
 DEFAULT_MODEL = "ministral-3:8b-instruct-2512-q4_K_M"
+# Prompt sizes (tokens) of recent calls, read by the eval harness: Ollama runs
+# this model with a 4096-token context and silently drops the START of a
+# longer prompt, i.e. the system prompt with the rules.
+PROMPT_TOKENS = []
 
 
 def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
@@ -44,6 +48,7 @@ def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
     if not stream:
         with urllib.request.urlopen(req, timeout=600) as resp:
             body = json.loads(resp.read().decode("utf-8"))
+        PROMPT_TOKENS.append(body.get("prompt_eval_count") or 0)
         return body["message"]["content"], body
 
     content_parts = []
@@ -61,6 +66,8 @@ def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
                     break
             if chunk.get("done"):
                 meta = chunk
+    if meta.get("prompt_eval_count"):
+        PROMPT_TOKENS.append(meta["prompt_eval_count"])
     return "".join(content_parts), meta
 
 
