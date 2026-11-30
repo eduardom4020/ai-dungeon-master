@@ -66,7 +66,7 @@ def campaign_block(world: "WorldState", query: str, npc=None, title: str = CAMPA
     if key not in _bg_cache:
         try:
             import campaign
-            camp = campaign.load(world.campaign)
+            camp = campaign.load(world.campaign, world.session)
             q = f"{query} (at {world.location}; here: {', '.join(n.name for n in world.present_npcs())})"
             _bg_cache.clear() if len(_bg_cache) > 64 else None
             _bg_cache[key] = camp.background(world, q, npc=npc, session=world.session, secrets=secrets)
@@ -87,7 +87,7 @@ def world_canon(world: "WorldState") -> str:
         return ""
     try:
         import campaign
-        return campaign.load(world.campaign).canon_text()
+        return campaign.load(world.campaign, world.session).canon_text()
     except Exception:  # noqa: BLE001
         return ""
 
@@ -113,7 +113,7 @@ def _premise_for(world: "WorldState") -> tuple:
     """(premise text, defined by the creator?) for the session's opening."""
     try:
         import campaign
-        camp = campaign.load(world.campaign)
+        camp = campaign.load(world.campaign, world.session)
         p = (camp.config.get("canon") or {}).get("premise")
         if p and p.get("answer"):
             return p["answer"], p.get("provenance") == "Defined by the creator"

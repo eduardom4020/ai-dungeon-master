@@ -168,18 +168,36 @@ def wiki_digest(camp, max_chars: int = 3500) -> str:
     return "\n".join(out)
 
 
-def relevant_text(camp, question: str, max_chars: int = 2500) -> str:
+def relevant_text(camp, question: str, max_chars: int = 2500, exclude=(), tag: bool = True) -> str:
     """The wiki sections most relevant to a question (the same RAG index the
-    game uses)."""
+    game uses). exclude: page slugs to leave out."""
     col = camp.wiki_collection()
-    hits = col.query(query_embeddings=campaign_mod.embed([question]), n_results=min(6, col.count()))
+    hits = col.query(query_embeddings=campaign_mod.embed([question]), n_results=min(8, col.count()))
     out, used = [], 0
     for doc, meta in zip(hits["documents"][0], hits["metadatas"][0]):
+        if meta["page"] in exclude or meta.get("secret"):
+            continue
+        if not tag:
+            doc = campaign_mod.plain(doc)
         if used + len(doc) > max_chars:
             continue
-        out.append(f"[page {meta['page']}] {doc}")
+        out.append(f"[page {meta['page']}] {doc}" if tag else doc)
         used += len(doc)
     return "\n".join(out)
+
+
+def _source_slugs(camp, sources) -> set:
+    """The model's source ids ("[page council-of-wires]", "the-calendar",
+    "Glasslings") as page slugs."""
+    keys = {}
+    for pg in camp.pages.values():
+        for k in (pg.slug, campaign_mod.norm(pg.filename), campaign_mod.norm(pg.title), campaign_mod.norm(pg.name)):
+            keys.setdefault(k, pg.slug)
+    out = set()
+    for src in sources or []:
+        src = re.sub(r"^\[?\s*page\s+|\]$", "", str(src).strip(), flags=re.I)
+        out.add(keys.get(campaign_mod.norm(src), campaign_mod.norm(src)))
+    return out
 
 
 _FIND_SYSTEM = """You check what a worldbuilding wiki says about ONE question. Answer ONLY from \
@@ -221,51 +239,171 @@ explains any oddity briefly (or keeps it a mystery if that suits the story bette
 
 _CONTRADICTION_SYSTEM = """You check ONE definition from a worldbuilding wiki against the rest \
 of the world. Does it state a FACT that contradicts a FACT stated elsewhere, with no reason given?
-Reply with exactly two lines:
+Reply with exactly four lines:
 CONTRADICTION: YES or NO
+DEFINITION SAYS: "<the clashing words, copied exactly from DEFINITION>" or none
+WORLD SAYS: "<the clashing words, copied exactly from WORLD>" or none
 WHY: <one sentence, or none>
 
-Count only clashing facts. NOT contradictions: deliberate mixes (magic phones in a medieval \
-town), things left unexplained (how a device works), tone or mood.
+A contradiction is two facts that cannot both be true. NOT contradictions: something the \
+definition does not mention; different details or emphasis about the same thing; deliberate \
+mixes (magic phones in a medieval town); things left unexplained (how a device works); tone or mood.
 
 Examples:
 DEFINITION: Years are counted from the coronation of King Aldric; the realm is ruled by his heirs.
 WORLD: A republic governed by an elected council; it has no king.
 CONTRADICTION: YES
-WHY: Years are counted from a king's reign in a republic that has no king, and no reason is given.
+DEFINITION SAYS: "the realm is ruled by his heirs"
+WORLD SAYS: "it has no king"
+WHY: The realm is ruled by a king's heirs in a republic that has no king, and no reason is given.
 
 DEFINITION: People carry enchanted glass slabs that work like smartphones.
 WORLD: A rainy city of trams and neon lanterns.
 CONTRADICTION: NO
+DEFINITION SAYS: none
+WORLD SAYS: none
 WHY: none
+
+DEFINITION: The guild sells charms and potions; its wizards answer to the mayor.
+WORLD: Wizards use crystal balls to talk across the city like telephones.
+CONTRADICTION: NO
+DEFINITION SAYS: none
+WORLD SAYS: none
+WHY: none (the definition does not mention crystal balls; leaving something out is not a contradiction)
 
 DEFINITION: Nobody knows how the curse on the swamp began.
 WORLD: A haunted marshland with ruined villages.
 CONTRADICTION: NO
+DEFINITION SAYS: none
+WORLD SAYS: none
 WHY: none
 
 DEFINITION: Coins are silver marks minted by the duke.
 WORLD: A duchy ruled by Duke Harald from his castle.
 CONTRADICTION: NO
+DEFINITION SAYS: none
+WORLD SAYS: none
 WHY: none"""
 
+# Reasons that are not a clash of two stated facts: the definition LEAVES
+# SOMETHING OUT, or the model INFERS something neither text says
+# (Lanternfall: "...implying corporate -- not democratic -- control").
+_OMISSION = re.compile(r"\b(omit\w*|does not mention|doesn't mention|no mention|not mention\w*|"
+                       r"fails to mention|lacks?|missing|silent about|ignor\w+|"
+                       r"impl(?:y|ies|ying|ied|ication)\w*|suggest\w*|hint\w*|"
+                       r"may|might|could|seems?|likely)\b", re.I)
 
-def contradicts(definition: str, world_facts: str):
+
+def _words(text: str) -> list:
+    return re.findall(r"[a-z0-9]+", str(text).lower())
+
+
+def _quoted_in(quote: str, text: str) -> bool:
+    """The model's quote is really in the text (most of its words, in a
+    window of similar length): a clash must point at two real statements."""
+    q, t = _words(quote), _words(text)
+    if len(q) < 2:
+        return False
+    qs = set(q)
+    span = len(q) + 4
+    for i in range(max(1, len(t) - span + 1)):
+        if len(qs & set(t[i:i + span])) >= 0.8 * len(qs):
+            return True
+    return False
+
+
+def contradicts(definition: str, world_facts: str, votes: int = 3):
+    """Returns (reason, world quote) or None."""
     """A narrow second look (temperature 0): the 'consistent' field inside
     the bigger find call was unreliable -- one Lanternfall run caught the
     king's-reign calendar in a kingless republic, the next (after the rule
-    was tightened against false alarms) missed it. Returns the reason, or ""."""
+    was tightened against false alarms) missed it. Returns the reason, or "".
+
+    Models propose, code commits: a YES only counts if the model quotes the
+    two clashing statements, both quotes are really in DEFINITION and WORLD,
+    and the reason isn't an omission. (Lanternfall, Nov 30: society was
+    flagged because it "omits any mention" of glasslings being phones.)"""
+    # A majority of verified votes (the first at temperature 0): a real
+    # clash comes back vote after vote, a nitpick doesn't.
+    yes, no, first = 0, 0, None
+    for i in range(votes):
+        vote = _one_vote(definition, world_facts, temperature=0 if i == 0 else 0.7)
+        if vote:
+            yes += 1
+            first = first or vote
+        else:
+            no += 1
+        if yes * 2 > votes or no * 2 >= votes:
+            break
+    return first if yes * 2 > votes else None
+
+
+def _one_vote(definition: str, world_facts: str, temperature: float):
     try:
         content, _ = chat([{"role": "system", "content": _CONTRADICTION_SYSTEM},
                            {"role": "user", "content": f"DEFINITION: {definition}\nWORLD: {world_facts}"}],
-                          options={"temperature": 0})
+                          options={"temperature": temperature})
     except Exception:  # noqa: BLE001
         return ""
     m = re.search(r"CONTRADICTION:\s*(YES|NO)", content, re.I)
     if not m or m.group(1).upper() != "YES":
         return ""
-    why = re.search(r"WHY:\s*(.+)", content)
-    return why.group(1).strip() if why else "contradicts the rest of the wiki"
+
+    def field(name):
+        f = re.search(name + r":\s*(.+)", content, re.I)
+        return f.group(1).strip().strip('"*').strip() if f else ""
+    said, world_said, why = field("DEFINITION SAYS"), field("WORLD SAYS"), field("WHY")
+    if not (_quoted_in(said, definition) and _quoted_in(world_said, world_facts)):
+        return ""
+    if _words(said) == _words(world_said) or _OMISSION.search(why):
+        return ""
+    return (why if why and why.lower() != "none" else f'"{said}" clashes with "{world_said}"'), world_said
+
+
+# Checked core entities: what the Creator defined here must agree with the
+# rest. Narrative/premise/geography describe the world itself (they ARE the
+# rest), so they are not checked.
+CHECKED = ("time", "society", "economy", "technology")
+
+
+def check_consistency(canon: dict, world_summary: str, log=print) -> None:
+    """After every core answer exists: each one the Creator defined is
+    checked against the SHORT forms of the other core answers (compact
+    facts, not the model-written narrative summary or whole wiki sections:
+    both gave the model room to nitpick -- Lanternfall's society was flagged
+    because it "omits" that glasslings are phones).
+
+    A clash is between two answers; it is reported ONCE, on the one backed
+    by fewer wiki pages (Lanternfall: the one-page calendar's king, not the
+    three pages saying the city is a republic). The DM proposes a fix for
+    the Creator's review."""
+    flagged = set()
+    for key in CHECKED:
+        c = canon.get(key) or {}
+        if key in flagged or c.get("provenance") != CREATOR or not c.get("answer"):
+            continue
+        others = {k: o for k, o in canon.items()
+                  if k not in (key, "narrative") and k not in flagged and o and o.get("answer")}
+        world = "\n".join(f"{o['title']}: {o.get('short') or o['answer'][:200]}" for o in others.values())
+        found = contradicts(c["answer"], world)
+        if not found:
+            continue
+        issue, world_quote = found
+        # Which answer the clashing words came from; blame the weaker one.
+        src = max(others, key=lambda k: len(set(_words(world_quote)) & set(_words(others[k].get("short") or others[k]["answer"]))))
+        target = key
+        o = canon[src]
+        if (src in CHECKED and o.get("provenance") == CREATOR
+                and len(o.get("sources") or []) < len(c.get("sources") or [])):
+            target = src
+        flagged.add(target)
+        t = canon[target]
+        log(f"   ! {t['title']}: {issue}")
+        gen = ask_json(_GENERATE_SYSTEM, f"WHAT TO DEFINE: {CORE_BY_KEY[target]['ask']}\nWORLD SUMMARY: {world_summary}\n"
+                                         f"WHAT THE WIKI SAYS: {t['answer']}\nTHE PROBLEM: {issue}")
+        if gen.get("answer"):
+            t.update(proposal=_clean(gen["answer"]), proposal_short=_clean(gen.get("short", "")),
+                     note=f"Clashes with the rest of the wiki: {issue}")
 
 
 def narrative_profile(camp) -> dict:
@@ -287,11 +425,12 @@ def _clean(text) -> str:
     return re.sub(r"\*\*?|__", "", str(text or "")).strip()
 
 
-def resolve_core(camp, item: dict, world_summary: str, cast: str = "", world_facts: str = "") -> dict:
+def resolve_core(camp, item: dict, world_summary: str, cast: str = "") -> dict:
     """One core entity, with its provenance. cast: the wiki's places and
     characters, so a generated premise starts somewhere real, with someone
-    there. world_facts: the other core answers, for the contradiction check."""
-    entry = _resolve_core(camp, item, world_summary, cast, world_facts)
+    there. Contradictions are checked afterwards, against the other core
+    answers (check_consistency)."""
+    entry = _resolve_core(camp, item, world_summary, cast)
     if not entry:
         return {}
     for k in ("answer", "short", "proposal", "proposal_short"):
@@ -300,7 +439,7 @@ def resolve_core(camp, item: dict, world_summary: str, cast: str = "", world_fac
     return entry
 
 
-def _resolve_core(camp, item: dict, world_summary: str, cast: str, world_facts: str = "") -> dict:
+def _resolve_core(camp, item: dict, world_summary: str, cast: str) -> dict:
     text = relevant_text(camp, item["ask"])
     rule = f"\nRULE FOR THIS QUESTION: {item['rule']}" if item.get("rule") else ""
     found = ask_json(_FIND_SYSTEM, f"QUESTION: {item['ask']}{rule}\nWORLD SUMMARY: {world_summary}\n"
@@ -315,15 +454,6 @@ def _resolve_core(camp, item: dict, world_summary: str, cast: str, world_facts: 
                          found["answer"])
             if n.get("name"):
                 entry["name"] = str(n["name"])
-        issue = contradicts(found["answer"], world_facts or world_summary) if item["key"] not in (
-            "narrative", "premise", "geography") else ""
-        if issue:
-            # The wiki defines it, but it clashes with the rest of the world.
-            gen = ask_json(_GENERATE_SYSTEM, f"WHAT TO DEFINE: {item['ask']}\nWORLD SUMMARY: {world_summary}\n"
-                                             f"WHAT THE WIKI SAYS: {found['answer']}\nTHE PROBLEM: {issue}")
-            if gen.get("answer"):
-                entry.update(proposal=gen["answer"], proposal_short=gen.get("short", ""),
-                             note=f"Clashes with the rest of the wiki: {issue}")
         return entry
     if item.get("optional"):
         return {}  # not in the wiki: nothing is invented (the DM asks in play)

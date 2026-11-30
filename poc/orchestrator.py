@@ -51,7 +51,7 @@ def open_session(world, stream_cb=None) -> str:
     if getattr(world, "campaign", "") and world.session:
         try:
             import campaign
-            campaign.load(world.campaign).index_log(world, world.session)
+            campaign.load(world.campaign, world.session).index_log(world, world.session)
         except Exception:  # noqa: BLE001
             pass
     return text
@@ -382,7 +382,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     if getattr(world, "campaign", "") and world.session:
         try:
             import campaign
-            campaign.load(world.campaign).index_log(world, world.session)
+            campaign.load(world.campaign, world.session).index_log(world, world.session)
         except Exception as e:  # noqa: BLE001
             if verbose:
                 print(f"[log not indexed: {e}]")

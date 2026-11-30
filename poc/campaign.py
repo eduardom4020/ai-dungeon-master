@@ -134,12 +134,21 @@ class Campaign:
     default, or wherever campaigns/<name>/campaign.json's "wiki_dir" points
     (a Creator's own wiki stays where it is)."""
 
-    def __init__(self, name: str, wiki_dir=None):
+    def __init__(self, name: str, wiki_dir=None, session: str = ""):
         self.name = name
         self.dir = CAMPAIGNS_DIR / name
         cfg = self.dir / "campaign.json"
         self.config = json.loads(cfg.read_text(encoding="utf-8")) if cfg.exists() else {}
+        # A play session works on its OWN copy of the world's wiki (and its
+        # own Chroma index), so the world stays as the Creator left it.
+        self.session_dir = self.dir / SESSIONS_DIR / session if session else None
+        if self.session_dir and not (self.session_dir / "wiki").is_dir():
+            self.session_dir = None  # an eval's in-memory session: the world's own wiki
+        if self.session_dir and not wiki_dir:
+            wiki_dir = self.session_dir / "wiki"
         self.wiki_dir = Path(wiki_dir or self.config.get("wiki_dir") or self.dir / "wiki")
+        if not self.wiki_dir.is_absolute():
+            self.wiki_dir = self.dir / self.wiki_dir
         files = sorted(f for f in self.wiki_dir.rglob("*")
                        if f.is_file() and f.suffix.lower() in WIKI_SUFFIXES and ".chroma" not in f.parts)
         if not files:
@@ -200,7 +209,7 @@ class Campaign:
     def _chroma(self):
         if self._client is None:
             import chromadb
-            self._client = chromadb.PersistentClient(path=str(self.dir / ".chroma"))
+            self._client = chromadb.PersistentClient(path=str((self.session_dir or self.dir) / ".chroma"))
         return self._client
 
     def wiki_collection(self):
@@ -440,8 +449,62 @@ class Campaign:
 
 
 @lru_cache(maxsize=4)
-def load(name: str) -> Campaign:
-    return Campaign(name)
+def load(name: str, session: str = "") -> Campaign:
+    """A world, or one play session of it (its own wiki copy)."""
+    return Campaign(name, session=session)
+
+
+# ---- worlds and play sessions -------------------------------------------------
+# campaigns/<world id>/            the world as the Creator left it
+#     campaign.json, entities.json, initial_state.json, wiki/
+#     sessions/<session id>/       one play-through
+#         wiki/                    a copy of the world's wiki, made when it began
+#         state.json               the saved game
+#         .chroma/                 its wiki index and its log
+SESSIONS_DIR = "sessions"
+LAST_SESSION = CAMPAIGNS_DIR / ".last_session"
+
+
+def worlds() -> list:
+    """World ids: every campaigns/ folder with a wiki (not _testwikis)."""
+    return sorted(d.name for d in CAMPAIGNS_DIR.iterdir()
+                  if d.is_dir() and not d.name.startswith((".", "_"))
+                  and ((d / "campaign.json").exists() or (d / "wiki").is_dir()))
+
+
+def sessions(world_id: str) -> list:
+    d = CAMPAIGNS_DIR / world_id / SESSIONS_DIR
+    return sorted(f"{world_id}/{s.name}" for s in d.iterdir() if (s / "state.json").exists()) if d.is_dir() else []
+
+
+def session_path(session_ref: str) -> Path:
+    """"<world id>/<session id>" -> the session's state.json."""
+    world_id, _, sid = session_ref.partition("/")
+    return CAMPAIGNS_DIR / world_id / SESSIONS_DIR / sid / "state.json"
+
+
+def start_session(world_id: str):
+    """A new play session in a world: copies the world's wiki into the
+    session's own folder and starts from the Creator's initial state
+    (initial_state.json, else a fresh seed from the wiki). Returns
+    (world_state, "<world id>/<session id>")."""
+    import shutil
+    import time as _time
+    from world_state import WorldState
+    camp = Campaign(world_id)
+    sid = "s" + _time.strftime("%Y%m%d-%H%M%S")
+    sdir = camp.dir / SESSIONS_DIR / sid
+    while sdir.exists():  # two sessions in the same second
+        sid += "x"
+        sdir = camp.dir / SESSIONS_DIR / sid
+    shutil.copytree(camp.wiki_dir, sdir / "wiki", ignore=shutil.ignore_patterns(".chroma"))
+    initial = camp.dir / "initial_state.json"
+    world = WorldState.load(initial) if initial.exists() else camp.seed_world()
+    world.campaign, world.session = world_id, sid
+    ref = f"{world_id}/{sid}"
+    world.save(sdir / "state.json")
+    LAST_SESSION.write_text(ref, encoding="utf-8")
+    return world, ref
 
 
 _model = None

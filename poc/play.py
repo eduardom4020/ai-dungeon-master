@@ -1,4 +1,18 @@
-"""CLI entry point for the multi-agent RPG PoC."""
+"""CLI entry point for the multi-agent RPG PoC.
+
+    python play.py --world <world id>       a NEW session in a world
+    python play.py --resume <session id>    continue a session ("last" = the latest)
+    python play.py --sessions [world id]    list worlds and their sessions
+    python play.py                          continue the last session, else a new
+                                            session in the default world (ashwick)
+    python play.py --no-campaign            the original hand-written Ashwick seed
+
+A world is what the Creator made with create_session.py (it prints the world
+id). Every session starts from the world's initial state, with its own copy
+of the world's wiki (campaigns/<world>/sessions/<session>/), so the world
+itself stays exactly as the Creator left it and can be replayed from there.
+"""
+import argparse
 import sys
 from pathlib import Path
 
@@ -9,7 +23,8 @@ import ollama_client
 import orchestrator
 from world_state import WorldState, NPC
 
-STATE_PATH = Path(__file__).parent / "session_state.json"
+# Only the --no-campaign seed; world sessions live in campaigns/<world>/sessions/.
+LEGACY_STATE_PATH = Path(__file__).parent / "session_state.json"
 
 
 DEFAULT_CAMPAIGN = "ashwick"
@@ -59,7 +74,9 @@ def print_help():
         "  /npc <name>         set which important NPC is active in the scene\n"
         "  /worldbuild <topic> invent new lore and add it to established facts\n"
         "  /verbose            toggle showing referee verdicts and raw NPC lines\n"
-        "  /reset              discard saved session and start over\n"
+        "  /reset              start a new session from the world's initial state\n"
+        "                      (this one stays saved; resume it with --resume)\n"
+        "  /session            show this session's id\n"
         "  /quit\n"
         "\nTip: start a line with /dm to ask the DM something out-of-character\n"
         "(e.g. '/dm what was the innkeeper's name again?') instead of playing\n"
@@ -67,24 +84,82 @@ def print_help():
     )
 
 
+def list_worlds():
+    import campaign
+    print("Worlds (python play.py --world <id>):")
+    for w in campaign.worlds():
+        ss = campaign.sessions(w)
+        print(f"  {w}" + (f"  -- sessions: {', '.join(ss)}" if ss else ""))
+
+
 def main():
-    verbose = "-v" in sys.argv
-    # python play.py [--campaign NAME | --no-campaign]; default: the Ashwick wiki.
-    campaign_name = DEFAULT_CAMPAIGN
-    if "--no-campaign" in sys.argv:
-        campaign_name = ""
-    elif "--campaign" in sys.argv:
-        campaign_name = sys.argv[sys.argv.index("--campaign") + 1]
+    import campaign
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--world", help="start a new session in this world (the id create_session.py printed)")
+    ap.add_argument("--resume", metavar="SESSION", help='continue a session: "<world>/<session>" or "last"')
+    ap.add_argument("--sessions", nargs="?", const="", metavar="WORLD", help="list worlds and sessions")
+    ap.add_argument("--campaign", help=argparse.SUPPRESS)  # the Day 5 name of --world
+    ap.add_argument("--no-campaign", action="store_true", help="the original hand-written seed")
+    ap.add_argument("-v", "--verbose", action="store_true")
+    args = ap.parse_args()
+    verbose = args.verbose
+    if args.sessions is not None:
+        if args.sessions:
+            print("\n".join(campaign.sessions(args.sessions)) or f"no sessions in {args.sessions}")
+        else:
+            list_worlds()
+        return
+    world_id = args.world or args.campaign
+    if world_id and world_id not in campaign.worlds():
+        print(f"No world called {world_id!r}.")
+        list_worlds()
+        return
+    resume = args.resume
+    if resume == "last" or (not world_id and not resume and not args.no_campaign):
+        last = campaign.LAST_SESSION.read_text(encoding="utf-8").strip() if campaign.LAST_SESSION.exists() else ""
+        if last and campaign.session_path(last).exists():
+            resume = last
+        elif resume:
+            print("No session to resume yet.")
+            return
+        else:
+            world_id = DEFAULT_CAMPAIGN
 
     print("[warming up model...]")
     ollama_client.warmup()
 
-    if STATE_PATH.exists():
-        world = WorldState.load(STATE_PATH)
-        print(f"[loaded existing session: {world.location}]")
+    state = {"path": LEGACY_STATE_PATH, "ref": ""}
+
+    def new_session(wid):
+        world, ref = campaign.start_session(wid)
+        if not campaign.load(wid).config.get("canon"):
+            # A world without session development (Ashwick's hand-written
+            # wiki): the hero is Kael, as in the original seed.
+            world.add_fact("Kael carries a sword and modest travel gear; no known magic or renown.")
+        state.update(path=campaign.session_path(ref), ref=ref)
+        print(f"[new session {ref} in world {wid}: its own copy of the wiki, starting where the Creator left it]")
+        return world
+
+    if args.no_campaign:
+        if LEGACY_STATE_PATH.exists():
+            world = WorldState.load(LEGACY_STATE_PATH)
+            print(f"[loaded existing session: {world.location}]")
+        else:
+            world = seed_world()
+            print("[new session started]")
+    elif resume:
+        path = campaign.session_path(resume)
+        if not path.exists():
+            print(f"No session {resume!r}.")
+            list_worlds()
+            return
+        world = WorldState.load(path)
+        world_id = resume.partition("/")[0]
+        state.update(path=path, ref=resume)
+        campaign.LAST_SESSION.write_text(resume, encoding="utf-8")
+        print(f"[resumed session {resume}: {world.location}]")
     else:
-        world = seed_world(campaign_name)
-        print(f"[new session started{' in campaign ' + campaign_name if campaign_name else ''}]")
+        world = new_session(world_id)
 
     print_help()
 
@@ -94,7 +169,7 @@ def main():
             print()
             orchestrator.open_session(world, stream_cb=lambda p: print(p, end="", flush=True))
             print()
-            world.save(STATE_PATH)
+            world.save(state["path"])
 
     open_if_new()
 
@@ -120,11 +195,20 @@ def main():
             print(f"[verbose={verbose}]")
             continue
         if player_input == "/reset":
-            world = seed_world(campaign_name)
-            if STATE_PATH.exists():
-                STATE_PATH.unlink()
-            print("[session reset]")
+            if args.no_campaign:
+                world = seed_world()
+                if LEGACY_STATE_PATH.exists():
+                    LEGACY_STATE_PATH.unlink()
+                print("[session reset]")
+            else:
+                # Back to where the Creator left the world: a new session
+                # with a fresh copy of its wiki (this one stays saved).
+                print(f"[session {state['ref']} saved; resume it with --resume {state['ref']}]")
+                world = new_session(world_id)
             open_if_new()
+            continue
+        if player_input == "/session":
+            print(f"[session: {state['ref'] or 'legacy (--no-campaign)'}]")
             continue
         if player_input.startswith("/npc "):
             name = player_input[len("/npc "):].strip()
@@ -140,7 +224,7 @@ def main():
             lore = agents.worldbuild(world, topic)
             print(f"\n{lore}\n")
             world.add_fact(lore)
-            world.save(STATE_PATH)
+            world.save(state["path"])
             continue
 
         print()
@@ -162,7 +246,7 @@ def main():
             on_thinking=on_thinking, on_note=on_note, on_npc_line=on_npc_line,
         )
         print()
-        world.save(STATE_PATH)
+        world.save(state["path"])
 
 
 if __name__ == "__main__":
