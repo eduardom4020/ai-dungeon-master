@@ -8,7 +8,7 @@ A wiki rarely covers everything a story needs, though. So before playing there i
 
 To see if it holds up, I made two worlds from scratch and played each for 50 turns with a player bot. One was a sci-fi murder investigation made from the four questions. The other was a wiki in a format I never designed for, a MediaWiki export about a present-day Valparaíso where some stairways grow an extra flight on foggy nights. The first run read it as "no wiki pages". The long sessions also showed problems my short tests never reached: over 50 turns the characters' lines grew from about 85 to more than 300 words and nearly filled the model's context, and a character who had stayed behind kept talking in the narration. Both are fixed now, and turns got a bit faster too.
 
-The writing still drifts toward horror in long sessions, even when I asked for adventure, so that's probably where I'll look next. Excited to keep building on this, more soon.
+Excited to keep building on this, more soon.
 
 The code is on GitHub: https://github.com/eduardom4020/ai-dungeon-master
 
