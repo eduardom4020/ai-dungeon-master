@@ -200,7 +200,10 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         # Likewise a "claim" that is only what the player ASKS about (Day 5),
         # or only that a character who IS here is here.
         for guard, why in ((lambda a: agents.claim_is_only_asked(player_input, a), "only asked about"),
-                           (lambda a: agents.claim_is_only_presence(a, world), "only that someone here is here")):
+                           (lambda a: agents.claim_is_only_presence(a, world), "only that someone here is here"),
+                           (lambda a: agents.claim_is_only_travel(player_input, a, world), "only going to a known place"),
+                           (lambda a: agents.claim_names_unmentioned_npc(player_input, a, world),
+                            "about a character the player did not mention")):
             if verdict.get("player_assertion") and guard(verdict["player_assertion"]):
                 verdict["rationale"] = (str(verdict.get("rationale", "")) +
                                         f" | cleared: {why} ({verdict['player_assertion']!r})")
@@ -230,6 +233,13 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             on_note(note)
         return "", verdict
 
+    if is_meta and verdict.get("player_assertion"):
+        # A /dm question is out of character: it asserts nothing about the
+        # world. "/dm what is Money and prices, as far as my character could
+        # know?" got a correction note and no answer (sci-fi playtest, Nov 30).
+        verdict["rationale"] = (str(verdict.get("rationale", "")) +
+                                f" | cleared: /dm question ({verdict['player_assertion']!r})")
+        verdict["player_assertion"], verdict["not_true"] = "", ""
     note = agents.correction_note(verdict)
     if note:
         verdict["correction_note"] = note

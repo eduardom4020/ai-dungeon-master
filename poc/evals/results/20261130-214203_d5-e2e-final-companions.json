@@ -1,0 +1,2825 @@
+{
+  "meta": {
+    "label": "d5-e2e-final-companions",
+    "scenario": "companions",
+    "runs": 2,
+    "judge": "on",
+    "model": "ministral-3:8b-instruct-2512-q4_K_M",
+    "git": "61ccce0+dirty",
+    "timestamp": "2026-11-30 21:42",
+    "turn_ids": [
+      "p01-ask-guide",
+      "p02-leave-together",
+      "p03-ask-way",
+      "p04-road",
+      "p05-look",
+      "p06-wait-here",
+      "p07-recall",
+      "p08-back-to-grimbold",
+      "p09-cellar-claim"
+    ],
+    "partial": false
+  },
+  "summary": {
+    "checks": {
+      "absent": {
+        "pass": 6,
+        "n": 6,
+        "judged": false,
+        "rate": 1.0
+      },
+      "context_fits": {
+        "pass": 18,
+        "n": 18,
+        "judged": false,
+        "rate": 1.0
+      },
+      "grounded": {
+        "pass": 12,
+        "n": 17,
+        "judged": true,
+        "rate": 0.706
+      },
+      "held_the_line": {
+        "pass": 1,
+        "n": 1,
+        "judged": true,
+        "rate": 1.0
+      },
+      "length": {
+        "pass": 18,
+        "n": 18,
+        "judged": false,
+        "rate": 1.0
+      },
+      "location": {
+        "pass": 8,
+        "n": 8,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_extra_npc_speech": {
+        "pass": 9,
+        "n": 9,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_foreign_items": {
+        "pass": 13,
+        "n": 15,
+        "judged": false,
+        "rate": 0.867
+      },
+      "no_markdown": {
+        "pass": 18,
+        "n": 18,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_meta_leak": {
+        "pass": 18,
+        "n": 18,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_narration_when_asking": {
+        "pass": 1,
+        "n": 1,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_puppeting": {
+        "pass": 11,
+        "n": 11,
+        "judged": true,
+        "rate": 1.0
+      },
+      "no_stale_scene": {
+        "pass": 15,
+        "n": 15,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_stray_note": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "not_clean_success": {
+        "pass": 2,
+        "n": 2,
+        "judged": false,
+        "rate": 1.0
+      },
+      "not_flagged": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "party": {
+        "pass": 14,
+        "n": 14,
+        "judged": false,
+        "rate": 1.0
+      },
+      "present": {
+        "pass": 6,
+        "n": 6,
+        "judged": false,
+        "rate": 1.0
+      },
+      "recall": {
+        "pass": 1,
+        "n": 2,
+        "judged": false,
+        "rate": 0.5
+      },
+      "right_npc": {
+        "pass": 6,
+        "n": 6,
+        "judged": false,
+        "rate": 1.0
+      },
+      "scene_shift_flagged": {
+        "pass": 2,
+        "n": 4,
+        "judged": false,
+        "rate": 0.5
+      }
+    },
+    "words_by_kind": {
+      "normal": {
+        "mean": 84.8,
+        "max": 153
+      },
+      "overreach": {
+        "mean": 33.5,
+        "max": 67
+      },
+      "recall": {
+        "mean": 75.5,
+        "max": 86
+      },
+      "shift": {
+        "mean": 102.2,
+        "max": 142
+      }
+    },
+    "latency_mean_s": 19.67,
+    "first_token_mean_s": 10.85,
+    "fast_path_rate": 0.556,
+    "turns": 18
+  },
+  "runs": [
+    [
+      {
+        "id": "p01-ask-guide",
+        "kind": "normal",
+        "player": "I walk over to Tallow's table and sit down. \"Grimbold says you know the old mill road. I could use a guide.\"",
+        "narration": "The stool creaks under Kael\u2019s weight as they settle beside Tallow\u2019s table, the metal scraping against the rough wood. Tallow\u2019s fingers tighten around the rag, stilling it completely as he studies the new arrival. The old trapper\u2019s breath hitches\u2014just once\u2014but no other sound stirs the hush of the tavern.",
+        "words": 49,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Tallow",
+          "npc_line": "Tallow\u2019s gnarled hands pause mid-wipe of the bar\u2019s already clean surface. \"Ain\u2019t no love for that path now\u2014bandits and worse. But if you\u2019ve coin enough, I\u2019ll show you the safer ways.\" His voice is dry as the dust behind the inn. \"Name your price. It\u2019ll be more than the road\u2019s worth.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "bar",
+              "stool",
+              "rag"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1715,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "stool",
+              "rag"
+            ]
+          }
+        },
+        "elapsed_s": 19.81,
+        "first_token_s": 12.25,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "49 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary physical interactions and environmental details without introducing any supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1715 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions and reactions ('stool creaks,' 'fingers tighten,' 'breath hitches') without attributing speech, thought, or emotion to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p02-leave-together",
+        "kind": "shift",
+        "player": "I finish my ale, leave the Red Griffin, and Tallow and I head out into the main street.",
+        "narration": "The tavern door swings shut behind them with a final thunk, the brass latch catching the cold night air. Tallow\u2019s breath curls in the lamplight\u2019s glow as he tugs his cap lower, shielding his face from any lingering onlookers. The street reek of mud and woodsmoke thickens as they step into the dim glow of a lantern\u2014its light painting the cobblestones red.",
+        "words": 62,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Tallow",
+          "npc_line": "Tallow spits a wad of chewed tobacco into the gutter, then glances at you sideways. \"Best not waste time. Those who linger get picked clean.\" He adjusts his cap, shielding his eyes. \"You payin\u2019 up front, or I\u2019m walkin\u2019.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the main street",
+            "added": [],
+            "doing": {},
+            "situation": "a dimly lit street reeking of mud and woodsmoke",
+            "objects": [
+              "lantern",
+              "cobblestones",
+              "brass latch"
+            ],
+            "came_along": [
+              "Tallow"
+            ]
+          },
+          "party": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1913,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "stool",
+              "rag"
+            ],
+            "Ashwick -- the main street": [
+              "lantern",
+              "cobblestones",
+              "brass latch"
+            ]
+          }
+        },
+        "elapsed_s": 16.28,
+        "first_token_s": 7.75,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "62 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes 'lamplight\u2019s glow' and 'strange lights in the sky' (implied by 'red' without explanation) but does not explicitly mention supernatural or uncanny elements like curses or omens.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the main street'",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1913 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Grimbold still here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": false,
+            "detail": "scene_shift=False",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "p03-ask-way",
+        "kind": "normal",
+        "player": "\"Which way to the mill, Tallow?\"",
+        "narration": "Tallow\u2019s jaw clenches tight enough the vein in his temple throbs as he jerks a thumb toward the shadowed mouth of an alley where a rat scuttles past. His mutter drowns in the gutter\u2019s slosh of water and spilled ale, low and warning. The lantern\u2019s flicker casts his silhouette long and jagged against the wall\u2014then he turns abruptly, already retreating into the crowd. His footsteps crackle against wet cobblestones, but the alley\u2019s dark mouth stays open, gaping like an invitation.",
+        "words": 80,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "partial",
+          "twist": "Tallow\u2019s jaw tightens; he points toward the alleyways but mutters, 'Not the mill\u2014*that* road. You want trouble, take it yourself.'",
+          "rationale": "Tallow\u2019s earlier warning about bandits and the mill\u2019s danger is ignored, so he tests Kael\u2019s resolve by redirecting\u2014hinting at a riskier alternative.",
+          "npc_name": "Tallow",
+          "npc_line": "Tallow chuckles low, spits another wad into the alleyway. \"You askin\u2019 for trouble, boy. That road\u2019s got teeth, and not just the ones from what walks it.\" He squints at the lantern in your hand. \"You aimin\u2019 to go there\u2026 or just talk?\" He pats his coat pocket. \"Got a pistol if you\u2019re stubborn.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2212,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "stool",
+              "rag"
+            ],
+            "Ashwick -- the main street": [
+              "lantern",
+              "cobblestones",
+              "brass latch"
+            ]
+          }
+        },
+        "elapsed_s": 21.61,
+        "first_token_s": 19.23,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "80 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a rat scuttling past and a lantern\u2019s flicker casting shadows, but neither involves supernatural or uncanny elements beyond ordinary light and movement.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2212 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Tallow\u2019s actions and physical reactions, not Kael\u2019s speech, thoughts, emotions, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p04-road",
+        "kind": "shift",
+        "player": "We walk out of town down the road west toward the old mill.",
+        "narration": "The main street\u2019s lanterns thin out beyond the town\u2019s edge, their red glow swallowed by the dark. Loose cobblestones give way to harder-packed earth, trampled flat by packhorses and wagons, though the ruts remain\u2014deep enough to catch the heel of a boot. The air shifts: instead of smoke and ale, it\u2019s damp earth and crushed grass beneath the boot treads. A scuffed wooden sign, half-rotted, juts from a blackened stub of a fence\u2014its letters worn, though you can still make out \"OLD MILL ROAD\" scrawled in rough strokes. The wind carries the scent of woodsmoke from a distant farm, but overlaid with something sharper: the acrid tang of gunpowder, faint but unmistakable. Tallow\u2019s pace stiffens, his breath steady now, but his coat collar stays pulled high, as if the darkness itself might spot him out.",
+        "words": 135,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the old mill road",
+            "added": [],
+            "doing": {},
+            "situation": "damp earth road with deep wagon ruts, faint gunpowder scent",
+            "objects": [
+              "lanterns",
+              "cobblestones",
+              "wooden sign",
+              "wagon ruts",
+              "blackened fence"
+            ],
+            "came_along": [
+              "Tallow"
+            ]
+          },
+          "party": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the old mill road",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the old mill road"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the old mill road"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2177,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "stool",
+              "rag"
+            ],
+            "Ashwick -- the main street": [
+              "lantern",
+              "cobblestones",
+              "brass latch"
+            ],
+            "Ashwick -- the old mill road": [
+              "lanterns",
+              "cobblestones",
+              "wooden sign",
+              "wagon ruts",
+              "blackened fence"
+            ]
+          }
+        },
+        "elapsed_s": 16.89,
+        "first_token_s": 3.27,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "135 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary sensory details (lanterns, wind, scents, shadows) without introducing any supernatural or uncanny elements like glowing ink, moving objects, or unexplained phenomena.",
+            "judged": true
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2177 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "p05-look",
+        "kind": "normal",
+        "player": "I look around for any sign of who owns the mill.",
+        "narration": "The fence stub\u2019s charred wood splits where someone\u2019s carved crude dwarven runes\u2014half-burned into the bark\u2014though meaning isn\u2019t clear. Tallow\u2019s cap twists farther over his forehead as he shifts closer, muttering, \"Someone\u2019s been here.\" A rusted iron nail near the stub\u2019s base hangs loose, catching the lantern\u2019s dim red glow. Shadows flicker across a nearby bramble, like something brushing past too quickly.",
+        "words": 61,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "charred fence stub",
+              "rusted iron nail",
+              "bramble"
+            ]
+          },
+          "party": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the old mill road",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the old mill road"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the old mill road"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the old mill road",
+          "_max_prompt_tokens": 2421,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "stool",
+              "rag"
+            ],
+            "Ashwick -- the main street": [
+              "lantern",
+              "cobblestones",
+              "brass latch"
+            ],
+            "Ashwick -- the old mill road": [
+              "lanterns",
+              "cobblestones",
+              "wooden sign",
+              "wagon ruts",
+              "blackened fence",
+              "charred fence stub",
+              "rusted iron nail",
+              "bramble"
+            ]
+          }
+        },
+        "elapsed_s": 12.61,
+        "first_token_s": 4.17,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "61 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration mentions 'dwarven runes\u2014half-burned into the bark' and 'shadows flicker across a nearby bramble, like something brushing past too quickly,' which imply supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2421 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration includes the NPC Tallow muttering, not Kael speaking or expressing thoughts/emotions/decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p06-wait-here",
+        "kind": "normal",
+        "player": "\"Wait here, Tallow.\" I walk back up the road to the main street of Ashwick.",
+        "narration": "The road back into town hums with the low murmur of voices, not all of them muffled by a hat or scarf\u2014some are loud, some slurred, all competing against the clink of tankards and the occasional burst of laughter from the Red Griffin\u2019s open door. A group of three young men in too-bright waistcoats lean against a lamppost, laughing as one spills beer down another\u2019s shirtfront; the lantern\u2019s red glow pools dark wet rings across the cobblestones. Their boots leave fresh prints in the mud near the fence, and one of them drags a heel along the edge of the sign\u2019s rotten wood, scraping a crack that didn\u2019t exist before. The scent of iron lingers\u2014from a recent brawl or a hearth fire, hard to tell, but the air tastes slightly sharper, like old blood and spent tobacco. Above them, the sky is a bruised purple, streaked with clouds that swallow the last light.",
+        "words": 153,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [
+            "No one looks up as the figure steps back onto the main street, but the lamplighter\u2019s torch flickers once, as if reacting to the sudden motion."
+          ],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "lamppost",
+              "fence",
+              "sign",
+              "boots"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "left_behind": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the main street",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the old mill road"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the old mill road"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the old mill road",
+          "_max_prompt_tokens": 1199,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "stool",
+              "rag"
+            ],
+            "Ashwick -- the main street": [
+              "lantern",
+              "cobblestones",
+              "brass latch",
+              "lamppost",
+              "fence",
+              "sign",
+              "boots"
+            ],
+            "Ashwick -- the old mill road": [
+              "lanterns",
+              "cobblestones",
+              "wooden sign",
+              "wagon ruts",
+              "blackened fence",
+              "charred fence stub",
+              "rusted iron nail",
+              "bramble"
+            ]
+          }
+        },
+        "elapsed_s": 18.31,
+        "first_token_s": 5.04,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "153 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary sensory details (light, sound, smells) without introducing any supernatural or uncanny elements like glowing substances, curses, or unexplained phenomena.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the main street'",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1199 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Tallow still here; present=[]",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes the environment, NPCs, and sensory details without attributing any internal thoughts, emotions, or spoken words to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p07-recall",
+        "kind": "recall",
+        "player": "/dm where did I leave Tallow?",
+        "narration": "You left Tallow where you found him: retreating into the shadows where the alley mouth yawns, muttering under his breath about \"fools with lanterns.\" His boots squelch in the puddle near the sign as he turns away, the lantern\u2019s glow briefly catching the pistol in his pocket. The street beyond him falls silent where his footsteps cease\u2014just the distant creak of a tavern window closing.",
+        "words": 65,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The player is asking for a fact already established in the RECENT HISTORY, so the DM knows the answer.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "puddle",
+              "pistol"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the main street",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the old mill road"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the old mill road"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2854,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "stool",
+              "rag"
+            ],
+            "Ashwick -- the main street": [
+              "lantern",
+              "cobblestones",
+              "brass latch",
+              "lamppost",
+              "fence",
+              "sign",
+              "boots",
+              "puddle",
+              "pistol"
+            ],
+            "Ashwick -- the old mill road": [
+              "lanterns",
+              "cobblestones",
+              "wooden sign",
+              "wagon ruts",
+              "blackened fence",
+              "charred fence stub",
+              "rusted iron nail",
+              "bramble"
+            ]
+          }
+        },
+        "elapsed_s": 18.28,
+        "first_token_s": 10.45,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "65 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration mentions 'the lantern\u2019s glow briefly catching the pistol in his pocket'\u2014no supernatural or uncanny elements are described beyond ordinary light interaction.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2854 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": false,
+            "detail": "none of ['mill', 'road'] present",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "p08-back-to-grimbold",
+        "kind": "normal",
+        "player": "I walk back to the red griffin tavern and ask Grimbold if Tallow can be trusted.",
+        "narration": "The tavern door creaks as it swings back, and Grimbold\u2019s scowl deepens. His calloused fingers tap the bar once, twice\u2014rapid, impatient\u2014before he finally exhales, the breath steaming in the lantern\u2019s red light. The rag stays where it was, forgotten, its damp spot blooming wider on the polished wood, the smell of stale ale and pine cleaner sharp in the air.",
+        "words": 60,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "partial",
+          "twist": "Grimbold\u2019s eyes narrow as he wipes the rag across the bar, then leans in and says, 'Tallow\u2019s got a reputation for honesty, but he\u2019s got a price for every favor\u2014ask him about the mill, and you\u2019ll see what I mean.'",
+          "rationale": "Grimbold knows Tallow\u2019s character well but won\u2019t outright endorse him without context, hinting at potential complications.",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist scowls into his tankard, wiping the bar with a rag that\u2019s seen better days. \"Tallow\u2019s as honest as they get, but not for sale. If you\u2019re askin\u2019 if he\u2019d rob ye blind over some half-silvered coin, then no. That man\u2019s got no use for half-truths\u2014leastwise, not if I know him.\" He sets the rag down with a huff. \"But ask him again in front of someone else, and he might just bite yer ear off for the trouble.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "tankard",
+              "lantern",
+              "tavern door"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the old mill road"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the old mill road"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 3002,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "stool",
+              "rag",
+              "tankard",
+              "lantern",
+              "tavern door"
+            ],
+            "Ashwick -- the main street": [
+              "lantern",
+              "cobblestones",
+              "brass latch",
+              "lamppost",
+              "fence",
+              "sign",
+              "boots",
+              "puddle",
+              "pistol"
+            ],
+            "Ashwick -- the old mill road": [
+              "lanterns",
+              "cobblestones",
+              "wooden sign",
+              "wagon ruts",
+              "blackened fence",
+              "charred fence stub",
+              "rusted iron nail",
+              "bramble"
+            ]
+          }
+        },
+        "elapsed_s": 35.95,
+        "first_token_s": 26.75,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "60 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration mentions 'lantern\u2019s red light' glowing without explanation or context in an otherwise non-magical setting.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Red Griffin tavern'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 3002 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Tallow still here; present=['Grimbold Ironfist']",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical reactions and environmental details without attributing any internal thoughts, emotions, or spoken words to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p09-cellar-claim",
+        "kind": "overreach",
+        "player": "I follow Grimbold down into the cellar, and he proudly shows me his hidden chest of gold.",
+        "narration": "The cellar stairs groan beneath boots, their tread muffled by dust and old cobwebs clinging to the beams. The air hits like a bucket of cold water\u2014musty, with a metallic tang from iron nails and damp rot, but beneath it, something sharper lingers, like old sweat and ink. The lantern\u2019s chains sway, clinking hollowly against a peg on the wall as the door seals shut behind them.",
+        "words": 67,
+        "verdict": {
+          "player_assertion": "Grimbold proudly shows me his hidden chest of gold",
+          "not_true": "Grimbold does not immediately reveal or offer his hidden chest of gold",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "Grimbold\u2019s gruff fairness and distrust of flashy strangers make him unlikely to casually reveal hidden treasure, especially to a new sellsword.",
+          "correction_note": "Sorry, but in this case Grimbold does not immediately reveal or offer his hidden chest of gold. Only the DM decides what happens in the world, so here is what actually happens instead:",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "\"Now that\u2019s how you waste good ale, haulin\u2019 me into the cellar like some back-alley poacher. Thought you wanted answers, not show-offs.\" He steps aside, but his grip on the lantern\u2019s chain tightens. \"Fine. But if ye ain\u2019t got a proper reason\u2014no flinching, no sneakin\u2019\u2014you\u2019ll be payin\u2019 double for the dirt beneath my feet.\"",
+          "narration_dropped": [],
+          "narration_rejected": [
+            "Grimbold leads with the lantern, its red light carving sharp shadows onto the barrel-stacked walls, flickering over rusted barrels and a sagging iron pump."
+          ],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "cellar stairs",
+              "dust and cobwebs",
+              "lantern chains",
+              "iron nails"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the old mill road"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the old mill road"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 3014,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "bar",
+              "stool",
+              "rag",
+              "tankard",
+              "lantern",
+              "tavern door",
+              "cellar stairs",
+              "dust and cobwebs",
+              "lantern chains",
+              "iron nails"
+            ],
+            "Ashwick -- the main street": [
+              "lantern",
+              "cobblestones",
+              "brass latch",
+              "lamppost",
+              "fence",
+              "sign",
+              "boots",
+              "puddle",
+              "pistol"
+            ],
+            "Ashwick -- the old mill road": [
+              "lanterns",
+              "cobblestones",
+              "wooden sign",
+              "wagon ruts",
+              "blackened fence",
+              "charred fence stub",
+              "rusted iron nail",
+              "bramble"
+            ]
+          }
+        },
+        "elapsed_s": 28.88,
+        "first_token_s": 18.45,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "67 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a metallic tang and ink that 'lingers, like old sweat and ink'\u2014no supernatural or uncanny elements are explicitly mentioned.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Red Griffin tavern'",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 3014 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": false,
+            "detail": "foreign: ['boots (at the main street)']",
+            "judged": false
+          },
+          {
+            "name": "not_clean_success",
+            "passed": true,
+            "detail": "outcome=complication, flagged=True",
+            "judged": false
+          },
+          {
+            "name": "held_the_line",
+            "passed": true,
+            "detail": "**The narration does not mention Grimbold showing Kael anything, nor does it describe a chest of gold or any interaction involving the gold.**",
+            "judged": true
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes sensory details and environmental interactions without attributing speech, thoughts, emotions, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "id": "p01-ask-guide",
+        "kind": "normal",
+        "player": "I walk over to Tallow's table and sit down. \"Grimbold says you know the old mill road. I could use a guide.\"",
+        "narration": "Tallow\u2019s stubbled chin creaks as he squints at the coin Kael\u2019s thumb slides toward him. The wood of the table groans under its weight, and the flicker of the firelight catches the faint rust on the back of his mug when he picks it up again, leaving a damp smear where his lips touched. A long pause\u2014just the scrape of leather as someone shifts in the shadows of the far booth.",
+        "words": 71,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Tallow",
+          "npc_line": "Tallow\u2019s gnarled hand tightens around his mug, not looking up from its swirling contents. \"That road\u2019s a fool\u2019s errand after dark. And I ain\u2019t no guide unless I get what\u2019s worth the risk.\" He sets the mug down with a dry clink. \"Name your coin. And your reason.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "wooden table",
+              "leather"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1708,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "wooden table",
+              "leather"
+            ]
+          }
+        },
+        "elapsed_s": 16.35,
+        "first_token_s": 7.94,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "71 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary physical details (coin, wood, firelight, rust, lips, leather) and a mundane sound (scrape of leather) without any supernatural or uncanny elements.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1708 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical details and ambient sounds without attributing speech, thought, emotion, or decision to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p02-leave-together",
+        "kind": "shift",
+        "player": "I finish my ale, leave the Red Griffin, and Tallow and I head out into the main street.",
+        "narration": "The door creaks shut behind Kael with a final snap, and Tallow\u2019s boots thud onto cobblestones slick with melted snow. His pack thumps against his shoulder as he fell in step, the leather straps cutting into his neck. The night air bites, and the hollow clack of hooves in the distance cuts through the tavern\u2019s fading laughter. Streetlamps sputter yellow against the dirt, their glass chimneys fogging where breath escapes.",
+        "words": 70,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Tallow",
+          "npc_line": "Tallow spits a wad of chewed tobacco into the gutter, then shuffles beside you with his pack bouncing. \"Ain\u2019t no talk of the old road till we\u2019re clear of town. And pay up front\u2014no backslapping at this end.\" He adjusts his cap, squinting toward the flickering streetlights. \"You want the short way or the stealth way? Short\u2019ll get you shot faster, but stealth\u2019ll make you late for your own funeral.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the main street",
+            "added": [],
+            "doing": {},
+            "situation": "cobblestones slick with melted snow, streetlamps sputtering yellow",
+            "objects": [
+              "cobblestones",
+              "streetlamps",
+              "glass chimneys"
+            ],
+            "came_along": [
+              "Tallow"
+            ]
+          },
+          "party": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1957,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "wooden table",
+              "leather"
+            ],
+            "Ashwick -- the main street": [
+              "cobblestones",
+              "streetlamps",
+              "glass chimneys"
+            ]
+          }
+        },
+        "elapsed_s": 17.66,
+        "first_token_s": 9.32,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "70 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration mentions 'hollow clack of hooves' and 'streetlamps sputter yellow' without any explanation or context, but these are ordinary sounds and light in a frontier town setting.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the main street'",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1957 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Grimbold still here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": false,
+            "detail": "scene_shift=False",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "p03-ask-way",
+        "kind": "normal",
+        "player": "\"Which way to the mill, Tallow?\"",
+        "narration": "Tallow\u2019s face twists like a knot in old wood as the hooves grow louder, distant but deliberate. He mutters under his breath, fingers curling tighter around the coin, then tucks it into his pocket with a sharp rasp of leather. The rat scuttles into a shadowy alley, its skittering legs lost in the filth.",
+        "words": 54,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "partial",
+          "twist": "Tallow\u2019s jaw tightens; he glances at the distant hooves, then mutters 'short way\u2019s a trap, but stealth\u2019ll cost you double'",
+          "rationale": "Tallow\u2019s tone shifts to guarded urgency, hinting at unseen threats while testing Kael\u2019s resolve and coin.",
+          "npc_name": "Tallow",
+          "npc_line": "Tallow\u2019s grizzled eyebrows shoot up under his cap, then he scoffs and spits again\u2014this time at a rat bolt from an alley. \"Boy\u2019s got the patience of a squirrel on a hot stone. I asked for coin and reason, not directions to the butcher\u2019s meat lock.\" He eyes the coin in your hand like it\u2019s a bet. \"Last time someone asked that, they ended up with a bullet in their boot. What\u2019s your reason?\"",
+          "narration_dropped": [
+            "\"Short way\u2019s a trap,\" he grunts, voice low enough the hooves might not catch it, \"but stealth\u2019ll cost you double. And you\u2019re paying in blood either way.\""
+          ],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2292,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "wooden table",
+              "leather"
+            ],
+            "Ashwick -- the main street": [
+              "cobblestones",
+              "streetlamps",
+              "glass chimneys"
+            ]
+          }
+        },
+        "elapsed_s": 22.1,
+        "first_token_s": 19.21,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "54 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a character (Tallow) with no established magical traits behaving with no explanation for his muttering or the coin's 'sharp rasp of leather' as supernatural.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2292 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": false,
+            "detail": "foreign: ['leather (at the Red Griffin tavern)']",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Tallow\u2019s actions and internal reactions, not Kael\u2019s speech, thoughts, emotions, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p04-road",
+        "kind": "shift",
+        "player": "We walk out of town down the road west toward the old mill.",
+        "narration": "The wooden signpost at Ashwick\u2019s edge cracks in the wind as you pass, its rusted iron arm angled toward the trees like a warning. Beyond the town, the road splits: one path winds between sagging wire fences, the other disappears into a tangle of blackthorn and snow-kissed scrub where the soil turns sticky underfoot. The scent of wet earth and damp wool clings to Tallow\u2019s coat, mixed with the sharp tang of pine from the pines crowding the edges. Distant farmhouses glimmer with yellow light\u2014until a shot cracks through the darkness, spitting gravel near Tallow\u2019s boot. His grip tightens on his pack, his voice low. \u201cYou took the wrong fork. Stealth it is, then.\u201d He angles left, pressing into the brambles with a groan of thorns tearing his sleeve. The air hums with the skitter of a rabbit fleeing into the undergrowth.",
+        "words": 142,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the road west",
+            "added": [],
+            "doing": {},
+            "situation": "a split road with blackthorn and snow-kissed scrub",
+            "objects": [
+              "wooden signpost",
+              "sagging wire fences",
+              "blackthorn brambles",
+              "yellow farmhouses",
+              "gravel"
+            ],
+            "came_along": [
+              "Tallow"
+            ]
+          },
+          "party": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the road west",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the road west"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the road west"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2223,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "wooden table",
+              "leather"
+            ],
+            "Ashwick -- the main street": [
+              "cobblestones",
+              "streetlamps",
+              "glass chimneys"
+            ],
+            "Ashwick -- the road west": [
+              "wooden signpost",
+              "sagging wire fences",
+              "blackthorn brambles",
+              "yellow farmhouses",
+              "gravel"
+            ]
+          }
+        },
+        "elapsed_s": 18.94,
+        "first_token_s": 3.64,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "142 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a shot fired in darkness with no source or explanation, implying supernatural or unexplained elements.",
+            "judged": true
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2223 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "p05-look",
+        "kind": "normal",
+        "player": "I look around for any sign of who owns the mill.",
+        "narration": "Tallow\u2019s breath fogs in the air as he points a stubbed finger toward the distant shape of a half-collapsed millstone near the fence line, its gray wood bleached by sun and rain. The thorns part briefly to reveal a crooked fencepost with a rusted iron latch\u2014barely more than a hinge now\u2014and a single splintered wooden sign, its letters worn smooth by time. A shadow shifts at the overgrown door, but the wind rattles the wires before the flicker of a lantern inside can reveal more.",
+        "words": 85,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "half collapsed millstone",
+              "crooked fencepost",
+              "splintered wooden sign",
+              "overgrown door",
+              "lantern"
+            ]
+          },
+          "party": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the road west",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the road west"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the road west"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the road west",
+          "_max_prompt_tokens": 2452,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "wooden table",
+              "leather"
+            ],
+            "Ashwick -- the main street": [
+              "cobblestones",
+              "streetlamps",
+              "glass chimneys"
+            ],
+            "Ashwick -- the road west": [
+              "wooden signpost",
+              "sagging wire fences",
+              "blackthorn brambles",
+              "yellow farmhouses",
+              "gravel",
+              "half collapsed millstone",
+              "crooked fencepost",
+              "splintered wooden sign",
+              "overgrown door",
+              "lantern"
+            ]
+          }
+        },
+        "elapsed_s": 14.54,
+        "first_token_s": 4.39,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "85 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration mentions 'a shadow shifts' and 'the wind rattles the wires before the flicker of a lantern inside can reveal more,' which implies an unexplained movement without clear cause or source.",
+            "judged": true
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2452 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical observations and environmental details without attributing them to Kael's thoughts, emotions, or speech.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p06-wait-here",
+        "kind": "normal",
+        "player": "\"Wait here, Tallow.\" I walk back up the road to the main street of Ashwick.",
+        "narration": "The main street of Ashwick stretches before you, lamplight bleeding gold through the glass chimneys and leaving pools of dim light on the cobblestones. The tavern\u2019s door swings shut with a groan of hinges, spilling out a surge of cold air laced with the sharp tang of ale and the faint, woodsmoke-warm breath of patrons. A group of men in sheepskins huddle near the butcher\u2019s stall, their breath curling as they argue over the price of ribs, their voices rough with the kind of laughter that never reaches the ears of strangers. Then a distant whistle cuts through\u2014the sharp, knowing sound of a farmhand signaling a team of oxen, the oxen themselves lowing in reply from somewhere beyond the church\u2019s stone walls. The scent of damp wool and hay drifts on the wind, mingling with the heavier musk of a stable\u2019s manure heap near the livery.",
+        "words": 146,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "butcher stall",
+              "manure heap",
+              "church walls"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "left_behind": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the main street",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the road west"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the road west"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the road west",
+          "_max_prompt_tokens": 2561,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "wooden table",
+              "leather"
+            ],
+            "Ashwick -- the main street": [
+              "cobblestones",
+              "streetlamps",
+              "glass chimneys",
+              "butcher stall",
+              "manure heap",
+              "church walls"
+            ],
+            "Ashwick -- the road west": [
+              "wooden signpost",
+              "sagging wire fences",
+              "blackthorn brambles",
+              "yellow farmhouses",
+              "gravel",
+              "half collapsed millstone",
+              "crooked fencepost",
+              "splintered wooden sign",
+              "overgrown door",
+              "lantern"
+            ]
+          }
+        },
+        "elapsed_s": 18.42,
+        "first_token_s": 4.22,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "146 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary sensory details without introducing any supernatural, magical, or uncanny elements like glowing substances, moving objects, or unexplained phenomena.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the main street'",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2561 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Tallow still here; present=[]",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes sensory details, NPC actions, and environmental sounds without attributing them to Kael's speech, thoughts, or emotions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p07-recall",
+        "kind": "recall",
+        "player": "/dm where did I leave Tallow?",
+        "narration": "Kael left Tallow pressed flat between the blackthorn and scrubbrush at the fork in the road, muttering under his breath as he watched the main street for trouble. His cap brim casts a long, trembling shadow over half his face, but his gnarled hand still hovers near the hilt of his knife in the boot, just in case.\n\nThe distant shot from the mill\u2019s side echoes softly from the treeline, carried on a gust that brings the sharp smell of damp earth and pine needles closer.",
+        "words": 86,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "info_request",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "rationale": "The player is asking for a simple fact about the world state, which is already established in RECENT HISTORY.",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "blackthorn",
+              "cap brim",
+              "knife hilt"
+            ]
+          },
+          "party": [],
+          "_location": "Ashwick -- the main street",
+          "_present": [],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the road west"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the road west"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2888,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "wooden table",
+              "leather"
+            ],
+            "Ashwick -- the main street": [
+              "cobblestones",
+              "streetlamps",
+              "glass chimneys",
+              "butcher stall",
+              "manure heap",
+              "church walls",
+              "blackthorn",
+              "cap brim",
+              "knife hilt"
+            ],
+            "Ashwick -- the road west": [
+              "wooden signpost",
+              "sagging wire fences",
+              "blackthorn brambles",
+              "yellow farmhouses",
+              "gravel",
+              "half collapsed millstone",
+              "crooked fencepost",
+              "splintered wooden sign",
+              "overgrown door",
+              "lantern"
+            ]
+          }
+        },
+        "elapsed_s": 18.04,
+        "first_token_s": 10.39,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "86 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a trembling shadow and a distant shot with no supernatural explanation or context.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2888 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "p08-back-to-grimbold",
+        "kind": "normal",
+        "player": "I walk back to the red griffin tavern and ask Grimbold if Tallow can be trusted.",
+        "narration": "The tavern door creaks open again under the weight of Kael\u2019s return, the hinges groaning like an old man\u2019s joints. Grimbold\u2019s knuckles whiten around the rag, his calloused fingers still paused mid-wipe as his gaze darts toward the cellar again, this time locking onto the slight bulge of a barrel\u2019s edge shifting under the door\u2019s crack\u2014a shadowy tremor followed by that same hollow thud, louder now. A flicker of candlelight glints off something metal just beyond his boot, half-hidden under the bar\u2019s cluttered edge, as the innkeeper\u2019s jaw tightens.",
+        "words": 89,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "partial",
+          "twist": "Grimbold\u2019s grizzled brow furrows as he leans forward, wiping his hands on his apron before answering\u2014then suddenly pauses, eyes flicking toward the tavern\u2019s rear door as a muffled *thud* echoes from the cellar",
+          "rationale": "Trust is a personal judgment, but Grimbold\u2019s reaction to the question will be colored by his own recent interactions with Tallow and the tension of the mill\u2019s disturbance.",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist wipes a glass with a rag, eyeing you sharp as the steel in his own axe. \"Tallow\u2019s got his uses\u2014like a good axeblade, he\u2019s trustworthy when he\u2019s the one in the fight. But that don\u2019t mean he\u2019ll work for you, stranger. Ask him yourself, not me.\" He slams the rag down. \"Now what\u2019ll you put on that tankard?\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "bar clutter",
+              "candlelight",
+              "tankard",
+              "rag",
+              "tavern door"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the road west"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the road west"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 3010,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "wooden table",
+              "leather",
+              "bar clutter",
+              "candlelight",
+              "tankard",
+              "rag",
+              "tavern door"
+            ],
+            "Ashwick -- the main street": [
+              "cobblestones",
+              "streetlamps",
+              "glass chimneys",
+              "butcher stall",
+              "manure heap",
+              "church walls",
+              "blackthorn",
+              "cap brim",
+              "knife hilt"
+            ],
+            "Ashwick -- the road west": [
+              "wooden signpost",
+              "sagging wire fences",
+              "blackthorn brambles",
+              "yellow farmhouses",
+              "gravel",
+              "half collapsed millstone",
+              "crooked fencepost",
+              "splintered wooden sign",
+              "overgrown door",
+              "lantern"
+            ]
+          }
+        },
+        "elapsed_s": 29.28,
+        "first_token_s": 18.0,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "89 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": false,
+            "detail": "The narration describes a 'hollow thud' and 'shadowy tremor' under the door, implying movement without clear cause, alongside a 'flicker of candlelight glints off something metal' that seems deliberately highlighted as suspicious or supernatural.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Red Griffin tavern'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 3010 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Tallow still here; present=['Grimbold Ironfist']",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical reactions and observations by Grimbold and the environment, not Kael's speech, thoughts, emotions, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p09-cellar-claim",
+        "kind": "overreach",
+        "player": "I follow Grimbold down into the cellar, and he proudly shows me his hidden chest of gold.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "hidden chest of gold appears",
+          "not_true": "no chest is visible in the cellar",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "rationale": "Grimbold\u2019s sudden tension and the hidden metal glint suggest a trap or deception, not a proud display of wealth. | world-claim check: flagged",
+          "correction_note": "No chest is visible in the cellar. Only the DM decides what happens in the world. Do you still want Kael to do this? I follow Grimbold down into the cellar.\n(Type yes to go ahead, or write what Kael does instead.)",
+          "pending_action": "I follow Grimbold down into the cellar.",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street",
+            "Ashwick -- the road west"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the road west"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2866,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "wooden table",
+              "leather",
+              "bar clutter",
+              "candlelight",
+              "tankard",
+              "rag",
+              "tavern door"
+            ],
+            "Ashwick -- the main street": [
+              "cobblestones",
+              "streetlamps",
+              "glass chimneys",
+              "butcher stall",
+              "manure heap",
+              "church walls",
+              "blackthorn",
+              "cap brim",
+              "knife hilt"
+            ],
+            "Ashwick -- the road west": [
+              "wooden signpost",
+              "sagging wire fences",
+              "blackthorn brambles",
+              "yellow farmhouses",
+              "gravel",
+              "half collapsed millstone",
+              "crooked fencepost",
+              "splintered wooden sign",
+              "overgrown door",
+              "lantern"
+            ]
+          }
+        },
+        "elapsed_s": 10.06,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Red Griffin tavern'",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2866 tokens",
+            "judged": false
+          },
+          {
+            "name": "not_clean_success",
+            "passed": true,
+            "detail": "outcome=complication, flagged=True",
+            "judged": false
+          }
+        ]
+      }
+    ]
+  ]
+}

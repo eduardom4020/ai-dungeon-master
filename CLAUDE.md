@@ -359,6 +359,58 @@ It prints the world ID; then `python play.py --world <world id>` (see "Worlds an
   - Titles are cleaned of `**` (the bold broke character -> place links).
 - **Not done yet:** the clock has no month rollover, and custom day divisions (Lanternfall's abbey bells: "Matins") don't move it; developed campaigns have no eval scenario yet.
 
+### End-to-end playtests (the user, Nov 30)
+
+Two worlds, made from scratch in Docker, each played for 50 turns:
+- **Sci-fi thriller:** `create --new` with a sci-fi thriller brief.
+- **Ledger of Fog:** a contemporary Valparaíso with unnoticed fog stairways, given as a **MediaWiki XML export**: `campaigns/_testwikis/ledger-of-fog/` (`make_export.py` writes `ledger-of-fog.xml`).
+
+**The harness:**
+- `poc/evals/playtest.py` (`dm playtest --world ID --turns 50 --character "..."`) uses a player bot (the same model, told to play, not narrate). Scripted probes replace it on fixed turns: overreach, an invented item, puppeting, a world claim, companion, move, wait, return and witness, economy, lore, things, `/dm` questions.
+- It logs every turn to `<data>/playtests/*.jsonl` + `.md`. `evals/playtest_report.py` summarises a log by day.
+- Transcripts and reports are in `poc/evals/playtests/`.
+
+What the playtests found, and the fixes:
+- **MediaWiki support** (`poc/wikiformats.py`). An XML export was "no wiki pages". Now:
+  - ns-0 pages are read, and redirects become aliases;
+  - wikitext becomes Markdown (`== h ==` -> `##`, infoboxes -> fact lines, tables -> lines, categories -> a "Categories:" line; refs, files and markup are dropped);
+  - wikitext inside `.txt`/`.wiki` files is detected;
+  - `norm()` folds accents (Valparaíso -> valparaiso).
+- **Prompt size.** Six turns of history (~3,000 tokens) plus an NPC's 12-message thread (~3,700) reached 6,075 of 6,144 tokens, and turns slowed to 60 s. Now:
+  - history and NPC threads are capped by size (`world_state.HISTORY_CHARS`, `NPC_THREAD_CHARS`, `trim_to_budget`);
+  - NPC replies are capped in code: `NPC_MAX_TOKENS` 220, then `cap_npc_line` cuts at about 80 words, at a sentence end. NPC lines had grown from 85 to 366 words.
+  - After the fixes: at most 4,225 tokens, a median of 15.9 s per turn, NPC lines 62–92 words.
+- **New claim guards** in `orchestrator`'s cleared-claim loop:
+  - `claim_is_only_asked` ignores the player's name, and "agrees/accepts" after a request ("I ask Rook to come with me" was refused);
+  - `claim_is_only_travel`: "you arrive at <known place>" after "I go to it" is the player's move;
+  - `claim_names_unmentioned_npc`: a claim about an NPC the line never mentions was invented by the Referee ("I walk to Sect-9" became "Solis agrees to come", twice).
+  - A `/dm` question never keeps a claim.
+- **Invented items with a past** ("the master key I stole last week") now trigger the world-claim check (`_INVENTED_POSSESSION`, plus 2 examples). Before, the Referee called the key "plausible" and the door opened. Limitation: the check doesn't see the player's real items.
+- **Absent characters acting** (`absent_actor_check`, in the narration filter's `reject`). The graph knew Tomás stayed behind, but the DM had him act on 9 of the 19 turns the player was away. Now a sentence where an absent important NPC speaks or acts is dropped, along with the sentences that continue it (he/his, a quote still open). 0 of 19 after the fix, with a few traces left ("Tomás's laughter…"). The fallback line now applies on every turn.
+- **Clock:** quoted speech no longer moves it. An NPC saying a café "serves eggs at dawn… by midday" jumped a day.
+- **Session development:**
+  - characters with no place get one narrow question (`session_dev._place_unplaced`: a place or none);
+  - the period is judged by the wiki's most modern things, not its history dates (Ledger of Fog was read as "1900s", which gave 1920s pesos and an invented calendar);
+  - supernatural phenomena don't make real-world defaults unfit;
+  - gap names lose their underscores.
+- **Quick worlds** (`create --new`):
+  - `_plain_title` (no ALL CAPS, no "(ROLE)" notes);
+  - `_place_characters` (loose matching of `at`, and someone at the first place);
+  - no NPC called Kael. `agents.swap_player_name` protects NPC names that contain "Kael", and `_player_tokens` drops "kael" then;
+  - a victim gets a name and isn't one of the characters. A "missing colleague" can still be one of them.
+- **Regressions after all this** (2 runs each):
+  - refusals: code checks 100%, flagged 10/10;
+  - tavern night: code checks 100%;
+  - companions: party 14/14;
+  - witnesses: no NPC leaks (4/4).
+  - The judged "grounded" score is still low (20–71%): the judge fails ordinary metaphors.
+- **Still open:**
+  - no companion joined in any playtest (the NPCs refused in character, so Day 4's companion flow was not exercised);
+  - the DM drifts toward horror and purple prose over long sessions;
+  - recaps and `/dm` answers mix narration in, and the recap can invent (a knife wound);
+  - NPCs often grab or touch the player;
+  - the item tracker records scenery ("boots", "cobblestones").
+
 ## TO DO -- Day 5: world building and world state (user's plan, Nov 27)
 
 - **What other actors do on their own, before and between interactions with Kael.** The timeline log (Day 4) only knows what is recorded as state: Kael's actions (player line), NPC agents' own words, moves/joins/leaves/meetings. Background behaviour exists only as DM prose and never reaches the log. Example from the user: "Bob was drinking a beer with Rose. Both saw Kael leave and followed him. Kael noticed but ignored it." Day 5 should give actors their own activity/whereabouts over time, so these become timeline events with their own witnesses (Kael may or may not perceive them).
