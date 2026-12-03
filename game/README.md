@@ -41,6 +41,13 @@ Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<w
 - Without `--world`, the window lists the worlds.
 - Logs go to `<ADM_DATA_DIR>/logs/` (`service.log`, `llama-server.log`).
 
+**The voice.**
+- Each message plays by itself.
+- The last `ADM_VOICE_HISTORY` messages (default 10) have Play/Pause and Replay buttons.
+- Replay waits until a message's audio is complete.
+- Sending a message fades the voice out.
+- `--voice-test` (with `--autoplay`) presses the buttons and checks each of these rules.
+
 **Autoplay (tests).** This replays a playtest's inputs and logs what the player would see and hear, per turn. The window is muted unless `--audible` is given.
 
 ```

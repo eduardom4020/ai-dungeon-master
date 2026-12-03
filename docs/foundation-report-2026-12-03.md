@@ -96,6 +96,34 @@ The eval suite (refusals, companions, witnesses, tavern_night; 2 runs each) on t
 
 The new code can't change what the model reads (identical vectors, identical retrieval), so the differences are sampling noise.
 
+### 5. Voice controls (the user's design, 3 Dec)
+
+A first version stopped the voice when the player typed, pressed Esc or clicked. The user replaced it with this design:
+
+| Rule | How it works |
+|---|---|
+| **Typing doesn't stop the voice** | Only **sending** a message does, with a 0.5 s fade. |
+| **Each message has its own controls** | A message is one speaker's block: an NPC's line, or the DM's narration. The last N messages (`ADM_VOICE_HISTORY`, default 10, read by both the client and the service) get **Play/Pause** and **Replay** buttons. Older messages lose their audio and buttons. |
+| **New messages play by themselves** | In order, one after another. Clicking the playing message pauses it, and stops the rest of that turn's autoplay. The next turn's messages autoplay again. |
+| **No replay of audio still being generated** | Replay stays disabled until the service says that message's speech is complete (a new `voice_done` event). Pause and resume do work while it is generating. |
+| **Cut-off messages** | Sending a message stops the service voicing the old turn, so the new turn gets the CPU. A message cut off that way has a Play button. Pressing it asks the service to voice it again (`voice_message`); its buttons are off until that is done, then it plays. |
+
+**Test:** `--voice-test` presses the buttons like a player and checks each rule, every turn.
+
+| Check | Run 1 (sci-fi, history 3) | Run 2 (Ledger, history 5) |
+|---|---|---|
+| A new message plays by itself | 7/7 | 7/7 |
+| Replay refused while generating | 4/4 | 5/5 |
+| Pause holds the position; play resumes | 7/7, 7/7 | 7/7, 7/7 |
+| Replay restarts a finished message | 7/7 | 7/7 |
+| Only the last N messages keep audio and buttons | 7/7 | 7/7 |
+| The narration fades out on send | 5/6, see below | 6/6 |
+| Play on a cut-off message: voiced again, buttons off meanwhile, then plays | not reached | 1/1, 1/1 |
+
+- **Run 1's fade "failure":** a fast turn started its own voice 0.57 s after sending, so it overrode the old one's fade. That's correct behaviour, and the check now accepts it.
+- **Run 1's missing check:** with a history of 3, the cut-off messages had already lost their audio before the check reached them.
+- **Thin coverage:** the cut-off case came up only once across both runs.
+
 ## Open items
 
 1. **The voice's slow tail.** About a third of turns start speaking 1.0–1.7 s after the text in this worst-case test. In real play the player reads before answering, so the previous turn's speech is finished and nothing competes. If it's still noticeable in play, options:

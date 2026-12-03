@@ -6,7 +6,8 @@ param(
     [ValidateSet("scifi", "ledger")][string]$World = "scifi",
     [int]$Turns = 50,
     [string]$Tag = "godot",
-    [switch]$Audible
+    [switch]$Audible,
+    [string[]]$Extra = @()   # more client args, e.g. "--skip-after=1.5"
 )
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
 $worlds = @{
@@ -20,6 +21,7 @@ $out = "$repo\data\foundation-$Tag-$World"
 $a = @("--path", "`"$repo\game`"", "--", "`"--config=$repo\data\launcher.json`"", "--world=$id",
        "`"--autoplay=$repo\$replay`"", "--turns=$Turns", "`"--log=$out.jsonl`"")
 if ($Audible) { $a += "--audible" }
+$a += $Extra
 $g = Start-Process $godot -ArgumentList $a -PassThru -RedirectStandardOutput "$out.out" -RedirectStandardError "$out.err"
 if (-not $g.WaitForExit(($Turns * 60 + 300) * 1000)) { Write-Host "timed out"; Stop-Process -Id $g.Id -Force }
 Get-Content "$out.out" -Tail 2

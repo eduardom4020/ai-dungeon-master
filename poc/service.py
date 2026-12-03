@@ -14,17 +14,26 @@ Client -> service (JSON text frames):
     {"type": "start", "world": "<id>"}                     a new session; streams the opening
     {"type": "resume", "session": "<world>/<session>"}     -> {"type": "opened", ...}
     {"type": "turn", "text": "..."}                         one player turn
+    {"type": "voice_message", "msg": id}                    voice a past message again (its speech
+                                                            was cut off by a new turn); -> audio
+                                                            (regen) + voice_done, or voice_unavailable
+    {"type": "stop_voice"}                                  stop voicing the current turn
     {"type": "bye"}
 
 Service -> client, during a turn (or the opening), in this order per item:
     {"type": "turn_start", "turn": n}
     {"type": "note", "text"}                     out-of-character note (refused claim)
-    {"type": "sentence", "speaker": "DM"|<NPC name>, "text", "turn"}
-    {"type": "audio", "turn", "seq", "speaker", "text", "samples", "rate"}
+    {"type": "sentence", "msg", "speaker": "DM"|<NPC name>, "text", "turn"}
+        A "message" is one speaker's block in a turn (an NPC's line, the
+        DM's narration): consecutive sentences of one speaker share its id.
+    {"type": "audio", "turn", "msg", "seq", "speaker", "text", "samples", "rate", "regen"}
         followed by ONE binary frame: int16 little-endian mono PCM
+    {"type": "voice_done", "msg", "regen"}       all of that message's speech has been sent
     {"type": "turn_done", "turn", "text", "state": {...}, "timing": {...}}
     {"type": "error", "message"}
-A new turn stops the previous turn's speech that hasn't been sent yet.
+A new turn stops voicing the previous one (the CPU goes to the new turn):
+a message cut off that way never gets voice_done; the client can ask for
+it again with voice_message, for the last ADM_VOICE_HISTORY messages (10).
 """
 import argparse
 import hmac
@@ -60,6 +69,7 @@ import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
 
 VERSION = "0.7.0-foundation"
+HISTORY = int(os.environ.get("ADM_VOICE_HISTORY", "10"))  # past messages that can be played again
 
 
 def _exchange(h) -> dict:
@@ -94,8 +104,10 @@ class Speech:
     Kokoro gets a few CPU threads, not all of them, so it doesn't crowd out
     the rest of the turn (ADM_VOICE_THREADS, default 12; the embeddings get 2)."""
 
-    def __init__(self, send_audio, enabled=True):
-        self.send_audio, self.q, self.epoch, self.seq = send_audio, None, 0, 0
+    def __init__(self, send_audio, send_done, enabled=True):
+        self.send_audio, self.send_done = send_audio, send_done
+        self.q, self.epoch, self.seq = None, 0, 0
+        self.regen_lock = threading.Lock()
         self.voice = None
         if enabled:
             import voice as voice_mod
@@ -103,28 +115,61 @@ class Speech:
             self.voice = voice_mod.Voice(threads=int(os.environ.get("ADM_VOICE_THREADS", "12")))
 
     def new_turn(self):
-        if self.q is not None:
-            self.q.put(None)  # the old worker exits
-        self.epoch += 1
+        self.stop()
         if self.voice:
             self.q = queue.Queue()
             threading.Thread(target=self._run, args=(self.epoch, self.q), daemon=True).start()
 
-    def say(self, turn, speaker, text, voice_name):
+    def stop(self):
+        """Silence the current turn: drop what is queued, stop after the clause
+        being synthesized, and ignore the rest of this turn's sentences (the
+        player skipped, or started typing). Returns whether anything was on."""
+        was_on = self.q is not None
+        if was_on:
+            self.q.put(None)  # the worker exits
+        self.q = None
+        self.epoch += 1
+        return was_on
+
+    def say(self, turn, msg, speaker, text, voice_name):
         if self.voice and self.q is not None:
-            self.q.put((turn, speaker, text, voice_name))
+            self.q.put(("say", turn, msg, speaker, text, voice_name))
+
+    def close(self, msg):
+        """No more sentences for this message: voice_done once it is spoken."""
+        if self.voice and self.q is not None:
+            self.q.put(("close", msg))
 
     def _run(self, epoch, q):
         while True:
             item = q.get()
             if item is None or epoch != self.epoch:
                 return
-            turn, speaker, text, voice_name = item
+            if item[0] == "close":
+                self.send_done(item[1], False)
+                continue
+            _, turn, msg, speaker, text, voice_name = item
             for clause, pcm in self.voice.speak(text, voice=voice_name):
                 if epoch != self.epoch:
                     return
                 self.seq += 1
-                self.send_audio(turn, self.seq, speaker, clause, pcm)
+                self.send_audio(turn, msg, self.seq, speaker, clause, pcm, False)
+
+    def regen(self, turn, msg, speaker, sentences, voice_name):
+        """Voice a whole past message again, on its own thread, one at a
+        time; it is not cut off by new turns (the player asked for it)."""
+        if not self.voice:
+            return False
+
+        def run():
+            with self.regen_lock:
+                for text in sentences:
+                    for clause, pcm in self.voice.speak(text, voice=voice_name):
+                        self.seq += 1
+                        self.send_audio(turn, msg, self.seq, speaker, clause, pcm, True)
+                self.send_done(msg, True)
+        threading.Thread(target=run, daemon=True).start()
+        return True
 
 
 class Game:
@@ -133,7 +178,9 @@ class Game:
         self.world, self.path, self.turn = None, None, 0
         self.t0 = 0.0
         self.marks = {}
-        self.speech = Speech(self._send_audio, voice_enabled)
+        self.msg_id, self.cur_msg = 0, None
+        self.messages = {}  # msg id -> {turn, speaker, voice, sentences}: the last HISTORY ones
+        self.speech = Speech(self._send_audio, self._send_voice_done, voice_enabled)
 
     # ---- sending (several threads send: the turn, the NPC pool, the voice)
     def send(self, msg: dict, binary: bytes = None):
@@ -145,11 +192,19 @@ class Game:
     def _mark(self, name):
         self.marks.setdefault(name, round(time.monotonic() - self.t0, 3))
 
-    def _send_audio(self, turn, seq, speaker, text, pcm):
-        if turn == self.turn:
+    def _send_audio(self, turn, msg, seq, speaker, text, pcm, regen):
+        if turn == self.turn and not regen:
             self._mark("first_audio")
-        self.send({"type": "audio", "turn": turn, "seq": seq, "speaker": speaker, "text": text,
-                   "samples": int(pcm.size), "rate": 24000}, pcm.tobytes())
+        self.send({"type": "audio", "turn": turn, "msg": msg, "seq": seq, "speaker": speaker, "text": text,
+                   "samples": int(pcm.size), "rate": 24000, "regen": regen}, pcm.tobytes())
+
+    def _send_voice_done(self, msg, regen):
+        self.send({"type": "voice_done", "msg": msg, "regen": regen})
+
+    def _close_message(self):
+        if self.cur_msg is not None:
+            self.speech.close(self.cur_msg)
+            self.cur_msg = None
 
     def _sentence(self, speaker, text, voice_name):
         text = text.strip()
@@ -157,8 +212,21 @@ class Game:
             return
         self._mark("first_text")
         self._mark("first_sentence" if speaker == "DM" else "first_npc_sentence")
-        self.send({"type": "sentence", "turn": self.turn, "speaker": speaker, "text": text})
-        self.speech.say(self.turn, speaker, text, voice_name)
+        if self.cur_msg is None or self.messages[self.cur_msg]["speaker"] != speaker:
+            self._close_message()
+            self.msg_id += 1
+            self.cur_msg = self.msg_id
+            self.messages[self.msg_id] = {"turn": self.turn, "speaker": speaker, "voice": voice_name, "sentences": []}
+            for old in sorted(self.messages)[:-HISTORY]:
+                del self.messages[old]
+        self.messages[self.cur_msg]["sentences"].append(text)
+        self.send({"type": "sentence", "turn": self.turn, "msg": self.cur_msg, "speaker": speaker, "text": text})
+        self.speech.say(self.turn, self.cur_msg, speaker, text, voice_name)
+
+    def voice_message(self, msg):
+        m = self.messages.get(msg)
+        if not m or not self.speech.regen(m["turn"], msg, m["speaker"], list(m["sentences"]), m["voice"]):
+            self.send({"type": "voice_unavailable", "msg": msg})
 
     def _state(self):
         w = self.world
@@ -167,6 +235,7 @@ class Game:
 
     # ---- the game
     def _begin(self):
+        self.cur_msg = None  # the previous turn's last message stays without voice_done if cut off
         self.turn += 1
         self.t0, self.marks = time.monotonic(), {}
         self.speech.new_turn()
@@ -174,6 +243,7 @@ class Game:
         self.send({"type": "turn_start", "turn": self.turn})
 
     def _done(self, text, extra=None):
+        self._close_message()
         self.world.save(self.path)
         timing = {**self.marks, "total": round(time.monotonic() - self.t0, 3),
                   "calls": [{k: c[k] for k in ("role", "wall_s", "first_chunk_s", "gen_tokens", "chunks")}
@@ -237,30 +307,56 @@ def serve(port: int, token: str, voice_enabled: bool):
         conn.send(json.dumps({"type": "hello", "version": VERSION}))
         game = Game(conn, voice_enabled)
         conn.send(json.dumps({"type": "ready", "voice": bool(game.speech.voice)}))
+        # Starting a session and playing a turn take seconds, so they run on
+        # a worker thread: this loop keeps reading, and a "stop_voice" (the
+        # player skipped or started typing) takes effect at once, even while
+        # the DM is still generating. One such job at a time.
+        busy = threading.Lock()
+
+        def job(fn, *a):
+            def run():
+                try:
+                    fn(*a)
+                except Exception as e:  # noqa: BLE001 -- report, keep the connection
+                    import traceback
+                    traceback.print_exc()
+                    game.send({"type": "error", "message": f"{type(e).__name__}: {e}"})
+                finally:
+                    busy.release()
+            if not busy.acquire(blocking=False):
+                game.send({"type": "error", "message": "busy: the previous turn is still being played"})
+                return
+            threading.Thread(target=run, daemon=True).start()
+
+        def start(world_id):
+            world, ref = campaign.start_session(world_id)
+            game.open(world, ref)
+
+        def resume(ref):
+            game.open(WorldState.load(campaign.session_path(ref)), ref)
+
         for raw in conn:
             if not isinstance(raw, str):
                 continue
             msg = json.loads(raw)
-            try:
-                kind = msg.get("type")
-                if kind == "worlds":
-                    game.send({"type": "worlds", "worlds": [
-                        {"id": w, "sessions": campaign.sessions(w)[-5:]} for w in campaign.worlds()]})
-                elif kind == "start":
-                    world, ref = campaign.start_session(msg["world"])
-                    game.open(world, ref)
-                elif kind == "resume":
-                    ref = msg["session"]
-                    world = WorldState.load(campaign.session_path(ref))
-                    game.open(world, ref)
-                elif kind == "turn":
-                    game.play(msg["text"])
-                elif kind == "bye":
-                    break
-            except Exception as e:  # noqa: BLE001 -- report, keep the connection
-                import traceback
-                traceback.print_exc()
-                game.send({"type": "error", "message": f"{type(e).__name__}: {e}"})
+            kind = msg.get("type")
+            if kind == "worlds":
+                game.send({"type": "worlds", "worlds": [
+                    {"id": w, "sessions": campaign.sessions(w)[-5:]} for w in campaign.worlds()]})
+            elif kind == "start":
+                job(start, msg["world"])
+            elif kind == "resume":
+                job(resume, msg["session"])
+            elif kind == "turn":
+                job(game.play, msg["text"])
+            elif kind == "voice_message":
+                game.voice_message(int(msg["msg"]))
+            elif kind == "stop_voice":
+                game.speech.stop()
+                game.send({"type": "voice_stopped", "turn": game.turn})
+            elif kind == "bye":
+                game.speech.stop()
+                break
 
     with ws_serve(handler, "127.0.0.1", port, max_size=None, compression=None) as server:
         print(f"SERVICE READY port={port}", flush=True)
