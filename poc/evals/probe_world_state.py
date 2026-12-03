@@ -137,7 +137,7 @@ check("events survive save/load", [p for p, _ in e2.events_known_by(e2.npcs["Gri
 import agents  # noqa: E402
 _prompts = []
 _real_chat = agents.chat
-agents.chat = lambda messages, options=None: (_prompts.append(messages[0]["content"]), ("ok", None))[1]
+agents.chat = lambda messages, options=None, **_: (_prompts.append(messages[0]["content"]), ("ok", None))[1]
 agents.npc_reply(e.npcs["Grimbold"], e, "What is the password?")
 agents.npc_reply(e.npcs["Tallow"], e, "What is the password?")
 agents.chat = _real_chat

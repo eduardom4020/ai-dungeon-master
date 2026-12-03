@@ -129,7 +129,7 @@ A first version stopped the voice when the player typed, pressed Esc or clicked.
 1. **The voice's slow tail.** About a third of turns start speaking 1.0–1.7 s after the text in this worst-case test. In real play the player reads before answering, so the previous turn's speech is finished and nothing competes. If it's still noticeable in play, options:
    - Kokoro on the GPU (onnxruntime DirectML or CUDA, small: 82M);
    - the first clause of a turn split even shorter.
-2. **The embedding model swap to Granite R2,** a licence item: MiniLM's training data includes MS MARCO, which is research-only. Granite gives different scores, so the thresholds must be recalibrated, using the probes and the eval suite. It should be done before the release gate; it doesn't block the next phases.
+2. **The embedding model swap to Granite R2,** a licence item. **Tried and parked:** see `embedding-swap-granite-2026-12-03.md`. The game keeps MiniLM. The licence question is deferred to before the release gate (user's decision, 3 Dec).
 3. **Process safety on Windows.** If Godot is killed (not closed), llama-server and the service keep running until the next launch, which kills them from a saved PID list. A Windows job object would end them with Godot, which needs a small native helper or GDExtension. Later.
 4. **Not built yet in the client:** restarting a crashed process once, the hardware check, the world picker, settings. These belong to later phases (plan, sections 1 and 2).
 5. **Docker.** The image still uses Ollama, torch and Chroma. It isn't part of the shipped game (plan, section 1: "drop Docker") and wasn't rebuilt.

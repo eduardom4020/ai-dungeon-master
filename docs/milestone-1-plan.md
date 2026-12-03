@@ -121,7 +121,7 @@ The Python game logic (orchestrator, agents, world state and graph, RAG) is ~300
 - **The game service talks to the model through one file.** `ollama_client.py` is replaced by a llama.cpp client with the same interface. Ollama's options (keep-alive, JSON mode, `num_ctx`) map to llama-server's options, including grammar-constrained JSON.
 - **Godot starts and stops every process.** It uses `OS.create_process`, waits for a health check and kills the processes on exit. If a process crashes, it restarts it once and shows a clear error the second time.
 - **Godot is in charge of GPU memory.** Only one big model is on the GPU at a time on an 8 GB card. Before audio generation, the service tells llama-server to unload, runs the audio worker, then reloads the LLM. On 16 GB+ cards both can stay loaded.
-- **Drop Docker, Ollama and Chroma.** Replace Chroma with a numpy vector index; the log ranking already works that way. Replace torch for embeddings with onnxruntime, and swap the embedding model for Granite Embedding Small English R2 (see section 4b). This is what keeps the install small and the start fast.
+- **Drop Docker, Ollama and Chroma.** Replace Chroma with a numpy vector index; the log ranking already works that way. Replace torch for embeddings with onnxruntime (done in the foundation phase). Swapping the embedding model for Granite Embedding Small English R2 (section 4b) was tried 3 Dec 2026 and parked (`embedding-swap-granite-2026-12-03.md`): MiniLM stays for now, licence question deferred to before the release gate. This is what keeps the install small and the start fast.
 - **What the player installs, roughly:**
 
   | Part | Size |
@@ -465,10 +465,10 @@ About **1–1.5 weeks**:
 2. **Nuitka changed licence:** it's now **AGPL-3.0 with a runtime exception**. Nuitka says compiled programs aren't affected, but I haven't read the exception text yet.
    - **Default: PyInstaller.** It's GPL-2.0 with an exception that explicitly allows closed, commercial apps.
    - Nuitka stays an option once the exception is read.
-3. **Embedding model solved: IBM Granite Embedding Small English R2.**
+3. **Embedding model: IBM Granite Embedding Small English R2 was the plan; tried 3 Dec 2026 and parked (`embedding-swap-granite-2026-12-03.md`): MiniLM stays for now, licence question deferred to before the release gate.**
    - Apache 2.0, 47M parameters, 384 dimensions (the same as today's model), and an 8,192-token context.
    - IBM's card says it was trained **only on permissively licensed data and explicitly not on MS MARCO**. That removes the training-data doubt about all-MiniLM-L6-v2.
-   - Re-run the RAG evals after the swap.
+   - The swap was measured: most thresholds calibrate cleanly, but the fast-path classifier gets much weaker on Granite (it sent almost every turn to the Referee, hurting NPC routing and recall). Details in the findings page.
 4. **A few LGPL libraries are in the audio and speech stack:**
    - libsndfile (inside `soundfile`);
    - soxr (via `librosa`);
@@ -493,7 +493,7 @@ About **1–1.5 weeks**:
 | **Steamworks SDK** (redistributable DLL) | Talks to Steam | ✅ Valve's SDK terms, free for Steam games | Valve's terms |
 | **llama.cpp / ggml** (`llama-server`) | Runs the story model on the GPU (CUDA and Vulkan builds) | ✅ MIT (GitHub) | Licence text |
 | **Ministral 3 8B Instruct 2512** (official GGUF) | The story model: DM, NPCs, Referee, Creator | ✅ Apache 2.0 (HF, both the model and the official GGUF) | Licence text + attribution to Mistral AI |
-| **Granite Embedding Small English R2** | RAG search over the wiki and the event log | ✅ Apache 2.0 (HF), trained on permissive data only | Licence text + attribution to IBM |
+| all-MiniLM-L6-v2 (in use) | RAG search over the wiki and the event log, fast path, claim filter | ⚠️ Apache 2.0 weights; training data includes MS MARCO (non-commercial). Deferred to before the release gate | Licence text + attribution. Granite R2 (Apache 2.0, no MS MARCO) was tried and parked, see `embedding-swap-granite-2026-12-03.md` |
 | **ACE-Step 1.5** (code and weights) | Music: world themes, mood stems, leitmotifs | ✅ MIT (GitHub LICENSE + HF) | Licence text |
 | ↳ nano-vllm (bundled in ACE-Step) | ACE-Step's language-model step | ✅ MIT (its LICENSE file) | Licence text |
 | **MOSS-SoundEffect v2.0** | Sound effects and ambiences | ✅ Apache 2.0 (HF model + GitHub package) | Licence text |
@@ -515,7 +515,7 @@ About **1–1.5 weeks**:
 | **Kenney sound packs** | UI sounds and fallback effects | ✅ CC0 (kenney.nl) | Nothing (credit is optional) |
 | Our own procedural UI sounds | Clicks, page turns, typing | Ours | — |
 | ⛔ ~~kokoro-onnx as is, phonemizer, espeak-ng / espeakng-loader~~ | — | GPL-3.0 | Removed: see "What the check changed" |
-| ⛔ ~~all-MiniLM-L6-v2~~ | — | Apache 2.0, but non-commercial training data | Replaced by Granite |
+| all-MiniLM-L6-v2 | — | Apache 2.0, but non-commercial training data | **Still in use** (see above); replacing it is deferred |
 
 ### Used to build the game (not shipped)
 
@@ -550,7 +550,7 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
 | Steamworks SDK | Valve's SDK licence. It allows redistribution in Steam games. | ✅ |
 | llama.cpp / ggml (llama-server) | MIT | ✅ |
 | Ministral 3 8B Instruct 2512 | Apache 2.0 (official) | ✅ |
-| Embedding model (all-MiniLM-L6-v2 today) | Apache 2.0, but trained partly on non-commercial data (MS MARCO, GooAQ) | ✅ **Resolved:** replace it with Granite Embedding Small English R2 (Apache 2.0, trained without MS MARCO; section 4b) and re-run the RAG evals. |
+| Embedding model (all-MiniLM-L6-v2 today) | Apache 2.0, but trained partly on non-commercial data (MS MARCO, GooAQ) | ⚠️ **Open, deferred to before the release gate** (user, 3 Dec 2026). Granite Embedding Small English R2 (Apache 2.0, no MS MARCO) was tried and parked: `embedding-swap-granite-2026-12-03.md`. |
 | Python, CPython runtime | PSF | ✅ |
 | PyInstaller (freezing the service, **default**) | GPL 2 with the bootloader exception, which allows commercial apps | ✅ |
 | Nuitka (alternative) | **AGPL-3.0 with a runtime exception** (it changed from Apache 2.0). Nuitka says compiled programs aren't affected. | 🟡 Read the exception text before using it. |
@@ -586,7 +586,7 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
    - Measure the baseline, then run the test list one change at a time: native llama-server, prompt caching, fewer calls, the 3B for the JSON calls, speculative decoding, quantization, the Kokoro speech pipeline, warm start, audio generation and model swaps.
    - It includes the numpy index instead of Chroma and the Granite embeddings, since they affect the turn time.
    - It ends when the targets are met, or when the gains level off and we decide together. Write up the performance report.
-2. **Status (3 Dec 2026): built and tested.** See `foundation-report-2026-12-03.md`: the Godot window → frozen service → llama-server chain, 50 turns per world, Phase 0 speeds held, and the gate passed. Open: the Granite embedding swap (licence) and the voice's slow tail.
+2. **Status (3 Dec 2026): built and tested.** See `foundation-report-2026-12-03.md`: the Godot window → frozen service → llama-server chain, 50 turns per world, Phase 0 speeds held, and the gate passed. Open: the voice's slow tail. The Granite embedding swap was tried and parked (`embedding-swap-granite-2026-12-03.md`); MiniLM stays, and its training-data licence question is deferred to before the release gate.
 
    **Foundation on the winning configuration:** the service in a frozen `.exe` (PyInstaller) and a bare Godot window that streams a turn sentence by sentence and speaks it. Check that the Phase 0 numbers hold end to end through Godot.
 3. **Play mode in Godot:**
