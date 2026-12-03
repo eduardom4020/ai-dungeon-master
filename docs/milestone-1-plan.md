@@ -141,6 +141,20 @@ The Python game logic (orchestrator, agents, world state and graph, RAG) is ~300
 
 The `docker/preflight.py` logic moves into the game. It checks the GPU, **free** VRAM (not total), RAM and disk. If the PC is below the minimum, it explains why in plain words, for example "This game needs a graphics card with 6 GB of memory; yours has 4 GB." It never fails silently.
 
+### Linux and Mac (checked 3 Dec 2026, not yet measured)
+
+- **Game code:** nothing Windows-specific; it already runs on Ubuntu in the Docker image.
+- **Inference:** llama.cpp has Linux builds (CUDA, Vulkan, ROCm) and a macOS Metal build for Apple Silicon.
+- **Voice:** Kokoro (onnxruntime) and misaki have Linux and Mac packages.
+- **Packaging:** Godot and GodotSteam export to both. PyInstaller must build on each OS, so we need a Linux and a Mac build machine.
+- **Mac:**
+  - Apple Silicon only.
+  - Speed follows memory bandwidth, so a base M1/M2 is expected at ~10–15 tok/s (too slow). Minimum spec: a Pro or Max chip with 16 GB. To be measured.
+  - Shipping needs the Apple Developer Program ($99/year), see "Not free" below.
+- **Steam Deck:** likely too slow for the 8B model.
+- **Testing:** WSL2 proves the code runs, but it isn't a fair speed test: the GPU goes through the Windows driver, and there's no native Vulkan, audio or Steam client. Measure on Ubuntu booted from USB on the same RTX 4060 laptop, so the numbers compare with Windows, and if possible on a Linux PC with an AMD card for the Vulkan path.
+- **Deferred:** the user will test Linux later. Linux comes first, then Mac.
+
 ## 2. Adaptive text and gameplay UI
 
 > **Decided (2 Dec 2026):**
@@ -522,6 +536,7 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
   - **Valve's 30% store cut on sales through Steam**, lower above high sales tiers. That's the store's fee, not a tool's revenue share.
 - **itch.io:** you choose the revenue share, from 0% to 100%.
 - **Code-signing certificate:** a yearly cost, so Windows and antivirus software don't flag the `.exe`.
+- **Apple Developer Program** (only if we ship on Mac): $99 per year, to sign and notarize the app so macOS will open it.
 - **Trademark search** for the product name: optional, but recommended.
 
 ## 5. Licences: review for milestone 1
