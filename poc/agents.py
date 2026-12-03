@@ -28,6 +28,11 @@ PLAYER_NAME = "Kael"
 _KAEL_NPCS = []
 
 
+# Phase 0 (milestone 1) speed experiments, switched on one at a time with
+# ADM_PERF=name[,name...] so each can be measured against the baseline.
+PERF = set(filter(None, os.environ.get("ADM_PERF", "").split(",")))
+
+
 def set_player(world: "WorldState"):
     global PLAYER_NAME, _KAEL_NPCS
     PLAYER_NAME = getattr(world, "player_name", "Kael") or "Kael"
@@ -95,9 +100,17 @@ def campaign_block(world: "WorldState", query: str, npc=None, title: str = CAMPA
             import sys
             print(f"[campaign background unavailable: {e}]", file=sys.stderr)  # not on the player's screen
     text = _bg_cache[key]
-    canon = world_canon(world)
+    canon = "" if "prompt_order" in PERF else world_canon(world)  # then it is in the system prompt
     block = f"{title}:\n{text}\n\n" if text else ""
     return (f"{canon}\n\n" if canon else "") + block
+
+
+def with_canon(system: str, world: "WorldState") -> str:
+    """prompt_order: the world's canon (fixed for the whole campaign) at the
+    end of a system prompt, where it stays in the prompt cache, instead of
+    after the per-turn world brief."""
+    canon = world_canon(world) if "prompt_order" in PERF else ""
+    return f"{system}\n\n{canon}" if canon else system
 
 
 def world_canon(world: "WorldState") -> str:
@@ -509,6 +522,18 @@ Rules:
   quotes. No asterisks and no other markdown.
 - Do not break character or mention being an AI.
 """
+
+# Phase 0 (ADM_PERF=prompt_order): the same NPC prompt with everything that
+# doesn't change between this NPC's turns first (who they are, the rules,
+# the world's canon), so llama-server's prompt cache can reuse it; the
+# changing context last.
+_NPC_HEAD, _NPC_REST = NPC_SYSTEM_TEMPLATE.split("\nWhere you are right now:", 1)
+_NPC_CONTEXT, _NPC_RULES = ("Where you are right now:" + _NPC_REST).split("Rules:\n", 1)
+_NPC_HERE = "Where you are right now: {location}. Also here: {others}.\n"
+NPC_SYSTEM_TEMPLATE_CACHED = (
+    _NPC_HEAD + "\nRules:\n" + _NPC_RULES + "{canon}\n"
+    + _NPC_CONTEXT.replace(_NPC_HERE + "\n", "").replace("{recent}\n{background}", "{recent}\n{background}" + _NPC_HERE))
+
 
 WORLDBUILD_SYSTEM = """You are a worldbuilding assistant for a homebrew \
 fantasy RPG campaign. Given a short request and the facts already \
@@ -1041,9 +1066,37 @@ def looks_simple(player_input: str, world: WorldState) -> bool:
     return margin >= CONFIDENCE_THRESHOLD  # ambiguous/negative margin -> ask the real Referee
 
 
+def _judge_until_rationale(messages) -> str:
+    """Phase 0 (ADM_PERF=referee_cut): stream the Referee's JSON and stop as
+    soon as the "rationale" key starts, if every field before it is already a
+    complete ruling. The rationale is the last field and nothing reads it, so
+    cutting it can't change the earlier ones (they were generated first); it
+    saves ~30-40 generated tokens per Referee call."""
+    buf, state = [], {"checked": False, "cut": ""}
+
+    def on_token(piece):
+        buf.append(piece)
+        text = "".join(buf)
+        i = text.find('"rationale"')
+        if i < 0 or state["checked"]:
+            return False
+        state["checked"] = True
+        head = text[:i].rstrip().rstrip(",") + "}"
+        try:
+            v = json.loads(head)
+        except ValueError:
+            return False
+        if v.get("outcome") and v.get("turn_type"):
+            state["cut"] = text[:i].rstrip().rstrip(",") + ', "rationale": "(cut: referee_cut)"}'
+            return True
+        return False
+    content, _ = chat(messages, options=RULES_OPTIONS, json_format=True, stream=True, on_token=on_token)
+    return state["cut"] or content
+
+
 def judge_action(world: WorldState, player_input: str) -> dict:
     messages = [
-        {"role": "system", "content": RULES_SYSTEM},
+        {"role": "system", "content": with_canon(RULES_SYSTEM, world)},
         {"role": "user", "content": (
             f"WORLD CONTEXT:\n{world.context_brief()}\n\n"
             + campaign_block(world, player_input, secrets=False) +
@@ -1058,7 +1111,10 @@ def judge_action(world: WorldState, player_input: str) -> dict:
     content = ""
     for attempt in range(2):
         try:
-            content, _ = chat(messages, options=RULES_OPTIONS, json_format=True)
+            if "referee_cut" in PERF:
+                content = _judge_until_rationale(messages)
+            else:
+                content, _ = chat(messages, options=RULES_OPTIONS, json_format=True)
             break
         except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError) as e:
             content = f"<request failed after {attempt + 1} attempt(s): {e}>"
@@ -1533,7 +1589,11 @@ def npc_view_of_turn(player_input: str, verdict: dict) -> str:
     return f"{player_input}\n(Out of character, for you only: {' '.join(notes)})"
 
 
-def npc_reply(npc: NPC, world: WorldState, player_line: str) -> str:
+def npc_reply(npc: NPC, world: WorldState, player_line: str, on_sentence=None, assertion: str = "") -> str:
+    """on_sentence(text): with ADM_PERF=npc_stream, called for each finished
+    sentence as it streams (the line is filtered and capped like the
+    narration, so generation stops at the word budget instead of being cut
+    afterwards). assertion: a refused claim whose echoes are dropped."""
     # NPCs used to see only their own thread, so a newly met NPC knew nothing
     # of the scene. Give them where they are, who is around, and the last two
     # exchanges (trimmed) -- enough to answer in context without the cost of
@@ -1552,7 +1612,9 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str) -> str:
         f"  - {n.name}: {n.persona[:120]}" for n in list(world.npcs.values())[:8]
         if n.name != npc.name
     ) or "  (none yet)"
-    system = NPC_SYSTEM_TEMPLATE.format(
+    template = NPC_SYSTEM_TEMPLATE_CACHED if "prompt_order" in PERF else NPC_SYSTEM_TEMPLATE
+    extra = {"canon": (world_canon(world) + "\n") if world_canon(world) else ""} if "prompt_order" in PERF else {}
+    system = template.format(**extra,
         name=npc.name,
         persona=npc.persona,
         location=world.location or "unknown",
@@ -1567,8 +1629,17 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str) -> str:
     messages = [{"role": "system", "content": system}] + npc.thread + [
         {"role": "user", "content": player_line}
     ]
-    content, _ = chat(messages, options={**NPC_OPTIONS, "num_predict": NPC_MAX_TOKENS})
-    content = cap_npc_line(content)
+    if "npc_stream" in PERF:
+        sim = _claim_similarity(assertion) if assertion else None
+        line = NarrationFilter(emit=on_sentence, budget_words=NPC_MAX_WORDS,
+                               reject=(lambda t: sim(t) >= CLAIM_SENTENCE_SIM) if sim else None)
+        chat(messages, options={**NPC_OPTIONS, "num_predict": NPC_MAX_TOKENS}, stream=True, on_token=line.feed)
+        content = line.finish()
+        if content.count('"') % 2:
+            content += '"'
+    else:
+        content, _ = chat(messages, options={**NPC_OPTIONS, "num_predict": NPC_MAX_TOKENS})
+        content = cap_npc_line(content)
     npc.thread.append({"role": "user", "content": player_line})
     npc.thread.append({"role": "assistant", "content": content})
     kept = trim_to_budget(npc.thread[-12:], NPC_THREAD_CHARS, size=lambda m: len(m.get("content", "")))
@@ -1808,7 +1879,7 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
         f"{player_block}\n\n{length_block}"
     )
     messages = [
-        {"role": "system", "content": dm_system_for(world)},
+        {"role": "system", "content": with_canon(dm_system_for(world), world)},
         {"role": "user", "content": user_content},
     ]
     full = bool(verdict.get("scene_shift") or new_lore

@@ -10,6 +10,12 @@ companion, moving, waiting, witnesses, the clock (Day 4), canon, lore and
 things (Day 5), /dm questions (Day 2). Every turn is logged with the
 verdict, the notes, the NPC line, where everyone is, the clock, latency and
 prompt size: <data>/playtests/<world>-<session>.jsonl (+ .md transcript).
+
+Phase 0 (milestone 1): every record also has "timing" -- the turn's stage
+marks (verdict, npc_reply, first sentence, done...), the time of every
+sentence and one entry per model call (evals/perf_report.py summarises it).
+--replay <old .jsonl> plays that log's player inputs instead of the bot, so
+two configurations can be compared on the same 50 turns; --tag names the run.
 """
 import argparse
 import json
@@ -95,15 +101,26 @@ def main():
     ap.add_argument("--turns", type=int, default=50)
     ap.add_argument("--character", required=True, help="the player's answer to 'who are you?'")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--replay", help="a playtest .jsonl whose player inputs to replay")
+    ap.add_argument("--tag", default="", help="a name for this run (e.g. the configuration)")
     args = ap.parse_args()
+    replay = {}
+    if args.replay:
+        for line in Path(args.replay).read_text(encoding="utf-8").splitlines():
+            r = json.loads(line) if line.strip() else {}
+            if r.get("turn") and r.get("input"):
+                replay[r["turn"]] = (r["kind"], r["input"])
     random.seed(args.seed)
 
+    tw = time.monotonic()
     ollama_client.warmup()
+    warmup_s = time.monotonic() - tw
+    print(f"warm-up {warmup_s:.1f}s", flush=True)
     world, ref = campaign.start_session(args.world)
     camp = campaign.load(args.world, world.session)
     out_dir = campaign.DATA_DIR / "playtests"
     out_dir.mkdir(parents=True, exist_ok=True)
-    stem = ref.replace("/", "-")
+    stem = ref.replace("/", "-") + (f"-{args.tag}" if args.tag else "")
     jl = open(out_dir / f"{stem}.jsonl", "w", encoding="utf-8")
     md = open(out_dir / f"{stem}.md", "w", encoding="utf-8")
     md.write(f"# Playtest: {ref}\n\n")
@@ -112,16 +129,21 @@ def main():
     ctx = {"start": world.location, "start_npc": world.active_npc or "", "met": [], "lore": lore, "dest": ""}
 
     t0 = time.monotonic()
+    ollama_client.CALLS.clear()
     opening = orchestrator.open_session(world)
     world.save(campaign.session_path(ref))
     md.write(f"## Opening ({time.monotonic() - t0:.1f}s)\n\n{opening}\n\n")
     jl.write(json.dumps({"turn": 0, "kind": "opening", "dm": opening, "latency": round(time.monotonic() - t0, 1),
                          "location": world.location, "clock": world.clock_text(),
-                         "present": [n.name for n in world.present_npcs()]}, ensure_ascii=False) + "\n")
+                         "present": [n.name for n in world.present_npcs()], "tag": args.tag,
+                         "replay": args.replay or "", "warmup_s": round(warmup_s, 1),
+                         "timing": {"calls": list(ollama_client.CALLS)}}, ensure_ascii=False) + "\n")
     last_dm, history = opening, []
     for turn in range(1, args.turns + 1):
         awaiting = bool(world.graph.node("C0").get("awaiting_character"))
-        if awaiting:
+        if turn in replay:
+            kind, text = replay[turn]
+        elif awaiting:
             kind, text = "character", args.character
         elif turn in PROBES:
             kind, text = PROBES[turn][0], fill(PROBES[turn][1], world, ctx)
@@ -130,10 +152,22 @@ def main():
         before = {"location": world.location, "clock": world.clock_text()}
         notes, npc_lines = [], []
         ollama_client.PROMPT_TOKENS.clear()
+        ollama_client.CALLS.clear()
+        marks, sentences = {}, []
         t = time.monotonic()
+
+        def on_npc_line(n, l):
+            marks.setdefault("npc_shown", time.monotonic() - t)
+            npc_lines.append(f"{n}: {l}")
+
+        def on_note(n):
+            marks.setdefault("note_shown", time.monotonic() - t)
+            notes.append(n)
         try:
             dm_text, verdict = orchestrator.run_turn(
-                world, text, on_note=notes.append, on_npc_line=lambda n, l: npc_lines.append(f"{n}: {l}"))
+                world, text, on_note=on_note, on_npc_line=on_npc_line,
+                on_timing=lambda ev, s: marks.setdefault(ev, s),
+                stream_cb=lambda piece: sentences.append(round(time.monotonic() - t, 3)))
             error = ""
         except Exception as e:  # noqa: BLE001 -- a playtest logs failures and goes on
             dm_text, verdict, error = "", {}, f"{type(e).__name__}: {e}"
@@ -150,7 +184,9 @@ def main():
                "present": [n.name for n in world.present_npcs()], "party": list(party),
                "items_here": [world.graph.node(i).get("name", i) for i in world.items_at(world.location)],
                "npcs_known": len(world.npcs), "player": world.player_name,
-               "verdict": {k: v for k, v in (verdict or {}).items() if k not in ("scene_update",)}}
+               "verdict": {k: v for k, v in (verdict or {}).items() if k not in ("scene_update",)},
+               "timing": {"marks": {k: round(v, 3) for k, v in marks.items()}, "sentences": sentences,
+                          "calls": list(ollama_client.CALLS)}}
         jl.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
         jl.flush()
         md.write(f"## Turn {turn} [{kind}] ({latency:.1f}s) -- {world.location} | {world.clock_text()}\n\n"

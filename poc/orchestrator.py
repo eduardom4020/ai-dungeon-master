@@ -58,7 +58,8 @@ def open_session(world, stream_cb=None) -> str:
 
 
 def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False,
-             on_timing=None, on_thinking=None, on_note=None, on_npc_line=None):
+             on_timing=None, on_thinking=None, on_note=None, on_npc_line=None,
+             on_npc_sentence=None):
     """on_timing(event:str, elapsed_s:float), called at key points in the turn
     (elapsed_s is measured from the start of this call):
       'verdict'     -- the Referee/Router's judgment + routing decision is
@@ -274,8 +275,13 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                 if verdict.get("player_assertion"):
                     npc_input = (agents.strip_claim(player_input, verdict["player_assertion"])
                                  or "(Kael says and does nothing you can perceive.)")
+                def npc_sentence(text, _name=active_npc.name):
+                    mark("npc_first_sentence")  # on_timing keeps the first only
+                    if on_npc_sentence:
+                        on_npc_sentence(_name, text)
                 futures["npc"] = pool.submit(
-                    agents.npc_reply, active_npc, world, agents.npc_view_of_turn(npc_input, verdict))
+                    agents.npc_reply, active_npc, world, agents.npc_view_of_turn(npc_input, verdict),
+                    on_sentence=npc_sentence, assertion=verdict.get("player_assertion") or "")
 
             if "worldbuild" in futures:
                 new_lore = futures["worldbuild"].result()

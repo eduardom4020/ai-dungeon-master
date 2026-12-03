@@ -83,6 +83,14 @@ These are on the RTX 4060 8 GB laptop, measured as medians over a 50-turn playte
 | Full turn | ≤ 12 s |
 | Warm-up | ≤ 20 s, hidden behind the title screen |
 
+**Status (2 Dec 2026):** tests 1–9 run, see `performance-report-2026-12-02.md`.
+- First text on screen: 3.0 s (Ledger of Fog) and 4.6 s (sci-fi world), down from 9.8 and 12.5 s.
+- Full turn: 7.1 and 10.2 s. First audio: 0.6 s after the sentence.
+- Quality gate passed.
+- Every target is met except the sci-fi world's median first text (4.6 s vs 4 s); the decision is in the report.
+- Test 10 (the audio generation models) is still to run.
+- **Decided (3 Dec 2026): accepted as good enough.** The remaining wait is a UI job: make the first seconds feel live (the player's bubble at once, a genre-styled "thinking" beat, sound) rather than make the system faster. The user will tune this after playing the milestone 1 build.
+
 **Exit rule:**
 - When the targets are met, Phase 0 ends and the rest of the milestone starts on the winning configuration.
 - If the targets aren't met but the gains have levelled off (each new test brings little), we stop and decide together: accept the numbers, or trade something (for example the 3B everywhere on low-end cards).
