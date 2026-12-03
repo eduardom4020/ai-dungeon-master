@@ -29,7 +29,7 @@ LOAD_OPTIONS = {"use_mmap": False} if os.environ.get("ADM_USE_MMAP") == "0" else
 # Phase 0 (milestone 1): ADM_LLM_BACKEND=llamacpp sends every call to a
 # llama-server (llama.cpp) at ADM_LLM_URL instead (OpenAI-style API). The
 # model is whatever that server loaded; `model` is then ignored.
-BACKEND = os.environ.get("ADM_LLM_BACKEND", "ollama")
+BACKEND = os.environ.get("ADM_LLM_BACKEND", "llamacpp")  # the default since the milestone 1 foundation
 LLAMACPP_URL = os.environ.get("ADM_LLM_URL", "http://127.0.0.1:8080").rstrip("/")
 # ADM_SLOTS=1: give each agent role its own llama-server slot (start the
 # server with -np <n>), so each role's fixed prompt prefix stays cached.

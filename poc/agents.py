@@ -10,8 +10,9 @@ import os
 import re
 import urllib.error
 
-import torch
-from sentence_transformers import SentenceTransformer, util
+import numpy as np
+
+import embeddings as _emb
 
 from ollama_client import chat as _ollama_chat
 from world_state import NPC, NPC_THREAD_CHARS, WorldState, trim_to_budget
@@ -30,7 +31,11 @@ _KAEL_NPCS = []
 
 # Phase 0 (milestone 1) speed experiments, switched on one at a time with
 # ADM_PERF=name[,name...] so each can be measured against the baseline.
-PERF = set(filter(None, os.environ.get("ADM_PERF", "").split(",")))
+# Since the milestone 1 foundation, the three that passed (see
+# docs/performance-report-2026-12-02.md) are on by default; ADM_PERF=none
+# turns them all off, for comparisons.
+PERF_DEFAULT = "referee_cut,npc_stream,prompt_order"
+PERF = set(filter(None, os.environ.get("ADM_PERF", PERF_DEFAULT).split(","))) - {"none"}
 
 
 def set_player(world: "WorldState"):
@@ -827,6 +832,23 @@ _NON_SHIFT_EXAMPLES = [
 # a long rambling one.
 SCENE_SHIFT_MARGIN = 0.10
 
+class _EmbedModel:
+    """The old sentence-transformers interface the code here was written
+    against (encode, tokenizer.get_vocab), now on onnxruntime: same model,
+    same vectors (checked to 2e-7), no torch (milestone 1 foundation)."""
+
+    class tokenizer:  # noqa: N801 -- mirrors SentenceTransformer.tokenizer
+        get_vocab = staticmethod(_emb.vocab)
+
+    @staticmethod
+    def encode(texts, **_):
+        return _emb.encode(texts)
+
+
+class util:  # noqa: N801 -- mirrors sentence_transformers.util
+    cos_sim = staticmethod(_emb.cos_sim)
+
+
 _embed_model = None
 _example_texts = _SIMPLE_EXAMPLES + _COMPLEX_EXAMPLES
 _example_vecs = None  # [0:len(_SIMPLE_EXAMPLES)] are SIMPLE, the rest COMPLEX
@@ -837,7 +859,7 @@ _non_shift_vecs = None
 def _get_embed_model():
     global _embed_model, _example_vecs, _scene_shift_vecs, _non_shift_vecs
     if _embed_model is None:
-        _embed_model = SentenceTransformer(_EMBED_MODEL_NAME)
+        _embed_model = _EmbedModel()
         _example_vecs = _embed_model.encode(_example_texts, convert_to_tensor=True)
         _scene_shift_vecs = _embed_model.encode(_SCENE_SHIFT_EXAMPLES, convert_to_tensor=True)
         _non_shift_vecs = _embed_model.encode(_NON_SHIFT_EXAMPLES, convert_to_tensor=True)
@@ -852,7 +874,7 @@ def looks_like_scene_shift(player_input: str, world: WorldState) -> bool:
     model = _get_embed_model()
     vec = model.encode([player_input], convert_to_tensor=True)
     shift_sim = float(util.cos_sim(vec, _scene_shift_vecs)[0].mean())
-    ordinary = torch.cat([_example_vecs[:len(_SIMPLE_EXAMPLES)], _non_shift_vecs])
+    ordinary = np.concatenate([_example_vecs[:len(_SIMPLE_EXAMPLES)], _non_shift_vecs])
     ordinary_sim = float(util.cos_sim(vec, ordinary)[0].mean())
     return (shift_sim - ordinary_sim) > SCENE_SHIFT_MARGIN
 

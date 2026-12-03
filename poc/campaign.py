@@ -34,7 +34,7 @@ from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 # Sample worlds and test wikis shipped with the code (read-only).
-SAMPLES_DIR = REPO_DIR / "campaigns"
+SAMPLES_DIR = Path(os.environ.get("ADM_SAMPLES_DIR") or REPO_DIR / "campaigns")  # set by the launcher in a frozen build
 # Everything the system persists (worlds, wiki copies, vector DB, saved
 # games, logs) lives in the data folder: the shared volume in Docker
 # (ADM_DATA_DIR=/data), <repo>/data otherwise. One folder per world:
@@ -53,7 +53,7 @@ def install_sample(world_id: str) -> bool:
     src, dst = SAMPLES_DIR / world_id, world_dir(world_id)
     if dst.exists() or world_id.startswith((".", "_")) or not (src / "wiki").is_dir():
         return dst.exists()
-    shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".chroma", "sessions", "plays"))
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".chroma", ".vectors", "sessions", "plays"))
     return True
 # Links in any wiki (Day 5, generic ingestion): Markdown links to local pages
 # ([text](grimbold-ironfist.md), [text](places/The%20Mill.md), [text](mill))
@@ -178,7 +178,7 @@ class Campaign:
         if not self.wiki_dir.is_absolute():
             self.wiki_dir = self.dir / self.wiki_dir
         files = sorted(f for f in self.wiki_dir.rglob("*")
-                       if f.is_file() and f.suffix.lower() in WIKI_SUFFIXES and ".chroma" not in f.parts)
+                       if f.is_file() and f.suffix.lower() in WIKI_SUFFIXES and ".chroma" not in f.parts and ".vectors" not in f.parts)
         if not files:
             raise FileNotFoundError(f"no wiki pages in {self.wiki_dir}")
         self.pages = {}
@@ -238,9 +238,11 @@ class Campaign:
                         "secret": bool(re.fullmatch(r"secrets?", heading.strip(), re.I))})
 
     def _chroma(self):
+        # A numpy store with Chroma's interface (vector_store.py), since the
+        # milestone 1 foundation: Chroma doesn't belong in the shipped game.
         if self._client is None:
-            import chromadb
-            self._client = chromadb.PersistentClient(path=str((self.session_dir or self.dir) / ".chroma"))
+            from vector_store import VectorClient
+            self._client = VectorClient((self.session_dir or self.dir) / ".vectors")
         return self._client
 
     def wiki_collection(self):
@@ -352,11 +354,14 @@ class Campaign:
     def index_log(self, world, session: str):
         """Copy timeline lines not yet indexed into the log collection, with
         one boolean metadata key per witness (w_C2: True)."""
+        col = self.log_collection(session)
+        # An empty store with lines already marked indexed: a session saved
+        # before the move from Chroma (.chroma) to .vectors -- index them all.
+        reindex = col.count() == 0
         new = [e for e in world.graph.nodes("Event")
-               if "text" in world.graph.node(e) and not world.graph.node(e).get("indexed")]
+               if "text" in world.graph.node(e) and (reindex or not world.graph.node(e).get("indexed"))]
         if not new:
             return 0
-        col = self.log_collection(session)
         docs, metas = [], []
         for e in new:
             n = world.graph.node(e)
@@ -551,6 +556,6 @@ def embed(texts: list) -> list:
             import agents  # share the model the fast path already loaded
             _model = agents._get_embed_model()
         except Exception:
-            from sentence_transformers import SentenceTransformer
-            _model = SentenceTransformer(EMBED_MODEL_NAME)
+            import embeddings
+            _model = type("_M", (), {"encode": staticmethod(lambda t, **_: embeddings.encode(t))})
     return [list(map(float, v)) for v in _model.encode(texts, normalize_embeddings=True)]

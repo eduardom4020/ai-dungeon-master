@@ -586,7 +586,9 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
    - Measure the baseline, then run the test list one change at a time: native llama-server, prompt caching, fewer calls, the 3B for the JSON calls, speculative decoding, quantization, the Kokoro speech pipeline, warm start, audio generation and model swaps.
    - It includes the numpy index instead of Chroma and the Granite embeddings, since they affect the turn time.
    - It ends when the targets are met, or when the gains level off and we decide together. Write up the performance report.
-2. **Foundation on the winning configuration:** the service in a frozen `.exe` (PyInstaller) and a bare Godot window that streams a turn sentence by sentence and speaks it. Check that the Phase 0 numbers hold end to end through Godot.
+2. **Status (3 Dec 2026): built and tested.** See `foundation-report-2026-12-03.md`: the Godot window → frozen service → llama-server chain, 50 turns per world, Phase 0 speeds held, and the gate passed. Open: the Granite embedding swap (licence) and the voice's slow tail.
+
+   **Foundation on the winning configuration:** the service in a frozen `.exe` (PyInstaller) and a bare Godot window that streams a turn sentence by sentence and speaks it. Check that the Phase 0 numbers hold end to end through Godot.
 3. **Play mode in Godot:**
    - the chat with bubbles (sentence by sentence), the input, notes, `/dm`, save and resume;
    - the sentence tagging rules (delivery and emotion), with an eval set of tagged sentences from the playtest transcripts.

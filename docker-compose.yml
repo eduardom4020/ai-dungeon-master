@@ -26,6 +26,7 @@ services:
       - ${ADM_GPU_DIR:-./data/ollama-gpu}:/gpu
     environment:
       - OLLAMA_KEEP_ALIVE=-1
+      - ADM_LLM_BACKEND=ollama  # the image runs Ollama; the game itself uses llama-server
     deploy:
       resources:
         reservations:

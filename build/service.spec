@@ -1,0 +1,35 @@
+# PyInstaller spec for the game service (milestone 1 foundation).
+#   <service venv>\python -m PyInstaller build\service.spec --noconfirm --distpath build\dist --workpath build\work
+# Output: build\dist\service\service.exe (one folder: faster start than one file).
+# The venv must NOT contain torch, chromadb, sentence-transformers or misaki's
+# [en] extra (phonemizer/espeak are GPL): see build\requirements-service.txt.
+from PyInstaller.utils.hooks import collect_all, copy_metadata
+
+datas, binaries, hiddenimports = [], [], []
+for pkg in ("spacy", "en_core_web_sm", "misaki", "thinc", "srsly", "catalogue", "confection",
+            "num2words", "onnxruntime", "tokenizers", "websockets", "blis", "cymem", "preshed",
+            "murmurhash", "wasabi", "weasel"):
+    d, b, h = collect_all(pkg)
+    datas += d
+    binaries += b
+    hiddenimports += h
+for pkg in ("spacy", "en_core_web_sm", "thinc", "spacy-legacy", "spacy-loggers", "catalogue"):
+    try:
+        datas += copy_metadata(pkg)  # spaCy finds its registered functions through entry points
+    except Exception:
+        pass
+
+a = Analysis(
+    ["../poc/service.py"],
+    pathex=["../poc"],
+    binaries=binaries,
+    datas=datas,
+    hiddenimports=hiddenimports + ["voice", "embeddings", "vector_store", "campaign", "agents",
+                                   "orchestrator", "world_state", "world_graph", "wikiformats"],
+    excludes=["torch", "tensorflow", "chromadb", "sentence_transformers", "phonemizer",
+              "espeakng_loader", "tkinter", "matplotlib", "IPython", "pytest"],
+    noarchive=False,
+)
+pyz = PYZ(a.pure)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="service", console=True)
+coll = COLLECT(exe, a.binaries, a.datas, name="service")
