@@ -219,6 +219,7 @@ Logs are in `data/logs/` (`service.log`, `llama-server.log`).
 
 ## More to read
 
+- [docs/architecture.md](docs/architecture.md): a diagram of how the game window, the game service and the AI model work together.
 - [docs/project-overview.md](docs/project-overview.md): what this project is, how the AI agents work, how the model was chosen, and the older Docker version.
 - [docs/milestone-1-plan.md](docs/milestone-1-plan.md): the plan, and what's done.
 - [game/README.md](game/README.md): the game window, in detail (for developers).
