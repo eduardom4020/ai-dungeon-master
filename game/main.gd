@@ -15,8 +15,18 @@ extends Control
 ## - A message cut off by a new turn is voiced again by the service when the
 ##   player presses Play on it (its buttons wait until that is done).
 ##
-## Run:  Godot --path game -- --config=<launcher.json> [--world=<id>]
-##       [--autoplay=<playtest.jsonl> --turns=N --log=<out.jsonl> [--audible] [--voice-test]]
+## Play mode (phase 3): sentences arrive tagged (delivery, emotion) and are
+## drawn as bubbles by Chat/Bubble; /dm answers are out-of-character cards;
+## a start screen offers "Continue" and a new game per world.
+##
+## Run:  Godot --path game -- --config=<launcher.json> [--world=<id> | --resume=last|<ref>]
+##       [--reduced-motion] [--text-speed=1.0]
+##       [--autoplay=<playtest.jsonl> --turns=N --log=<out.jsonl> [--audible] [--voice-test] [--ui-test]
+##        [--screenshot=<png>]]
+##       --demo-bubbles=<png>   draw one bubble of each kind, save a screenshot, quit (no model needed)
+##       --theme=<name>          force a theme (default: the world's, chosen by the service)
+##       --theme-file=<json>     force a theme file (a wiki's theme.json, or one being written)
+##       --demo-themes=<dir>     the demo in every theme, one screenshot each
 ## launcher.json (machine-specific, not in the repo): see launcher.example.json.
 
 const LLM_HEALTH := "http://127.0.0.1:8080/health"
@@ -49,8 +59,10 @@ var play_after_regen := -1        # the message to play once it has been voiced 
 var fade: Tween
 
 var status: Label
-var scroll: ScrollContainer
-var list: VBoxContainer
+var pack: ThemePack
+var backdrop: Backdrop
+var chat: Chat
+var start_panel: VBoxContainer
 var input: LineEdit
 var player: AudioStreamPlayer
 var http: HTTPRequest
@@ -68,6 +80,12 @@ func _ready() -> void:
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "true"
 	_build_ui()
+	if args.has("demo-themes"):
+		_demo_all_themes()
+		return
+	if args.has("demo-bubbles"):
+		_demo_bubbles()
+		return
 	if not args.has("config"):
 		_status("No --config=<launcher.json> given.")
 		return
@@ -82,21 +100,23 @@ func _ready() -> void:
 
 
 func _build_ui() -> void:
+	backdrop = Backdrop.new()
+	add_child(backdrop)
 	var box := VBoxContainer.new()
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
 	add_child(box)
 	status = Label.new()
 	box.add_child(status)
-	scroll = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	list = VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 10)
-	scroll.add_child(list)
+	start_panel = VBoxContainer.new()
+	start_panel.visible = false
+	start_panel.add_theme_constant_override("separation", 8)
+	box.add_child(start_panel)
+	chat = Chat.new()
+	chat.reduced_motion = args.has("reduced-motion")
+	chat.text_speed = float(args.get("text-speed", "1.0"))
+	box.add_child(chat)
 	input = LineEdit.new()
-	input.placeholder_text = "What do you do?"
+	input.placeholder_text = "What do you do?   (/dm asks the DM out of character; click the story to show it all)"
 	input.text_submitted.connect(_on_submit)
 	box.add_child(input)
 	player = AudioStreamPlayer.new()
@@ -106,6 +126,20 @@ func _build_ui() -> void:
 	http.timeout = 2.0
 	http.request_completed.connect(_on_health)
 	add_child(http)
+	if args.has("theme-file"):
+		args["theme"] = args["theme-file"]  # forced: the service's choice doesn't replace it
+		_apply_theme(ThemePack.from_file(args["theme-file"]))
+	else:
+		_apply_theme(ThemePack.load_pack(str(args.get("theme", ThemePack.DEFAULT))))
+
+
+## Restyle the whole window: controls, background, and the bubbles drawn from now on.
+func _apply_theme(p: ThemePack) -> void:
+	pack = p
+	theme = p.build_ui_theme()
+	backdrop.set_pack(p)
+	chat.pack = p
+	status.add_theme_font_override("font", p.fonts["title"])
 
 
 func _status(text: String) -> void:
@@ -113,29 +147,52 @@ func _status(text: String) -> void:
 	print(text)
 
 
-# ---- the message list -----------------------------------------------------------
-func _add_row(bbcode: String) -> RichTextLabel:
-	var label := RichTextLabel.new()
-	label.bbcode_enabled = true
-	label.fit_content = true
-	label.scroll_active = false
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.add_theme_font_size_override("normal_font_size", 18)
-	label.add_theme_font_size_override("bold_font_size", 18)
-	label.text = bbcode
-	list.add_child(label)
-	_scroll_down()
-	return label
+# ---- the start screen ------------------------------------------------------------
+func _show_start(worlds: Array, last: String) -> void:
+	for c in start_panel.get_children():
+		c.queue_free()
+	var title := Label.new()
+	title.text = "AI Dungeon Master"
+	title.add_theme_font_size_override("font_size", 28)
+	start_panel.add_child(title)
+	if last != "":
+		var cont := Button.new()
+		cont.text = "Continue  (%s)" % last
+		cont.pressed.connect(func(): _begin_session({"type": "resume", "session": last}))
+		start_panel.add_child(cont)
+	var sub := Label.new()
+	sub.text = "New game:"
+	start_panel.add_child(sub)
+	for w in worlds:
+		var b := Button.new()
+		b.text = "%s   (%s)" % [w["id"], w.get("theme", "")] if w.get("theme", "") != "" else str(w["id"])
+		b.pressed.connect(func(): _begin_session({"type": "start", "world": w["id"]}))
+		start_panel.add_child(b)
+	start_panel.visible = true
+	_status("Choose a game.")
 
 
-func _scroll_down() -> void:
-	await get_tree().process_frame
-	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+func _begin_session(msg: Dictionary) -> void:
+	start_panel.visible = false
+	_status("Loading...")
+	_send(msg)
 
 
-func _new_message(id: int, speaker: String) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+## The last exchanges of a resumed session, shown at once (no animation, no voice).
+func _show_history(items: Array) -> void:
+	var hid := -1
+	for it in items:
+		if it["role"] == "player":
+			chat.add_player(str(it["text"]))
+		else:
+			chat.start_message(hid, str(it["speaker"]), bool(it.get("ooc", false)))
+			for s in it["sentences"]:
+				chat.add_sentence(hid, str(s["text"]), s["tag"], bool(it.get("ooc", false)), true)
+			hid -= 1
+
+
+func _new_message(id: int, speaker: String, ooc := false) -> void:
+	var buttons := chat.start_message(id, speaker, ooc)
 	var play := Button.new()
 	play.text = "Play"
 	play.custom_minimum_size = Vector2(72, 0)
@@ -144,21 +201,9 @@ func _new_message(id: int, speaker: String) -> void:
 	replay.text = "Replay"
 	replay.custom_minimum_size = Vector2(72, 0)
 	replay.pressed.connect(_on_replay_pressed.bind(id))
-	var buttons := VBoxContainer.new()
 	buttons.add_child(play)
 	buttons.add_child(replay)
-	row.add_child(buttons)
-	var label := RichTextLabel.new()
-	label.bbcode_enabled = true
-	label.fit_content = true
-	label.scroll_active = false
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.add_theme_font_size_override("normal_font_size", 18)
-	label.add_theme_font_size_override("bold_font_size", 18)
-	label.text = "" if speaker == "DM" else "[b]%s:[/b] " % speaker
-	row.add_child(label)
-	list.add_child(row)
-	messages[id] = {"row": row, "label": label, "play": play, "replay": replay, "buttons": buttons,
+	messages[id] = {"play": play, "replay": replay, "buttons": buttons, "sentences": 0,
 					"clips": [], "done": false, "regen": false, "cut": false, "turn": current_turn}
 	voiced.append(id)
 	while voiced.size() > history:  # older messages lose their audio and buttons
@@ -170,7 +215,6 @@ func _new_message(id: int, speaker: String) -> void:
 	if autoplay_on:
 		queue.append(id)
 	_update_buttons(id)
-	_scroll_down()
 
 
 func _update_buttons(id: int) -> void:
@@ -420,27 +464,45 @@ func _on_message(m: Dictionary) -> void:
 		"ready":
 			_status("Ready%s." % ("" if m.get("voice") else " (no voice)"))
 			if args.has("world"):
-				_send({"type": "start", "world": args["world"]})
+				_begin_session({"type": "start", "world": args["world"]})
+			elif args.has("resume"):
+				_begin_session({"type": "resume", "session": args["resume"]})
 			else:
 				_send({"type": "worlds"})
 		"worlds":
-			var ids: Array = m["worlds"].map(func(w): return w["id"])
-			_status("Worlds: %s (start one with --world=<id>)" % ", ".join(ids))
+			_show_start(m["worlds"], str(m.get("last", "")))
 		"opened":
+			var th: Dictionary = m.get("theme", {})
+			if not args.has("theme") and not th.is_empty():
+				_apply_theme(ThemePack.load_pack(str(th.get("name", "")), th.get("overrides", {})))
+			turn_rec["theme"] = str(th.get("name", ""))
 			_status("%s | %s" % [m["state"]["location"], m["state"]["clock"]])
+			_show_history(m.get("history", []))
+			if not m.get("history", []).is_empty():
+				busy = false  # a resumed session: the player's move
+				turn_rec["history_items"] = m["history"].size()
+				if args.has("autoplay"):
+					_turn_finished({})
 		"turn_start":
 			current_turn = int(m["turn"])
 		"note":
 			_mark("first_text")
-			_add_row("[i][color=#c9a227](DM, out of character) %s[/color][/i]" % m["text"])
+			chat.add_note(str(m["text"]))
 		"sentence":
 			_mark("first_text")
 			_mark("first_dm_sentence" if m["speaker"] == "DM" else "first_npc_sentence")
 			var id := int(m["msg"])
 			if not messages.has(id):
-				_new_message(id, m["speaker"])
-			messages[id]["label"].append_text("%s " % m["text"])
-			_scroll_down()
+				_new_message(id, m["speaker"], bool(m.get("ooc", false)))
+			messages[id]["sentences"] += 1
+			turn_rec["sentences"] = int(turn_rec.get("sentences", 0)) + 1
+			if bool(m.get("ooc", false)):
+				turn_rec["ooc_sentences"] = int(turn_rec.get("ooc_sentences", 0)) + 1
+			var tag: Dictionary = m.get("tag", {})
+			var key := str(tag.get("delivery", "normal"))
+			turn_rec["deliveries"] = turn_rec.get("deliveries", {})
+			turn_rec["deliveries"][key] = int(turn_rec["deliveries"].get(key, 0)) + 1
+			chat.add_sentence(id, str(m["text"]), tag, bool(m.get("ooc", false)))
 		"audio":
 			pending_audio = m
 		"voice_done":
@@ -457,7 +519,7 @@ func _on_message(m: Dictionary) -> void:
 			input.grab_focus()
 			_turn_finished(m)
 		"error":
-			_add_row("[color=red]%s[/color]" % m["message"])
+			chat.add_note("Error: %s" % m["message"])
 			busy = false
 			_turn_finished(m)
 
@@ -527,7 +589,7 @@ func _send_turn(text: String) -> void:
 			messages[id]["cut"] = true
 	_update_all_buttons()
 	current_turn += 1           # the service confirms it with turn_start
-	_add_row("[color=#7fb2ff]> %s[/color]" % text)
+	chat.add_player(text)
 	turn_rec = {"input": text}
 	t_sent = Time.get_ticks_usec()
 	_send({"type": "turn", "text": text})
@@ -567,12 +629,18 @@ func _turn_finished(m: Dictionary) -> void:
 		waited += 0.05
 	if args.has("voice-test"):
 		await _voice_checks()
+	if args.has("ui-test"):
+		await _ui_checks()
 	turn_rec["turn"] = auto_index
 	turn_rec["server"] = m.get("timing", {})
 	auto_log.store_line(JSON.stringify(turn_rec))
 	auto_log.flush()
 	if auto_index >= auto_inputs.size():
 		_status("Autoplay done.")
+		if args.has("screenshot"):
+			chat.reveal_all()
+			await get_tree().create_timer(0.5).timeout
+			get_viewport().get_texture().get_image().save_png(args["screenshot"])
 		await get_tree().create_timer(1.0).timeout
 		_shutdown()
 		get_tree().quit()
@@ -580,6 +648,8 @@ func _turn_finished(m: Dictionary) -> void:
 	var text: String = auto_inputs[auto_index]
 	auto_index += 1
 	_send_turn(text)
+	if args.has("ui-test") and auto_index % 3 == 0:
+		_check_click_reveal()
 	if args.has("voice-test"):
 		await _check_fade()
 
@@ -664,3 +734,113 @@ func _check_fade() -> void:
 	turn_rec["fade_check"] = {"pass": mid < -3.0 and mid > -40.0 and (not player.playing or new_msg_playing)
 									  and player.volume_db == 0.0,
 							  "volume_mid_db": mid, "stopped": not player.playing, "new_message_playing": new_msg_playing}
+
+
+# ---- --ui-test: the play-mode checks, every turn ----------------------------------
+func _ui_checks() -> void:
+	# Wait for the reveal to finish (the text keeps arriving while it reveals).
+	var waited := 0.0
+	while chat.is_busy() and waited < 60.0:
+		await get_tree().create_timer(0.1).timeout
+		waited += 0.1
+	var bubbles := 0
+	for id in messages:
+		if int(messages[id]["turn"]) == current_turn:
+			bubbles += chat.groups[id]["bubbles"].size() if chat.groups.has(id) else 0
+	_check("one bubble per sentence", bubbles == int(turn_rec.get("sentences", 0)),
+		   "%d bubbles, %d sentences" % [bubbles, int(turn_rec.get("sentences", 0))])
+	_check("never more than one sentence revealing at once", chat.max_concurrent <= 1, str(chat.max_concurrent))
+	var all_done := true
+	for g in chat.groups.values():
+		for b in g["bubbles"]:
+			if is_instance_valid(b) and not b.is_done:
+				all_done = false
+	_check("every bubble fully revealed by the end of the turn", all_done)
+	if turn_rec.has("ooc_sentences"):
+		_check("a /dm answer is drawn as an out-of-character card",
+			   str(turn_rec["input"]).to_lower().begins_with("/dm"), str(turn_rec["ooc_sentences"]))
+
+
+## Called right after sending: the first time two or more sentences are
+## waiting, a click must show all of them at once.
+func _check_click_reveal() -> void:
+	var waited := 0.0
+	while chat.queue.size() < 1 and waited < 60.0:
+		await get_tree().create_timer(0.05).timeout
+		waited += 0.05
+	if chat.queue.is_empty():
+		return
+	chat.reveal_all()
+	await get_tree().process_frame
+	var hidden := 0
+	for g in chat.groups.values():
+		for b in g["bubbles"]:
+			if is_instance_valid(b) and b.label.visible_characters != -1:
+				hidden += 1
+	turn_rec["click_reveal_check"] = {"pass": hidden == 0 and not chat.is_busy(), "hidden_after_click": hidden}
+
+
+# ---- --demo-bubbles: one bubble of each kind, for a screenshot -----------------------
+func _demo_all_themes() -> void:
+	var dir: String = args["demo-themes"]
+	DirAccess.make_dir_recursive_absolute(dir)
+	for name in ThemePack.names():
+		chat.clear()
+		_apply_theme(ThemePack.load_pack(name))
+		await get_tree().process_frame
+		await _demo_content("Theme: %s  (%s)" % [name, pack.data.get("label", "")])
+		chat.reveal_all()
+		await get_tree().create_timer(0.8).timeout
+		chat.scroll_vertical = 0
+		await get_tree().create_timer(0.3).timeout
+		get_viewport().get_texture().get_image().save_png(dir.path_join("%s-top.png" % name))
+		chat.scroll_vertical = int(chat.get_v_scroll_bar().max_value)
+		await get_tree().create_timer(0.3).timeout
+		get_viewport().get_texture().get_image().save_png(dir.path_join("%s-bottom.png" % name))
+	get_tree().quit()
+
+
+func _demo_bubbles() -> void:
+	await _demo_content("Every bubble style (demo, no model running)")
+	await get_tree().create_timer(6.0).timeout
+	_demo_shots(args["demo-bubbles"])
+
+
+func _demo_content(title: String) -> void:
+	_status(title)
+	chat.add_player("I ask Tomás who wrote the last line in the ledger.")
+	var demo := [
+		["DM", "The fog comes up the cerro like a slow tide, swallowing the stairs one by one.", {"delivery": "normal", "emotion": "tension", "intensity": 1}],
+		["Tomás Ilabaca", "His voice drops to a whisper.", {"delivery": "normal", "emotion": "tension", "intensity": 1}],
+		["Tomás Ilabaca", "\"The stairs don't know me anymore.\"", {"delivery": "whisper", "emotion": "fear", "intensity": 2}],
+		["Rook", "\"Get down! NOW!\" Rook shouts.", {"delivery": "shout", "emotion": "anger", "intensity": 3}],
+		["DM", "You wonder whether she lied to you about the badge.", {"delivery": "thought", "emotion": "none", "intensity": 0}],
+		["DM", "CRACK!", {"delivery": "sound", "emotion": "fear", "intensity": 2}],
+		["DM", "The note reads: \"Meet me at the pier at midnight. Come alone.\"", {"delivery": "document", "emotion": "tension", "intensity": 1}],
+		["DM", "Something wet drags itself closer in the dark, and the corpse's fingers twitch.", {"delivery": "normal", "emotion": "fear", "intensity": 3}],
+		["DM", "Tomás laughs, warm and sudden, and pours you a second cup.", {"delivery": "normal", "emotion": "joy", "intensity": 2}],
+	]
+	var id := 1
+	var last_speaker := ""
+	for d in demo:
+		if d[0] != last_speaker:
+			id += 1
+			chat.start_message(id, d[0], false)
+			last_speaker = d[0]
+		chat.add_sentence(id, d[1], d[2], false)
+	chat.add_player("/dm how much is a room at the inn?")
+	chat.start_message(99, "DM", true)
+	chat.add_sentence(99, "A room costs two copper a night; a meal, one more.", {"delivery": "normal"}, true)
+	chat.add_note("Your character can't decide that the guard trusts you. What do you do instead?")
+
+
+func _demo_shots(out: String) -> void:
+	chat.reveal_all()
+	await get_tree().create_timer(1.0).timeout
+	chat.scroll_vertical = 0  # two pictures: the top of the conversation, then the bottom
+	await get_tree().create_timer(0.3).timeout
+	get_viewport().get_texture().get_image().save_png(out.get_basename() + "-top.png")
+	chat.scroll_vertical = int(chat.get_v_scroll_bar().max_value)
+	await get_tree().create_timer(0.3).timeout
+	get_viewport().get_texture().get_image().save_png(out.get_basename() + "-bottom.png")
+	get_tree().quit()

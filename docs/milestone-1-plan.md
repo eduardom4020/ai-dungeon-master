@@ -589,14 +589,18 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
 2. **Status (3 Dec 2026): built and tested.** See `foundation-report-2026-12-03.md`: the Godot window → frozen service → llama-server chain, 50 turns per world, Phase 0 speeds held, and the gate passed. Open: the voice's slow tail. The Granite embedding swap was tried and parked (`embedding-swap-granite-2026-12-03.md`); MiniLM stays, and its training-data licence question is deferred to before the release gate.
 
    **Foundation on the winning configuration:** the service in a frozen `.exe` (PyInstaller) and a bare Godot window that streams a turn sentence by sentence and speaks it. Check that the Phase 0 numbers hold end to end through Godot.
-3. **Play mode in Godot:**
+3. **Status (3 Dec 2026): built and tested.** See `play-mode-report-2026-12-03.md`: tagged bubbles, one-at-a-time reveal, `/dm` cards, start screen and resume; tagger 100% delivery and 54% emotion on held-out sentences.
+
+   **Play mode in Godot:**
    - the chat with bubbles (sentence by sentence), the input, notes, `/dm`, save and resume;
    - the sentence tagging rules (delivery and emotion), with an eval set of tagged sentences from the playtest transcripts.
 4. **Dockable panels:**
    - the docking system;
    - Glossary, Timeline, What I know, Notes, Here and now;
    - character vs player knowledge tags in the world graph, with the Secrets-leak test.
-5. **Genre themes:** sci-fi, contemporary and medieval packs (fonts, reveal shaders, bubble styles), picked from the canon; plus the accessibility settings.
+5. **Status (3 Dec 2026): mostly done, ahead of order** (asked by the user after phase 3). See `ui-themes.md`: 14 themes (scifi, medieval, contemporary, victorian, noir, horror, cyberpunk, post-apocalyptic, western, nautical, east-asian, fairy tale, mythic, elemental) styling the whole UI, matched from the canon or the wiki, and a wiki `theme.json` template. Styles are data: each theme describes its bubbles and window as layer lists that `style_painter.gd` and `backdrop.gd` interpret, documented for people in `game/themes/README.md`; the Creator can make a custom style (keep, another built-in, colours, or described in words) and saves it as the world's `theme.json`. Still to do: per-theme reveal animations, and the plain-font setting.
+
+   **Genre themes:** sci-fi, contemporary and medieval packs (fonts, reveal shaders, bubble styles), picked from the canon; plus the accessibility settings.
 6. **Suggested actions:** the challenge flag in the router, the post-narration suggestion call, the settings switch. Eval: no suggestions on dialogue turns, and no suggestion is ever an outcome.
 7. **Creator in Godot:** the import, review, gaps and done screens.
 8. **Sound library:** the sound plan, generation, preview, then the session top-up.

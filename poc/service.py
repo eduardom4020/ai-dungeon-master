@@ -10,9 +10,11 @@ the PC can drive the game.
 
 Client -> service (JSON text frames):
     {"type": "hello", "token": "..."}                      first, always
-    {"type": "worlds"}                                      -> {"type": "worlds", "worlds": [...]}
+    {"type": "worlds"}                                      -> {"type": "worlds", "worlds": [...], "last": ref}
     {"type": "start", "world": "<id>"}                     a new session; streams the opening
-    {"type": "resume", "session": "<world>/<session>"}     -> {"type": "opened", ...}
+    {"type": "resume", "session": "<world>/<session>"|"last"} -> {"type": "opened", "history": [...]}
+        history: the last exchanges as {"role": "player", "text"} and
+        {"role": "message", "speaker", "sentences": [{"text", "tag"}], "ooc"}
     {"type": "turn", "text": "..."}                         one player turn
     {"type": "voice_message", "msg": id}                    voice a past message again (its speech
                                                             was cut off by a new turn); -> audio
@@ -23,9 +25,12 @@ Client -> service (JSON text frames):
 Service -> client, during a turn (or the opening), in this order per item:
     {"type": "turn_start", "turn": n}
     {"type": "note", "text"}                     out-of-character note (refused claim)
-    {"type": "sentence", "msg", "speaker": "DM"|<NPC name>, "text", "turn"}
+    {"type": "sentence", "msg", "speaker": "DM"|<NPC name>, "text", "turn", "tag", "ooc"}
         A "message" is one speaker's block in a turn (an NPC's line, the
         DM's narration): consecutive sentences of one speaker share its id.
+        tag = {"delivery": normal|whisper|shout|thought|sound|document,
+               "emotion": none|fear|anger|joy|sorrow|tension, "intensity": 0-3}
+        (delivery.py); ooc = the answer to a /dm question (out of character).
     {"type": "audio", "turn", "msg", "seq", "speaker", "text", "samples", "rate", "regen"}
         followed by ONE binary frame: int16 little-endian mono PCM
     {"type": "voice_done", "msg", "regen"}       all of that message's speech has been sent
@@ -64,6 +69,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import agents  # noqa: E402
 import campaign  # noqa: E402
+import delivery  # noqa: E402
+import ui_theme  # noqa: E402
 import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
@@ -78,6 +85,52 @@ def _exchange(h) -> dict:
         return {"player": h.get("player", ""), "dm": h.get("dm", "")}
     h = list(h) + ["", ""]
     return {"player": str(h[0]), "dm": str(h[1])}
+
+
+_SENT = __import__("re").compile(r'.+?(?:[.!?…]+["”’]?(?=\s|$)|$)', __import__("re").S)
+
+
+def world_theme(world) -> dict:
+    """The world's visual theme (ui_theme.py): its wiki's theme.json, else
+    the genre its canon or wiki suggests."""
+    try:
+        return ui_theme.resolve(campaign.load(world.campaign, world.session)) if world.campaign else \
+            {"name": ui_theme.DEFAULT, "overrides": {}, "source": "default"}
+    except Exception:  # noqa: BLE001 -- a theme never stops a game
+        return {"name": ui_theme.DEFAULT, "overrides": {}, "source": "default (error)"}
+
+
+def history_messages(world, last: int = 8) -> list:
+    """The last exchanges as the client shows them: the player's line, then
+    the NPC's line (stored as "Name: line" on the first line of the DM
+    text when an NPC spoke) and the DM's narration, split into tagged
+    sentences. Refused-claim notes ("[NOT TRUE: ...]") are left out."""
+    names = {n.name for n in world.npcs.values()}
+    out = []
+    for h in list(world.recent_history or [])[-last:]:
+        ex = _exchange(h)
+        player = ex["player"].split(" [NOT TRUE:")[0].strip()
+        if player and player != "(the session begins)":
+            out.append({"role": "player", "text": player})
+        ooc = player.lower().startswith("/dm")
+        dm = ex["dm"]
+        blocks = []
+        first, _, rest = dm.partition("\n")
+        name, sep, line = first.partition(": ")
+        if sep and name in names:
+            blocks.append((name, line))
+            dm = rest
+        blocks.append(("DM", dm))
+        for speaker, text in blocks:
+            tagger = delivery.Tagger(speaker)
+            pieces = []
+            split = SentenceSplitter(pieces.append)  # the same splitting as live play ("Dr." isn't an end)
+            split.feed(text + " ")
+            split.finish()
+            sentences = [{"text": t.strip(), "tag": tagger.tag(t)} for t in pieces if t.strip()]
+            if sentences:
+                out.append({"role": "message", "speaker": speaker, "sentences": sentences, "ooc": ooc})
+    return out
 
 
 class SentenceSplitter:
@@ -179,6 +232,7 @@ class Game:
         self.t0 = 0.0
         self.marks = {}
         self.msg_id, self.cur_msg = 0, None
+        self.tagger, self.ooc = None, False
         self.messages = {}  # msg id -> {turn, speaker, voice, sentences}: the last HISTORY ones
         self.speech = Speech(self._send_audio, self._send_voice_done, voice_enabled)
 
@@ -216,11 +270,13 @@ class Game:
             self._close_message()
             self.msg_id += 1
             self.cur_msg = self.msg_id
+            self.tagger = delivery.Tagger(speaker)  # one per message: set-ups carry to the next line
             self.messages[self.msg_id] = {"turn": self.turn, "speaker": speaker, "voice": voice_name, "sentences": []}
             for old in sorted(self.messages)[:-HISTORY]:
                 del self.messages[old]
         self.messages[self.cur_msg]["sentences"].append(text)
-        self.send({"type": "sentence", "turn": self.turn, "msg": self.cur_msg, "speaker": speaker, "text": text})
+        self.send({"type": "sentence", "turn": self.turn, "msg": self.cur_msg, "speaker": speaker, "text": text,
+                   "tag": self.tagger.tag(text), "ooc": self.ooc})
         self.speech.say(self.turn, self.cur_msg, speaker, text, voice_name)
 
     def voice_message(self, msg):
@@ -254,8 +310,10 @@ class Game:
     def open(self, world, ref):
         self.world, self.path = world, campaign.session_path(ref)
         agents.set_player(world)
+        campaign.LAST_SESSION.parent.mkdir(parents=True, exist_ok=True)
+        campaign.LAST_SESSION.write_text(ref, encoding="utf-8")
         self.send({"type": "opened", "session": ref, "state": self._state(),
-                   "history": [_exchange(h) for h in list(world.recent_history or [])[-6:]]})
+                   "history": history_messages(world), "theme": world_theme(world)})
         if not world.recent_history:  # a new session: the DM opens it
             self._begin()
             split = SentenceSplitter(lambda s: self._sentence("DM", s, self.speech_voice("DM")))
@@ -271,6 +329,7 @@ class Game:
 
     def play(self, text):
         self._begin()
+        self.ooc = text.strip().lower().startswith("/dm")
         split = SentenceSplitter(lambda s: self._sentence("DM", s, self.speech_voice("DM")))
         npc_streamed = set()
 
@@ -286,11 +345,21 @@ class Game:
             self._mark("first_text")
             self.send({"type": "note", "turn": self.turn, "text": note})
 
-        dm_text, verdict = orchestrator.run_turn(
-            self.world, text, stream_cb=split.feed, on_note=on_note, on_npc_line=on_npc_line,
-            on_npc_sentence=on_npc_sentence, on_timing=lambda ev, s: self.marks.setdefault(ev, round(s, 3)))
-        split.finish()
+        try:
+            dm_text, verdict = orchestrator.run_turn(
+                self.world, text, stream_cb=split.feed, on_note=on_note, on_npc_line=on_npc_line,
+                on_npc_sentence=on_npc_sentence, on_timing=lambda ev, s: self.marks.setdefault(ev, round(s, 3)))
+            split.finish()
+        finally:
+            self.ooc = False
         self._done(dm_text, {"awaiting_player": bool(verdict.get("awaiting_player"))})
+
+
+def _theme_name(world_id: str) -> str:
+    try:
+        return ui_theme.resolve(campaign.Campaign(world_id)).get("name") or "custom"
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def serve(port: int, token: str, voice_enabled: bool):
@@ -333,6 +402,8 @@ def serve(port: int, token: str, voice_enabled: bool):
             game.open(world, ref)
 
         def resume(ref):
+            if ref == "last":
+                ref = campaign.LAST_SESSION.read_text(encoding="utf-8").strip()
             game.open(WorldState.load(campaign.session_path(ref)), ref)
 
         for raw in conn:
@@ -341,8 +412,10 @@ def serve(port: int, token: str, voice_enabled: bool):
             msg = json.loads(raw)
             kind = msg.get("type")
             if kind == "worlds":
-                game.send({"type": "worlds", "worlds": [
-                    {"id": w, "sessions": campaign.sessions(w)[-5:]} for w in campaign.worlds()]})
+                last = campaign.LAST_SESSION.read_text(encoding="utf-8").strip() if campaign.LAST_SESSION.exists() else ""
+                game.send({"type": "worlds", "last": last if last and campaign.session_path(last).exists() else "",
+                           "worlds": [{"id": w, "sessions": campaign.sessions(w)[-5:],
+                                       "theme": _theme_name(w)} for w in campaign.worlds()]})
             elif kind == "start":
                 job(start, msg["world"])
             elif kind == "resume":

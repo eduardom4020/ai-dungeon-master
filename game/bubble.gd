@@ -1,0 +1,179 @@
+class_name Bubble
+extends MarginContainer
+## One sentence (or a player line, or a DM note) on screen. HOW it is drawn
+## comes entirely from the world's theme: a list of layers per bubble kind
+## (ThemePack.shape_for), painted by StylePainter. Nothing about any
+## particular theme is written here. See game/themes/README.md.
+##
+## The tag decides WHAT kind it is: normal, whisper (soft, slow), shout (a
+## burst that shakes), thought, sound (no bubble, one big word), document,
+## ooc (/dm answers), note, player; and the emotion tints the text (fear
+## trembles). Reduced motion turns shakes and trembles off.
+
+signal revealed
+
+# characters per second, before the player's text speed
+const SPEED := {"normal": 55.0, "whisper": 24.0, "shout": 110.0, "thought": 40.0,
+				"document": 70.0, "sound": 1000.0, "ooc": 80.0, "player": 1000.0, "note": 1000.0}
+
+var pack: ThemePack
+var kind := "npc"                # narration | npc | player | note
+var style := "normal"            # the delivery, or ooc / player / note
+var emotion := "none"
+var intensity := 0
+var reduced_motion := false
+var text_speed := 1.0
+var label: RichTextLabel
+var _tween: Tween
+var _seed := 0
+var is_revealing := false
+var is_done := false
+
+
+func setup(theme_pack: ThemePack, text: String, tag: Dictionary, bubble_kind: String, ooc: bool) -> void:
+	pack = theme_pack
+	kind = bubble_kind
+	style = "ooc" if ooc else (bubble_kind if bubble_kind in ["player", "note"] else str(tag.get("delivery", "normal")))
+	emotion = str(tag.get("emotion", "none"))
+	intensity = int(tag.get("intensity", 0))
+	_seed = hash(text)
+	label = RichTextLabel.new()
+	label.bbcode_enabled = true
+	label.fit_content = true
+	label.scroll_active = false
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var base := pack.size()
+	var size: int = {"whisper": base - 2, "shout": base + 6, "sound": base + 16, "document": base - 1,
+					 "ooc": base - 1, "note": base - 1}.get(style, base)
+	for key in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]:
+		label.add_theme_font_size_override(key, size)
+	label.add_theme_color_override("default_color", _text_color())
+	if style == "sound":
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		label.add_theme_font_override("bold_font", pack.fonts["title"])
+	var pad: Array = shape().get("padding", [20, 12])
+	if style == "sound":
+		pad = [2, 2]
+	if pad.size() == 2:
+		pad = [pad[0], pad[1], pad[0], pad[1]]
+	add_theme_constant_override("margin_left", int(pad[0]))
+	add_theme_constant_override("margin_top", int(pad[1]))
+	add_theme_constant_override("margin_right", int(pad[2]))
+	add_theme_constant_override("margin_bottom", int(pad[3]))
+	add_child(label)
+	label.text = _decorate(text)
+	label.visible_characters = 0
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	queue_redraw()
+
+
+## The colour set of this bubble: by delivery first, then by who speaks.
+func _colors() -> Dictionary:
+	if style in ["whisper", "shout", "thought", "document", "ooc", "note", "player"]:
+		return pack.bubble(style)
+	return pack.bubble("narration" if kind == "narration" else "npc")
+
+
+func _text_color() -> Color:
+	if style == "sound":  # no bubble behind it: the colour made for the window's background
+		return pack.name_color()
+	var c: Color = _colors()["text"]
+	if emotion != "none" and style not in ["document", "ooc", "note", "player", "shout"]:
+		c = c.lerp(pack.emotion_tint(emotion), clampf(0.12 * intensity, 0.0, 0.36))
+	return c
+
+
+func _decorate(text: String) -> String:
+	var t := text.replace("[", "[lb]")
+	match style:
+		"whisper", "thought", "ooc", "note":
+			t = "[i]%s[/i]" % t
+		"shout":
+			t = "[b]%s[/b]" % t
+		"sound":
+			t = "[center][b]%s[/b][/center]" % t.to_upper()
+		"document":
+			t = "[code]%s[/code]" % t
+	if emotion == "anger" and intensity >= 2 and style not in ["shout", "sound"]:
+		t = "[b]%s[/b]" % t
+	if not reduced_motion and emotion == "fear" and intensity >= 2 and style != "sound":
+		t = "[shake rate=18 level=%d connected=1]%s[/shake]" % [2 + intensity * 2, t]
+	return t
+
+
+## Reveal the text at this style's pace; emits `revealed` when done.
+func reveal() -> void:
+	is_revealing = true
+	var chars := label.get_total_character_count()
+	var cps: float = SPEED.get(style, 55.0) * maxf(text_speed, 0.1)
+	var seconds := clampf(chars / cps, 0.05, 8.0)
+	if style == "shout" and not reduced_motion:
+		_shake(0.45)
+	_tween = create_tween()
+	_tween.tween_property(label, "visible_characters", chars, seconds).from(0)
+	_tween.tween_callback(_finish)
+
+
+## Show it all now (the player clicked, or history).
+func show_all() -> void:
+	if _tween and _tween.is_valid():
+		_tween.kill()
+	label.visible_characters = -1
+	if not is_done:
+		_finish()
+
+
+func _finish() -> void:
+	label.visible_characters = -1
+	is_revealing = false
+	if not is_done:
+		is_done = true
+		revealed.emit()
+
+
+func _shake(seconds: float) -> void:
+	# Containers own position and size: shake with rotation and scale.
+	pivot_offset = size / 2
+	var t := create_tween()
+	t.tween_property(self, "scale", Vector2(1.06, 1.06), 0.06)
+	for i in 6:
+		t.tween_property(self, "rotation", deg_to_rad(2.2 if i % 2 == 0 else -2.2), seconds / 8)
+	t.tween_property(self, "rotation", 0.0, seconds / 8)
+	t.parallel().tween_property(self, "scale", Vector2.ONE, 0.12)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		queue_redraw()
+
+
+# ---- drawing -------------------------------------------------------------------
+## The keys to look this bubble's layers up by, most specific first.
+func shape_keys() -> Array:
+	var keys: Array = []
+	if style not in ["normal"]:
+		keys.append(style)
+	keys.append(kind)
+	keys.append("default")
+	return keys
+
+
+func shape() -> Dictionary:
+	return pack.shape_for(shape_keys())
+
+
+func _draw() -> void:
+	if style == "sound" or pack == null:
+		return
+	var painter := StylePainter.new()
+	painter.canvas = self
+	painter.rect = Rect2(Vector2.ZERO, size)
+	painter.colors = _colors()
+	painter.pack = pack
+	painter.whisper = style == "whisper"
+	painter.tail_right = style == "player"
+	painter.rng = RandomNumberGenerator.new()
+	painter.rng.seed = _seed  # the same hand-drawn wobble every time it's redrawn
+	painter.paint(shape().get("layers", []))

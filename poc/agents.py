@@ -1682,6 +1682,10 @@ DROP_SPEECH_ON_NPC_TURNS = True
 _META_SENTENCE = re.compile(r"\bNEXT\s*:|\byour move\b|\bout of character\b|\bOOC\b",
                             re.IGNORECASE)
 _SENTENCE_END = re.compile(r"[.!?…][\"”’')\]]*\s$")
+# Titles before a name aren't sentence ends ("... and Dr. Solis turns"): in
+# the play UI each sentence is its own bubble and voice clip, so a split at
+# "Dr." showed up as two broken bubbles (phase 3 test, 3 Dec 2026).
+_ABBREVIATION_END = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Mx|St|Sgt|Capt|Cpt|Lt|Cpl|Col|Gen|Prof|Rev|Fr|Sr|Jr|Mt|No|vs)\.\s$")
 
 
 class NarrationFilter:
@@ -1719,7 +1723,8 @@ class NarrationFilter:
                 self.in_quote = False
             elif ch == '"':
                 self.in_quote = not self.in_quote
-            elif ch.isspace() and not self.in_quote and _SENTENCE_END.search(self.buf):
+            elif (ch.isspace() and not self.in_quote and _SENTENCE_END.search(self.buf)
+                  and not _ABBREVIATION_END.search(self.buf)):
                 self._sentence(self.buf)
                 self.buf = ""
                 if self.stopped:

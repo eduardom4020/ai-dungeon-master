@@ -1,0 +1,132 @@
+"""Deterministic probe for world themes (ui_theme.py): genre matching, the
+wiki's theme.json template, and the real worlds' choices. No model, <1 s.
+
+    python evals/probe_theme.py
+"""
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.stdout.reconfigure(encoding="utf-8")
+import ui_theme  # noqa: E402
+
+failures = 0
+
+
+def check(label, got, want):
+    global failures
+    ok = got == want
+    failures += not ok
+    print(f"{'ok ' if ok else 'BAD'} {label:70} -> {got!r}" + ("" if ok else f" (want {want!r})"))
+
+
+print("== genre matching on canon text")
+for text, want in [
+    ("A claustrophobic cyber-noir thriller aboard a corporate space station run by a rogue AI.", "scifi"),
+    ("Year 3150. Colony ships, android crews, neural implants and hologram markets.", "scifi"),
+    ("A medieval kingdom of knights and castles, where dwarves keep the old forges.", "medieval"),
+    ("High fantasy: a frontier town with a tavern, a wizard's tower and dragons in the hills.", "medieval"),
+    ("Modern-day Lisbon, 2024. Smartphones, a photographer, and an urban fantasy mystery.", "contemporary"),
+    ("A Victorian city of gaslight and fog, 1888, with a gothic cathedral and steam carriages.", "victorian"),
+    ("Steampunk airships and clockwork automatons over a soot-covered industrial capital.", "victorian"),
+    ("A hard-boiled detective story in 1940s Los Angeles: fedoras, jazz clubs and a dame in trouble.", "noir"),
+    ("Cosmic horror in a haunted New England town; cultists, eldritch rituals and a creeping dread.", "horror"),
+    ("A vampire court rules the city's nights; old blood, curses and a ghost in the crypt.", "horror"),
+    ("Cyberpunk megacity 2077: netrunners, street samurai, chrome and neon, corpo black markets.", "cyberpunk"),
+    ("Thirty years after the bombs: a wasteland of mutants, raiders and scavengers in irradiated ruins.", "post_apocalyptic"),
+    ("Zombies overran the cities; the survivors hold a bunker and ration the last water.", "post_apocalyptic"),
+    ("The wild west, 1876: a gunslinger, a corrupt sheriff, a saloon and a bounty hunter on the trail.", "western"),
+    ("Pirates of the Caribbean age of sail: a galleon, a treasure map and a mutinous first mate.", "nautical"),
+    ("A wuxia tale of rival martial arts sects, a jade emperor and a wandering ronin.", "east_asian"),
+    ("Feudal Japan under the shogun: samurai, ninja and a daimyo's shrine.", "east_asian"),
+    ("Once upon a time, in an enchanted forest of talking animals, a princess and a gingerbread house.", "fairy_tale"),
+    ("Greek mythology: the gods of Olympus, a demigod hero, the oracle and the minotaur's labyrinth.", "mythic"),
+    ("Norse myth: Odin's ravens, Valhalla and the coming of the titans.", "mythic"),
+    ("A world of the four elements, where benders shape fire, water, earth and air.", "elemental"),
+    ("Elemental magic rules the realm: fire-benders, the water tribe and the elemental planes beyond.", "elemental"),
+    ("", ui_theme.DEFAULT),
+    ("A quiet story about nothing in particular.", ui_theme.DEFAULT),
+]:
+    check(text[:68], ui_theme.match(text)[0], want)
+
+
+class FakeCampaign:
+    def __init__(self, wiki_dir, canon=""):
+        self.wiki_dir, self._canon, self.pages = Path(wiki_dir), canon, {}
+
+    def canon_text(self):
+        return self._canon
+
+
+print("\n== the wiki's theme.json")
+with tempfile.TemporaryDirectory() as d:
+    camp = FakeCampaign(d, canon="A space station thriller with androids.")
+    check("no theme.json: the canon decides", ui_theme.resolve(camp)["name"], "scifi")
+    (Path(d) / "theme.json").write_text(json.dumps(
+        {"base": "medieval", "label": "Ashwick in winter", "accent": "#8b1e1e",
+         "bubbles": {"narration": {"bg": "#d8c8a0"}}}), encoding="utf-8")
+    r = ui_theme.resolve(camp)
+    check("base + overrides: the base wins over the canon", r["name"], "medieval")
+    check("  the overrides are passed on", r["overrides"].get("accent"), "#8b1e1e")
+    check("  nested overrides too", r["overrides"]["bubbles"]["narration"]["bg"], "#d8c8a0")
+    check("  the label", r["label"], "Ashwick in winter")
+    (Path(d) / "theme.json").write_text(json.dumps(
+        {"label": "Coral reef", "shapes": {"default": {"layers": [{"type": "fill"}]}}, "background": {"color": "#003344"}}), encoding="utf-8")
+    r = ui_theme.resolve(camp)
+    check("no base: a theme of its own (the client fills gaps from its default)", (r["name"], r["label"]),
+          ("", "Coral reef"))
+    (Path(d) / "theme.json").write_text("{ not json", encoding="utf-8")
+    check("a broken theme.json is ignored (the canon decides)", ui_theme.resolve(camp)["name"], "scifi")
+
+print("\n== the real worlds")
+import campaign  # noqa: E402
+for world, want in [("ashwick", "medieval"), ("scifi-thriller-d445", "scifi"),
+                    ("ledger-of-fog-765b", "contemporary"), ("lanternfall", "victorian")]:
+    if world in campaign.worlds():
+        check(world, ui_theme.resolve(campaign.Campaign(world))["name"], want)
+
+print("\n== the theme format (theme_schema.py, game/themes/README.md)")
+import re  # noqa: E402
+import theme_schema as ts  # noqa: E402
+for name in ts.builtins():
+    _, w = ts.validate(ts.builtin(name))
+    check(f"built-in {name} is valid as shipped", [x for x in w if not x.startswith("note:")], [])
+# the Python lists name exactly what the Godot painter draws
+game = Path(__file__).resolve().parents[2] / "game"
+painter = (game / "style_painter.gd").read_text(encoding="utf-8")
+backdrop = (game / "backdrop.gd").read_text(encoding="utf-8")
+# match-case lines: tabs, one or more "names", a colon, then nothing but a comment
+cases = lambda src: {m for line in re.findall(r'^\t+("[a-z_0-9]+"(?:, "[a-z_0-9]+")*):\s*(?:#.*)?$', src, re.M)
+                     for m in re.findall(r'"(\w+)"', line)}
+known = set(ts.LAYERS) | set(ts.OUTLINES) - {"rect"} | set(ts.EDGE_LINES) - {"solid"} | set(ts.TEXTURES) | \
+    set(ts.BANDS) | set(ts.DECOR)
+check("every painter primitive is in theme_schema", sorted(cases(painter) - known), [])
+check("every theme_schema primitive is in the painter", sorted(known - cases(painter)), [])
+check("every background layer is in the backdrop", sorted(set(ts.BACKGROUND_LAYERS) ^ cases(backdrop)), [])
+
+bad = {"base": "medieval", "label": "x", "sparkle": 1, "fonts": {"body": "Comic.ttf"},
+       "bubbles": {"narration": {"bg": "#f0f0f0", "text": "#e8e8e8"}, "villain": {"bg": "#000"}},
+       "shapes": {"default": {"layers": [{"type": "fill"}, {"type": "lasers"},
+                                         {"type": "decor", "kind": "dragons"},
+                                         {"type": "edge", "line": "zigzag"},
+                                         {"type": "edge", "color": "red"}]}},
+       "background": {"layers": [{"type": "rain"}, {"type": "stars"}]}}
+clean, w = ts.validate(bad)
+check("unknown keys are dropped", "sparkle" in clean, False)
+check("missing fonts are dropped", clean.get("fonts"), {})
+check("unknown bubble kinds are dropped", "villain" in clean["bubbles"], False)
+check("unknown layers, kinds and lines are dropped; bad colours too",
+      [l.get("type") for l in clean["shapes"]["default"]["layers"]], ["fill", "edge"])
+check("  the edge keeps its default colour", "color" in clean["shapes"]["default"]["layers"][1], False)
+check("unknown background layers are dropped", [l["type"] for l in clean["background"]["layers"]], ["stars"])
+check("unreadable text is fixed", ts.contrast(clean["bubbles"]["narration"]["text"], "#f0f0f0") >= 3.0, True)
+check("  and the Creator is told why", any("hard to read" in x for x in w), True)
+own, _ = ts.validate({"label": "Coral", "shapes": {"default": {"layers": [{"type": "fill"}]}}})
+check("a theme of its own doesn't inherit the default's shapes", sorted(ts.full(own)["shapes"]), ["default"])
+check("  nor its background pattern", ts.full(own)["background"]["layers"], [])
+check("describe() names every primitive", all(k in ts.describe() for k in known | set(ts.BACKGROUND_LAYERS)), True)
+
+print(f"\n{'ALL OK' if not failures else f'{failures} FAILURE(S)'}")
+sys.exit(1 if failures else 0)

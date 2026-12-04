@@ -38,7 +38,10 @@ python -m PyInstaller build/service.spec --noconfirm --distpath build/dist --wor
 Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<world id>
 ```
 
-- Without `--world`, the window lists the worlds.
+- Without `--world`, a start screen offers "Continue" (the last session) and a new game per world. `--resume=last` (or a session id) continues one directly.
+- `--reduced-motion` turns shakes and trembles off; `--text-speed=1.5` speeds up the reveal.
+- `--demo-bubbles=<png>` draws one bubble of each kind and saves screenshots, with no model needed.
+- Themes: the world's theme comes from the service (`docs/ui-themes.md`). `--theme=<name>` forces one; `--demo-themes=<dir>` renders every theme.
 - Logs go to `<ADM_DATA_DIR>/logs/` (`service.log`, `llama-server.log`).
 
 **The voice.**
@@ -47,6 +50,8 @@ Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<w
 - Replay waits until a message's audio is complete.
 - Sending a message fades the voice out.
 - `--voice-test` (with `--autoplay`) presses the buttons and checks each of these rules.
+
+**The bubbles.** Each sentence arrives tagged (delivery, emotion; `poc/delivery.py`) and is drawn by `bubble.gd`. `chat.gd` reveals one sentence at a time; a click on the story shows everything. `--ui-test` checks the reveal order, click-to-reveal and the `/dm` cards each turn; `--screenshot=<png>` saves the window at the end of an autoplay.
 
 **Autoplay (tests).** This replays a playtest's inputs and logs what the player would see and hear, per turn. The window is muted unless `--audible` is given.
 
