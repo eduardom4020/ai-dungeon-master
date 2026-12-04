@@ -11,6 +11,9 @@ const DEFAULT := "scifi"
 
 var data := {}
 var fonts := {}      # body, italic, bold, title, mono -> Font
+var dir := ""        # a theme file's own folder (--theme-file): its SVGs are looked for there first
+var _svg_src := {}   # file -> SVG text ("" = not found)
+var _svg_tex := {}   # hash of the recoloured SVG text + scale -> ImageTexture
 
 
 static func load_pack(name: String, overrides: Dictionary = {}) -> ThemePack:
@@ -39,7 +42,9 @@ static func from_file(path: String) -> ThemePack:
 	var over: Dictionary = d.duplicate(true)
 	var base := str(over.get("base", ""))
 	over.erase("base")
-	return load_pack(base, over)
+	var p := load_pack(base, over)
+	p.dir = path.get_base_dir()
+	return p
 
 
 static func names() -> PackedStringArray:
@@ -182,3 +187,97 @@ func build_ui_theme() -> Theme:
 	th.set_font("bold_italics_font", "RichTextLabel", fonts["italic"])
 	th.set_font("mono_font", "RichTextLabel", fonts["mono"])
 	return th
+
+
+# ---- characters' and groups' own looks (poc/speaker_style.py) --------------------
+## "speaker:<name>" or "group:<name>" -> that style ({} if none):
+## {"colors": {bg, border, text}, "name": "#..", "shape": {padding, layers}}
+func speaker_style(key: String) -> Dictionary:
+	var kind := key.get_slice(":", 0)
+	var who := key.substr(kind.length() + 1)
+	var section := "speakers" if kind == "speaker" else ("groups" if kind == "group" else "")
+	if section == "" or who == "":
+		return {}
+	var st = data.get(section, {}).get(who, {})
+	return st if st is Dictionary else {}
+
+
+## A style that arrived during play (the DM's stylist).
+func add_speaker_style(key: String, style: Dictionary) -> void:
+	var kind := key.get_slice(":", 0)
+	var section := "speakers" if kind == "speaker" else "groups"
+	if not data.has(section) or not data[section] is Dictionary:
+		data[section] = {}
+	data[section][key.substr(kind.length() + 1)] = style
+
+
+# ---- SVG artwork ------------------------------------------------------------------
+## The text of an SVG a theme names ("file": "romance/paper.svg"), looked for:
+## 1. in the theme's "assets" (a world's wiki SVGs, inlined by the service);
+## 2. next to a theme file opened with --theme-file;
+## 3. in res://themes/ (the built-in themes' artwork).
+## Paths stay inside those folders: no "..", no absolute paths.
+func svg_source(file: String) -> String:
+	if _svg_src.has(file):
+		return _svg_src[file]
+	var text := ""
+	var assets: Dictionary = data.get("assets", {})
+	if assets.has(file):
+		text = str(assets[file])
+	elif file != "" and not file.contains("..") and not file.is_absolute_path():
+		for root in ([dir] if dir != "" else []) + ["res://themes"]:
+			var path: String = root.path_join(file)
+			if FileAccess.file_exists(path):
+				text = FileAccess.get_file_as_string(path)
+				break
+	if text == "":
+		push_warning("theme SVG not found: %s" % file)
+	_svg_src[file] = text
+	return text
+
+
+## The SVG as a texture, recoloured: "@bg", "@border", "@text", "@accent",
+## "@muted" and "$palette" written in the SVG become those colours, and
+## `recolor` maps the drawing's own colours ({"#ff00ff": "@bg"}) the same way,
+## so an SVG drawn with real colours in any editor can follow the theme.
+func svg_texture(file: String, tokens: Dictionary, recolor: Dictionary, scale := 1.0) -> Texture2D:
+	var text := svg_source(file)
+	if text == "":
+		return null
+	for from in recolor:  # the drawing's colours first (case-insensitive: #FF00FF and #ff00ff)
+		var to := str(recolor[from])
+		var c: String = tokens.get(to, to)
+		text = text.replacen(str(from), c)
+	var keys := tokens.keys()
+	keys.sort_custom(func(a, b): return str(a).length() > str(b).length())  # "$gold_dark" before "$gold"
+	for k in keys:
+		text = text.replace(str(k), str(tokens[k]))
+	var key := "%d|%s" % [text.hash(), scale]
+	if _svg_tex.has(key):
+		return _svg_tex[key]
+	var img := Image.new()
+	if img.load_svg_from_string(text, scale) != OK:
+		push_warning("theme SVG could not be read: %s" % file)
+		_svg_tex[key] = null
+		return null
+	var tex := ImageTexture.create_from_image(img)
+	_svg_tex[key] = tex
+	return tex
+
+
+## Colour tokens for SVGs: the general ones and the palette, plus `own`
+## (a bubble kind's @bg/@border/@text). Colours become #rrggbb; opacity
+## belongs in the SVG (fill-opacity) or the layer's "alpha".
+func svg_tokens(own: Dictionary = {}) -> Dictionary:
+	var t := {"@accent": "#" + col("accent", "#ffffff").to_html(false),
+			  "@muted": "#" + col("muted", "#888888").to_html(false),
+			  "@text": "#" + col("text", "#eeeeee").to_html(false),
+			  "@window": "#" + Color(str(data.get("background", {}).get("color", "#111111"))).to_html(false)}
+	var pal: Dictionary = data.get("palette", {})
+	for k in pal:
+		if pal[k] is String:
+			t["$" + str(k)] = "#" + Color(str(pal[k])).to_html(false)
+	for k in own:
+		t["@" + str(k)] = "#" + Color(own[k]).to_html(false)
+	return t
+

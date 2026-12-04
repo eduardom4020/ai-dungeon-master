@@ -27,6 +27,8 @@ extends Control
 ##       --theme=<name>          force a theme (default: the world's, chosen by the service)
 ##       --theme-file=<json>     force a theme file (a wiki's theme.json, or one being written)
 ##       --demo-themes=<dir>     the demo in every theme, one screenshot each
+##       --demo-speakers=<png>   the demo with a character's and a group's own look, and a
+##                               restyle after the fact (as the DM's stylist does)
 ## launcher.json (machine-specific, not in the repo): see launcher.example.json.
 
 const LLM_HEALTH := "http://127.0.0.1:8080/health"
@@ -85,6 +87,9 @@ func _ready() -> void:
 		return
 	if args.has("demo-bubbles"):
 		_demo_bubbles()
+		return
+	if args.has("demo-speakers"):
+		_demo_speakers()
 		return
 	if not args.has("config"):
 		_status("No --config=<launcher.json> given.")
@@ -185,14 +190,14 @@ func _show_history(items: Array) -> void:
 		if it["role"] == "player":
 			chat.add_player(str(it["text"]))
 		else:
-			chat.start_message(hid, str(it["speaker"]), bool(it.get("ooc", false)))
+			chat.start_message(hid, str(it["speaker"]), bool(it.get("ooc", false)), str(it.get("style", "")))
 			for s in it["sentences"]:
 				chat.add_sentence(hid, str(s["text"]), s["tag"], bool(it.get("ooc", false)), true)
 			hid -= 1
 
 
-func _new_message(id: int, speaker: String, ooc := false) -> void:
-	var buttons := chat.start_message(id, speaker, ooc)
+func _new_message(id: int, speaker: String, ooc := false, style_key := "") -> void:
+	var buttons := chat.start_message(id, speaker, ooc, style_key)
 	var play := Button.new()
 	play.text = "Play"
 	play.custom_minimum_size = Vector2(72, 0)
@@ -493,7 +498,7 @@ func _on_message(m: Dictionary) -> void:
 			_mark("first_dm_sentence" if m["speaker"] == "DM" else "first_npc_sentence")
 			var id := int(m["msg"])
 			if not messages.has(id):
-				_new_message(id, m["speaker"], bool(m.get("ooc", false)))
+				_new_message(id, m["speaker"], bool(m.get("ooc", false)), str(m.get("style", "")))
 			messages[id]["sentences"] += 1
 			turn_rec["sentences"] = int(turn_rec.get("sentences", 0)) + 1
 			if bool(m.get("ooc", false)):
@@ -503,6 +508,13 @@ func _on_message(m: Dictionary) -> void:
 			turn_rec["deliveries"] = turn_rec.get("deliveries", {})
 			turn_rec["deliveries"][key] = int(turn_rec["deliveries"].get(key, 0)) + 1
 			chat.add_sentence(id, str(m["text"]), tag, bool(m.get("ooc", false)))
+		"speaker_style":  # the DM's stylist gave a new character a look (poc/speaker_style.py)
+			var st: Dictionary = m.get("style", {})
+			if not st.is_empty():
+				pack.add_speaker_style(str(m["key"]), st)
+			var restyled := chat.restyle(str(m["speaker"]), str(m["key"]))
+			turn_rec["speaker_styles"] = turn_rec.get("speaker_styles", []) + [
+				{"speaker": m["speaker"], "key": m["key"], "reason": m.get("reason", ""), "restyled": restyled}]
 		"audio":
 			pending_audio = m
 		"voice_done":
@@ -832,6 +844,45 @@ func _demo_content(title: String) -> void:
 	chat.start_message(99, "DM", true)
 	chat.add_sentence(99, "A room costs two copper a night; a meal, one more.", {"delivery": "normal"}, true)
 	chat.add_note("Your character can't decide that the guard trusts you. What do you do instead?")
+
+
+## Characters' own looks (poc/speaker_style.py): Tomás has his own (from the
+## theme's "speakers" if it has one, else a sample), Rook gets a group's look
+## only after his line is on screen, as when the DM's stylist decides.
+func _demo_speakers() -> void:
+	var sample := {"label": "Old keeper", "colors": {"bg": "#2a3b2f", "border": "#c9a227", "text": "#f1ead2"},
+				   "name": "#e8c25a", "shape": {"padding": [26, 18], "layers": [
+					   {"type": "shadow", "offset": [3, 3], "color": "#00000055"},
+					   {"type": "fill", "outline": {"shape": "chamfer", "cut": 12, "corners": [1, 1, 1, 1], "inset": [0, 0, 3, 3]}},
+					   {"type": "edge", "outline": {"shape": "chamfer", "cut": 12, "corners": [1, 1, 1, 1], "inset": [0, 0, 3, 3]},
+						"line": "double", "width": 1.6, "gap": 3}]}}
+	# the theme's own first character and group (a Creator's preview), else samples
+	var own: Dictionary = pack.data.get("speakers", {})
+	var grp: Dictionary = pack.data.get("groups", {})
+	var hero: String = own.keys()[0] if not own.is_empty() else "Tomás Ilabaca"
+	var group: String = grp.keys()[0] if not grp.is_empty() else "watch"
+	if own.is_empty():
+		pack.add_speaker_style("speaker:" + hero, sample)
+	if grp.is_empty():
+		pack.add_speaker_style("group:watch", {"label": "The city watch", "match": "guard|watch",
+			"colors": {"bg": "#1d2a44", "border": "#7fb2ff", "text": "#e6efff"}, "name": "#9cc4ff"})
+	chat.add_player("I ask Tomás who wrote the last line in the ledger.")
+	chat.start_message(2, hero, false, "speaker:" + hero)
+	chat.add_sentence(2, "He taps the ledger twice, the way he always does.", {"delivery": "normal"}, false)
+	chat.add_sentence(2, "\"The stairs don't know me anymore.\"", {"delivery": "whisper", "emotion": "fear", "intensity": 1}, false)
+	chat.start_message(3, "DM", false)
+	chat.add_sentence(3, "Boots on the stairs. A lantern swings into view.", {"delivery": "normal"}, false)
+	chat.start_message(4, "Rook", false)
+	chat.add_sentence(4, "\"Nobody leaves this lobby until I say so.\"", {"delivery": "normal", "emotion": "anger", "intensity": 1}, false)
+	chat.add_sentence(4, "\"Get down! NOW!\"", {"delivery": "shout", "emotion": "anger", "intensity": 3}, false)
+	chat.start_message(5, hero, false, "speaker:" + hero)
+	chat.add_sentence(5, "He wonders whether the watch already knows.", {"delivery": "thought"}, false)
+	chat.reveal_all()
+	await get_tree().create_timer(0.5).timeout
+	var n := chat.restyle("Rook", "group:" + group)  # the stylist put him in the group, after the fact
+	_status("Own looks: %s (their own); Rook, restyled into the group \"%s\" (%d bubbles)" % [hero, group, n])
+	await get_tree().create_timer(1.5).timeout
+	_demo_shots(args["demo-speakers"])
 
 
 func _demo_shots(out: String) -> void:

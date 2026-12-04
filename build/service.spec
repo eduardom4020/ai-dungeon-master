@@ -19,13 +19,18 @@ for pkg in ("spacy", "en_core_web_sm", "thinc", "spacy-legacy", "spacy-loggers",
     except Exception:
         pass
 
+# The built-in themes (their JSON only): the DM's stylist borrows their bubble
+# shapes for characters it gives a look of their own (poc/speaker_style.py).
+datas += [("../game/themes/*.json", "themes")]
+
 a = Analysis(
     ["../poc/service.py"],
     pathex=["../poc"],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports + ["voice", "embeddings", "vector_store", "campaign", "agents",
-                                   "orchestrator", "world_state", "world_graph", "wikiformats"],
+                                   "orchestrator", "world_state", "world_graph", "wikiformats",
+                                   "speaker_style", "theme_schema"],
     excludes=["torch", "tensorflow", "chromadb", "sentence_transformers", "phonemizer",
               "espeakng_loader", "tkinter", "matplotlib", "IPython", "pytest"],
     noarchive=False,

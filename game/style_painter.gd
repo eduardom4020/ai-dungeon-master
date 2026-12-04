@@ -17,6 +17,8 @@ extends RefCounted
 ##   decor        rivets, nails, seal, sparkles, stain, flames, swirls,
 ##                ripples, scroll_ends, rule, header_bar, crack, frame,
 ##                notch, tail
+##   svg          artwork from an SVG file: 9-sliced to the bubble, or placed
+##                at a corner or side (ThemePack.svg_texture recolours it)
 ## Outlines ("outline": {...}): rect, rounded, chamfer, burst, torn, facets.
 ## Colours: "@bg", "@border", "@text" (the bubble kind's), "@accent", "@muted",
 ## "$name" (the theme's palette), or "#rrggbb"; "alpha" and "lighten" adjust.
@@ -59,6 +61,8 @@ func _layer(l: Dictionary) -> void:
 			_scallop(l)
 		"decor":
 			_decor(l)
+		"svg":
+			_svg(l)
 
 
 # ---- colours ------------------------------------------------------------------
@@ -202,7 +206,12 @@ func _edge(l: Dictionary) -> void:
 		"double":
 			canvas.draw_polyline(loop, c, w, true)
 			var o2 := o.duplicate()
-			o2["inset"] = float(o.get("inset", 0)) + float(l.get("gap", 3))
+			var gap := float(l.get("gap", 3))
+			var ins = o.get("inset", 0)
+			if ins is Array:  # [left, top, right, bottom]: the inner line moves in on every side
+				o2["inset"] = ins.map(func(v): return float(v) + gap)
+			else:
+				o2["inset"] = float(ins) + gap
 			var inner := outline(o2)
 			inner.append(inner[0])
 			canvas.draw_polyline(inner, c, maxf(1.0, w * 0.6), true)
@@ -488,3 +497,69 @@ func _decor(l: Dictionary) -> void:
 			var y := body.end.y
 			canvas.draw_colored_polygon(PackedVector2Array([Vector2(x - 8 * s, y - 12), Vector2(x + 2 * s, y - 2),
 				Vector2(x + 9 * s, y + 5), Vector2(x - 6 * s, y)]), _col(l.get("color", "@bg"), l, true))
+
+
+# ---- SVG artwork -------------------------------------------------------------------
+const ANCHORS := {"top_left": Vector2(0, 0), "top": Vector2(0.5, 0), "top_right": Vector2(1, 0),
+				  "left": Vector2(0, 0.5), "center": Vector2(0.5, 0.5), "right": Vector2(1, 0.5),
+				  "bottom_left": Vector2(0, 1), "bottom": Vector2(0.5, 1), "bottom_right": Vector2(1, 1)}
+const STRETCH := {"stretch": StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH,
+				  "tile": StyleBoxTexture.AXIS_STRETCH_MODE_TILE,
+				  "tile_fit": StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT}
+
+
+## {"type": "svg", "file": "romance/paper.svg", ...}
+##   9-slice (the default): "slice": n or [left, top, right, bottom] (the SVG's
+##     corners that keep their size), "edges": "stretch" | "tile" | "tile_fit"
+##     (how the sides and middle fill the bubble), "inset"
+##   placed: "place": "top_left" ... "bottom_right" | "center", "size": [w, h]
+##     (default: the SVG's own size), "offset": [x, y]
+##   both: "recolor": {"#drawing colour": "@bg" | "$name" | "#hex"},
+##     "alpha", "scale" (rasterise bigger or smaller), "fade" (whispers fade it,
+##     true by default), "mirror_for_player" (flip it, and swap left and right,
+##     on the player's bubbles)
+func _svg(l: Dictionary) -> void:
+	var tex := pack.svg_texture(str(l.get("file", "")), pack.svg_tokens(colors), l.get("recolor", {}),
+								float(l.get("scale", 1.0)))
+	if tex == null:
+		return
+	var mod := Color(1, 1, 1, float(l.get("alpha", 1.0)))
+	if whisper and bool(l.get("fade", true)):
+		mod.a *= float(pack.data.get("whisper_alpha", 0.75))
+	var mirror := tail_right and bool(l.get("mirror_for_player", false))
+	var r := _inset(l.get("inset", 0))
+	if l.has("place"):
+		var sz := _vec(l.get("size", [tex.get_width(), tex.get_height()]))
+		var a: Vector2 = ANCHORS.get(str(l["place"]), Vector2.ZERO)
+		if mirror:
+			a.x = 1.0 - a.x
+		var off := _vec(l.get("offset", [0, 0]))
+		if mirror:
+			off.x = -off.x
+		var pos := r.position + (r.size - sz) * a + off
+		_draw_tex(Rect2(pos, sz), mirror, func(dst: Rect2): canvas.draw_texture_rect(tex, dst, false, mod))
+		return
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	var sl = l.get("slice", 16)
+	var m: Array = sl if sl is Array and sl.size() == 4 else [sl, sl, sl, sl]
+	sb.texture_margin_left = float(m[0])
+	sb.texture_margin_top = float(m[1])
+	sb.texture_margin_right = float(m[2])
+	sb.texture_margin_bottom = float(m[3])
+	var mode: int = STRETCH.get(str(l.get("edges", "stretch")), StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH)
+	sb.axis_stretch_horizontal = mode
+	sb.axis_stretch_vertical = mode
+	sb.modulate_color = mod
+	_draw_tex(r, mirror, func(dst: Rect2): canvas.draw_style_box(sb, dst))
+
+
+## Draw into dst, flipped left-right if asked.
+func _draw_tex(dst: Rect2, mirror: bool, draw: Callable) -> void:
+	if not mirror:
+		draw.call(dst)
+		return
+	canvas.draw_set_transform(Vector2(dst.position.x * 2 + dst.size.x, 0), 0.0, Vector2(-1, 1))
+	draw.call(dst)
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+

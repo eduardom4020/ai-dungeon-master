@@ -9,7 +9,7 @@ The plan's phase 5 (genre themes), brought forward at the user's request and ext
 
 The game interprets them: `game/style_painter.gd` for bubbles and `game/backdrop.gd` for the window. Neither holds anything specific to a theme. **How to write your own style, with every layer and parameter: [`game/themes/README.md`](../game/themes/README.md).** The Creator can also make one (see [below](#the-creators-style-step)).
 
-## The built-in themes: 14 genres
+## The built-in themes: 15 genres
 
 | Theme | For | Bubbles (as first designed; now layer lists in the JSON) | Window | Fonts (licence) |
 |---|---|---|---|---|
@@ -26,9 +26,10 @@ The game interprets them: `game/style_painter.gd` for bubbles and `game/backdrop
 | **east_asian** | wuxia, samurai, feudal East Asia | `brush`: rice paper, dry-brush strokes top and bottom, a red seal | ink-wash mountains | Crimson Pro; Shojumaru for names |
 | **fairy_tale** | fairy tale, whimsical, children's stories | `storybook`: a scalloped cloud with little sparkles | a soft starry night | Fredoka |
 | **mythic** | Greek, Roman, Egyptian and Norse myth | `marble`: veined marble with a gold Greek-key (meander) border | deep night with gold constellations | Cormorant Garamond; Cinzel Decorative for names |
+| **romance** (4 Dec 2026, the first drawn in SVG) | romance, regency, period drama, courtly intrigue | cream letter paper with a deckled edge, a gold double rule and corner flourishes; letters and DM notes carry a wax seal with a heart. All SVG artwork (`themes/romance/*.svg`), recoloured per bubble kind | deep wine with a faint gold damask wallpaper (a tiled SVG) | Cormorant Garamond; Parisienne (a script) for names (SIL OFL) |
 | **elemental** (asked for by the user) | elemental magic, the four elements, benders, elemental planes | `elemental`: each bubble is an element. Narration is air (pale, with wind curls), characters are water (flowing waves), the player is earth (faceted stone), a shout is fire (flame tongues), a whisper is mist, a thought is ripples, a document is a stone tablet | dark, with a glow of each element in its corner and drifting embers | Crimson Pro; Marcellus for names |
 
-All the fonts are SIL OFL except Special Elite (Apache 2.0). Each ships with its licence file (6.2 MB in all).
+All the fonts are SIL OFL except Special Elite (Apache 2.0). Each ships with its licence file (6.3 MB in all).
 
 ### Why these genres (research, 3 Dec 2026)
 
@@ -107,9 +108,83 @@ The full format is in [`game/themes/README.md`](../game/themes/README.md):
 
 A broken `theme.json` is ignored, and the canon decides. A theme never stops a game.
 
+## SVG artwork (4 Dec 2026)
+
+The user suggested SVG templates. A theme can now use drawings as well as layers, through an `svg` layer:
+- **Bubble frames.** A frame drawn in any editor is 9-sliced to each bubble (`game/style_painter.gd`):
+  - its corners keep their size;
+  - its sides stretch or repeat.
+- **Placed drawings.** A drawing such as a seal or a "POW" star can be placed at a corner or side of the bubble instead.
+- **Window artwork** (`game/backdrop.gd`) is tiled as wallpaper, stretched, cropped to cover the window, or placed.
+- **Recolouring.** Each SVG is recoloured before it's drawn. The drawing's own colours are mapped to the theme's (`"recolor": {"#f6ecdf": "@bg"}`), or the SVG uses tokens (`fill="@bg"`). One frame then serves every bubble kind in its own colours.
+- **Speed.** Each recoloured SVG is drawn once and cached.
+
+**Where the files come from:**
+- **A world's wiki.** The service reads the SVGs the world's `theme.json` names and sends their text to the game with the theme (`ui_theme._inline_assets`). This keeps working if the game later runs on another machine. Paths can't leave the wiki, and files over 500 KB are skipped.
+- **A theme file opened with `--theme-file`.** Its SVGs are found next to it.
+- **The built-in themes' own artwork** in `game/themes/`. These SVGs are kept as plain files (Godot's `importer="keep"`), so an exported game has them.
+
+**Checks** (`poc/theme_schema.py`): a missing or unreadable SVG is dropped, and so is a slice bigger than the drawing. The checker also warns when `recolor` names a colour the drawing doesn't use.
+
+**The Creator** has a fifth option: "use your own SVG drawing as the bubble frame".
+- It copies the file into the world's `wiki/art/`.
+- It guesses which colours are the paper and the line. The paper is the fill of the biggest shape, with the one on top winning a tie, so a drop shadow drawn underneath isn't mistaken for it. The first version took the first fill in the file, which was the shadow; a render caught it.
+- It suggests the corner size (30% of the drawing).
+- The frame is used for every kind except shouts.
+
+**Romance**, the first theme drawn entirely in SVG: `game/themes/tools/make_romance_svgs.py` draws its paper, seal and damask. The deckled paper edge repeats exactly: its period of 16 divides the 48 px middle of the 9-slice.
+
+The README's "SVG artwork" section explains how to draw frames that slice well. That advice comes from a test: a comic-panel frame whose halftone dots crossed a slice line by half a pixel smeared that sliver along the whole edge.
+
+## Characters and groups with a look of their own (4 Dec 2026)
+
+Asked for by the user: a dedicated look for a character already in the wiki, or for a class or group of characters that may only appear later. The DM can also give one, through a subagent, to a character it creates that matters enough.
+
+- **The format.** A theme's `speakers` (by name) and `groups` hold colours, a name colour and optionally a shape (any layers, SVG included). A group's `match` words are tried on a character's name and description, so the DM's future characters join it. Full format: `game/themes/README.md`.
+- **The service** sends each speaker's style key with their lines and with history (`"style": "speaker:<name>"` / `"group:<name>"`). The client applies it to their ordinary lines, whispers and thoughts; shouts and documents keep their shapes, in the speaker's colours.
+- **The Creator** (`creator_style.choose_characters`) runs after the world's look. It lists the wiki's characters and gives a character or a group a look, in one of three ways:
+  - described in words (the stylist designs it);
+  - colours;
+  - your own SVG frame.
+
+  A group shows which wiki characters it catches now. Looks are saved in the world's `wiki/theme.json`. A file holding only character looks keeps genre matching for everything else, and saving a new overall look keeps the character looks.
+- **The DM's stylist** (`speaker_style.stylist`, run by `service.Game._style_new_characters`) is a separate agent with its own prompt. After a turn in which the DM's tracker added characters, it runs on its own thread, and the next turn waits for it if needed. For each new character it takes the first of these that applies:
+  - their group's words match → that group, without asking;
+  - barely described → the usual look;
+  - otherwise the model decides: a look of their own, an existing group, or nothing.
+
+  The client is sent `speaker_style` and restyles that character's bubbles already on screen. The look is saved in the session's `speaker_styles.json`, with each decision and its reason, and a resumed session keeps it.
+- **The frozen service** now bundles the built-in themes' JSON (`build/service.spec`), because the stylist borrows their bubble shapes.
+
+**Tests:**
+- **`poc/evals/probe_stylist.py`**, with the model: 7 characters a DM could create.
+  - Three who matter got their own looks: an antagonist vampire, an inspector hunting the player, and a seer who will return. Each look was readable, with contrast 6.8 to 16.8.
+  - An officer joined the watch group.
+  - Two passers-by got nothing.
+  - A watch sergeant who is also the player's old friend went to the group on one run and got her own look on another. Both are fair, and the probe accepts either.
+  - The first version left the officer out of the group; the group words are now checked first, and the prompt says to name the group whether or not the character matters.
+  - Each call takes 0.2–3 s.
+- **`poc/evals/probe_stylist_service.py <world>/<session>`**, the real service code with the model, on a copy of a session:
+  - The DM's tracker adds three characters. The antagonist gets a look and the client is sent it; the officer joins the Creator's group; the candle seller is left alone.
+  - The look is saved and isn't asked about twice.
+  - Her lines carry it, and a resumed session sends it again, together with the world's own character looks.
+  - 12/12 passed.
+- **`probe_theme.py`:** 11 offline checks:
+  - group matching for characters created later, by words and by members;
+  - a character's own look winning over their group's;
+  - aliases;
+  - someone met in passing not being sent to the stylist;
+  - a character-only `theme.json` keeping the genre's look;
+  - the checker fixing unreadable text and dropping empty groups.
+- **The Creator, end to end** (a throwaway copy of Ledger of Fog): Tomás was given a look described in words (sea-green and brass), and "the city watch" group was made by choosing colours. Both were saved and previewed.
+- **Real play through the window,** 2 × 3 turns: Tomás's lines came through the frozen service in his own look, and every UI check passed.
+  - Neither run had the DM introduce a new character. In the first, it refused the player's made-up ones, as it should. In the second, it stayed with Tomás. That's why the stylist is tested with the service probe above.
+  - Separately, those runs showed an older bug in the DM's refusal note: the player's name came out empty ("Do you still want the to do this?"). Not looked into yet.
+- **`--demo-speakers`,** in medieval and romance: a character's own look (lines, whisper, thought), and a group's look applied after the lines were on screen. It found a painter bug: a `double` edge crashed when its outline's `inset` was a list. Fixed.
+
 ## The Creator's style step
 
-`poc/creator_style.py` runs at the end of `create_session.py`, and on its own with `create_session.py --style <world id>`. It shows the theme matched to the world's genre, with the runners-up, and offers four options:
+`poc/creator_style.py` runs at the end of `create_session.py`, and on its own with `create_session.py --style <world id>`. It shows the theme matched to the world's genre, with the runners-up, and offers five options (the fifth, an SVG frame, is described under SVG artwork above):
 - keep it;
 - pick another built-in theme;
 - change the colours: the window, the narration bubble and the accent;
@@ -142,7 +217,20 @@ Three descriptions, rendered (about 15 s each):
   - the real worlds: 4/4;
   - the theme format: every built-in passes the checker as shipped (14/14);
   - the checker's lists of primitives match exactly what `style_painter.gd` and `backdrop.gd` draw, both ways, so a new layer type can't be forgotten in one place;
-  - a broken theme loses exactly its bad parts, unreadable text is fixed, and a theme of its own doesn't inherit the default's shapes: 11 checks.
+  - a broken theme loses exactly its bad parts, unreadable text is fixed, and a theme of its own doesn't inherit the default's shapes: 11 checks;
+  - SVG artwork, 14 checks:
+    - the wiki's SVGs are sent to the client;
+    - a path out of the wiki is refused;
+    - missing and unreadable SVGs are dropped, and so are oversized slices;
+    - a useless recolour is pointed out;
+    - sizes are read from width and height or from the viewBox;
+    - every built-in SVG is kept as a plain file;
+    - the anchors and edge modes match the painter's;
+    - romance genre matching.
+- **SVG, end to end (4 Dec 2026):**
+  - The romance theme and a comic-panel test theme were rendered and checked by eye. They render their frames, seals and damask, recoloured per kind.
+  - The Creator's SVG option was run on a throwaway copy of Ledger of Fog. Then 2 real turns were played through the frozen service: the world's own SVG frame was drawn on every bubble, and every UI check passed.
+  - All 14 earlier themes were re-rendered and diffed pixel by pixel against the previous renders. The only changes are in the lines that tremble with fear, which are animated.
 - **The move to data (3 Dec 2026).** The 14 themes were first drawn by functions in the code, picked by `bubble_style`. They were converted to layer lists by `game/themes/tools/convert_v1_to_layers.py`, and rendered and compared side by side with the old screenshots.
   - They match, except for two fallbacks the comparison caught: a shout and a thought fell back to the theme's `default` shape, which lost the burst and the dotted edge. Fixed.
 - **`--demo-themes=<dir>`:** every bubble kind in every theme, two screenshots each, checked by eye. That found two bugs:
@@ -160,4 +248,4 @@ Three descriptions, rendered (about 15 s each):
 
 - **The theme's way of revealing text:** a terminal typing with a cursor, subtitles fading in, ink weaving in. Every theme uses the same reveal today.
 - **The settings panel's "plain font" switch** (it comes with the panels, phase 4).
-- **More themes:** each is a JSON file, plus a new primitive in `style_painter.gd` if it needs a drawing nothing else has. Romance (letters and wax seals) and superhero (comic panels) would be next.
+- **More themes:** each is a JSON file, with SVG artwork where the layers can't draw it. A superhero theme (comic panels) would be next.

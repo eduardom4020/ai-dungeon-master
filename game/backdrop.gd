@@ -5,7 +5,7 @@ extends Control
 ## game/themes/README.md for every layer type and its parameters:
 ##   scanlines, grid, grain, vignette, glow_spots, corner_glows,
 ##   perspective_grid, planks, scratches, spots, mountains, stars,
-##   constellations, compass, embers
+##   constellations, compass, embers, svg
 
 var pack: ThemePack
 
@@ -13,6 +13,7 @@ var pack: ThemePack
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)  # anchors alone left it 0x0
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # tiled SVG layers
 
 
 func set_pack(p: ThemePack) -> void:
@@ -163,8 +164,36 @@ func _layer(l: Dictionary, base: Color, g: RandomNumberGenerator) -> void:
 				var a := TAU * k / 8
 				draw_line(c, c + Vector2(cos(a), sin(a)) * (70 if k % 2 == 0 else 40), col, 2.0)
 			draw_arc(c, 50, 0, TAU, 48, col, 1.5)
+		"svg":
+			_svg(l)
 		"embers":
 			var area: Array = l.get("area", [0.6, 0.7])  # the share of the window they float in, from the top-left
 			for i in count:
 				draw_circle(Vector2(g.randf() * size.x * float(area[0]), g.randf() * size.y * float(area[1])),
 							g.randf_range(0.8, 2.0), Color(col, g.randf_range(0.2, 0.7)))
+
+
+## {"type": "svg", "file": ..., "mode": "tile" | "stretch" | "cover" | "place",
+##  "place": "bottom_right" (with mode "place"), "size": [w, h], "offset": [x, y],
+##  "scale", "alpha", "recolor"}. In the SVG, "@window" is the background colour.
+func _svg(l: Dictionary) -> void:
+	var tex := pack.svg_texture(str(l.get("file", "")), pack.svg_tokens({"bg": str(pack.data.get("background", {}).get("color", "#111111"))}),
+								l.get("recolor", {}), float(l.get("scale", 1.0)))
+	if tex == null:
+		return
+	var mod := Color(1, 1, 1, float(l.get("alpha", 1.0)))
+	var tsz := Vector2(tex.get_width(), tex.get_height())
+	match str(l.get("mode", "tile")):
+		"stretch":
+			draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false, mod)
+		"cover":  # fill the window, keeping the drawing's proportions (cropped at the edges)
+			var k := maxf(size.x / tsz.x, size.y / tsz.y)
+			draw_texture_rect(tex, Rect2((size - tsz * k) / 2, tsz * k), false, mod)
+		"place":
+			var sz := Vector2(float(l.get("size", [tsz.x, tsz.y])[0]), float(l.get("size", [tsz.x, tsz.y])[1]))
+			var a: Vector2 = StylePainter.ANCHORS.get(str(l.get("place", "center")), Vector2(0.5, 0.5))
+			var off: Array = l.get("offset", [0, 0])
+			draw_texture_rect(tex, Rect2((size - sz) * a + Vector2(float(off[0]), float(off[1])), sz), false, mod)
+		_:
+			draw_texture_rect(tex, Rect2(Vector2.ZERO, size), true, mod)
+

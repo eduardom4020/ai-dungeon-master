@@ -6,8 +6,17 @@ A theme is plain JSON. The game reads it and draws what it describes. No
 theme is written into the code, so you can make a completely new look
 without touching any GDScript.
 
-The 14 built-in themes in this folder (`scifi.json`, `medieval.json`, ...)
+The 15 built-in themes in this folder (`scifi.json`, `medieval.json`, ...)
 use the same format as yours will, so they're the best examples to learn from.
+
+There are two ways to draw, and a theme can mix them:
+- **layers**: built-in shapes, lines, textures and decorations, set up in
+  the JSON. They give hand-drawn variation: every bubble's wobble and stains
+  are slightly different.
+- **SVG artwork**: your own drawing, made in Inkscape, Figma or
+  Illustrator. It's stretched to fit each bubble and recoloured to the
+  theme. Anything you can draw, you can use. The `romance` theme (letters
+  and wax seals) is drawn entirely this way.
 
 - [Quick start](#quick-start)
 - [Where a theme comes from](#where-a-theme-comes-from)
@@ -15,6 +24,8 @@ use the same format as yours will, so they're the best examples to learn from.
 - [Colours](#colours)
 - [Bubbles: kinds, shapes and layers](#bubbles-kinds-shapes-and-layers)
 - [Layer reference](#layer-reference)
+- [SVG artwork](#svg-artwork)
+- [Characters and groups with a look of their own](#characters-and-groups-with-a-look-of-their-own)
 - [Window background reference](#window-background-reference)
 - [Fonts](#fonts)
 - [Recipes](#recipes)
@@ -26,7 +37,7 @@ use the same format as yours will, so they're the best examples to learn from.
 The quickest way is to let the Creator do it. When a world is created
 (`python poc/create_session.py ...`), or later with
 `python poc/create_session.py --style <world id>`, it shows the theme that
-matches the world's genre and offers four options:
+matches the world's genre and offers five options:
 
 - **keep** it;
 - **pick another built-in theme**;
@@ -34,9 +45,18 @@ matches the world's genre and offers four options:
 - **describe your own style** in words, such as "a candle-lit monastery
   library, dark oak, vellum, gold leaf". The model picks the colours and
   decides which built-in themes to borrow the bubble shapes, window pattern
-  and lettering from.
+  and lettering from;
+- **use your own SVG drawing** as the bubble frame. The Creator copies it
+  into the world's `wiki/art/` and guesses which of its colours are the
+  paper and the line, so they can follow each bubble kind's colours. It
+  also suggests how much of each corner keeps its shape. You confirm each
+  guess.
 
 The result is checked and saved as the world's `wiki/theme.json`.
+
+Then it offers to give **characters**, or **groups of characters**, a look
+of their own (see [below](#characters-and-groups-with-a-look-of-their-own)).
+`--style <world id>` runs both steps again on an existing world.
 
 By hand:
 
@@ -117,6 +137,7 @@ Anywhere a layer takes a colour (`color`, `color2`, `edge_color`, `lead`,
 | `"@bg"`, `"@border"`, `"@text"` | This bubble kind's colours, from `bubbles`. One shape can then serve every kind, each in its own colours. |
 | `"@accent"`, `"@muted"` | The theme's general colours. |
 | `"$name"` | A colour from your `palette`. |
+| `"@window"` | The window's background colour (in SVG artwork). |
 
 Any layer also takes `"alpha": 0.4` (sets the opacity) and `"lighten": 0.2`
 (a negative value darkens). Whisper bubbles fade their fills, edges and
@@ -207,6 +228,7 @@ for a tail at the bottom, for instance).
 | `brush` | `inset: 0`, `passes: 4`, `width: 3.4`, `color: "@border"` | Dry ink-brush strokes along the top and bottom. |
 | `scallop` | `inset: 6`, `step: 18`, `radius: 8`, `color: "@bg"`, `edge_color: "@border"`, `edge_width: 1.5` | A cloud-shaped bubble, filled and edged (use it instead of `fill`). |
 | `decor` | `kind`, `inset: 0`, `color: "@border"`, `size: 3` | One decoration. See below. |
+| `svg` | `file`, and `slice` or `place` | Your own drawing. See [SVG artwork](#svg-artwork). |
 
 **`decor` kinds:**
 
@@ -231,6 +253,164 @@ for a tail at the bottom, for instance).
 
 Hand-drawn wobble, stains and the like are random, but each bubble always
 draws the same way: the randomness is seeded by its text.
+
+## SVG artwork
+
+```json
+{"type": "svg", "file": "romance/paper.svg", "slice": 24, "edges": "tile",
+ "recolor": {"#f6ecdf": "@bg", "#b08d57": "@border"}}
+```
+
+**Where the file is.** `file` is a path relative to:
+- your `theme.json` (a world's wiki: put the drawings in `wiki/art/` next
+  to it);
+- or `game/themes/`, for the built-in themes' artwork, so any theme can
+  reuse `romance/seal.svg`.
+
+Paths can't leave those folders (no `..`). When a world opens, the service
+sends the wiki's SVGs to the game along with the theme.
+
+For artwork added to `game/themes/` itself, put a `<name>.svg.import` file
+next to the SVG containing:
+
+```
+[remap]
+
+importer="keep"
+```
+
+This keeps Godot from turning the SVG into a texture: the game reads the
+SVG's text to recolour it, and an exported game must include the file as
+is. `tools/make_romance_svgs.py` writes these files for its drawings. A
+wiki's SVGs don't need one.
+
+**Fitting a frame to any bubble (9-slice).** Bubbles grow with their text,
+so a frame is cut into nine parts:
+
+```
+ ┌────┬──────────────┬────┐
+ │ TL │     top      │ TR │   the four corners keep their size;
+ ├────┼──────────────┼────┤   the sides and the middle stretch,
+ │left│    middle    │right│  or repeat ("edges": "tile")
+ ├────┼──────────────┼────┤
+ │ BL │    bottom    │ BR │
+ └────┴──────────────┴────┘
+```
+
+| Parameter | Meaning |
+|---|---|
+| `slice: 16` | How far in from each edge the corners reach, in the drawing's own pixels. One number, or `[left, top, right, bottom]`. |
+| `edges: "stretch"` | How the sides and middle fill the space: `stretch`, `tile` (repeat, cutting off the last copy) or `tile_fit` (repeat, squeezed to a whole number of copies). |
+| `inset: 0` | Shrinks the area the frame covers. |
+
+To draw a frame that works well:
+- **Put corner details inside the corners.** A flourish or halftone dot that
+  crosses a slice line, even by half a pixel, gets smeared along the whole side.
+- **Keep the sides plain if they stretch.** A plain line, a flat colour, or a
+  gradient across the side (not along it) stretches cleanly.
+- **Patterned sides should repeat exactly.** A deckled edge, a rope or a
+  chain needs `"edges": "tile"`, and the pattern's period must divide the
+  middle's length. `tools/make_romance_svgs.py` shows how: the paper is 96 px,
+  the slice 24, the middle 48, and the waves 16.
+- **Leave room for the text.** Make the shape's `padding` at least the
+  frame's border width. The corners' size alone isn't enough, since a corner
+  can be mostly empty.
+- **Give the SVG a size:** `width` and `height`, or a `viewBox`.
+
+**Placing a drawing** (a seal, a stamp, a star) instead of stretching it:
+
+```json
+{"type": "svg", "file": "romance/seal.svg", "place": "bottom_right", "size": [34, 34], "offset": [-8, -5]}
+```
+
+`place` is one of `top_left`, `top`, `top_right`, `left`, `center`,
+`right`, `bottom_left`, `bottom` or `bottom_right`. `size` defaults to the
+drawing's own size. `"mirror_for_player": true` flips it, and swaps left
+and right, on the player's bubbles. That's useful for a tail.
+
+**Colours.** One drawing can serve every bubble kind, each in its own colours:
+
+- **`recolor`** maps the colours you drew with to theme colours:
+  `{"#f6ecdf": "@bg", "#b08d57": "@border", "#9b1b30": "$wax"}`. Draw with
+  real colours in your editor, then map them here. Write them as
+  `#rrggbb`. The checker warns about a mapped colour the drawing doesn't use.
+- **Tokens** written straight into the SVG work too: `fill="@bg"`,
+  `stroke="$wax"`. Editors won't show those colours, though, so `recolor`
+  is easier to work with.
+- **Opacity** belongs in the SVG (`opacity`, `fill-opacity`) or in the
+  layer's `alpha`. Whisper bubbles fade it like everything else; set
+  `"fade": false` to stop that.
+- **`scale`** draws the SVG bigger or smaller before it's used. Use it to
+  make a small drawing sharper on large bubbles.
+
+The game draws each recoloured SVG once and reuses it, so artwork costs
+nothing per bubble.
+
+## Characters and groups with a look of their own
+
+One character's lines, or every member of a group, can have bubbles of
+their own: their colours, their name colour, and if you like their own
+shape. A theme holds them in `speakers` (one character, by name) and
+`groups`:
+
+```json
+"speakers": {
+  "Tomás Ilabaca": {"label": "Old harbour man",
+                    "colors": {"bg": "#2a5c4d", "border": "#cd7f32", "text": "#f0e68c"},
+                    "name": "#e8c25a",
+                    "shape": {"padding": [26, 18], "layers": [ ...any layers, SVG too... ]}}
+},
+"groups": {
+  "the city watch": {"match": "guard|watch|police|officer", "members": ["Rook"],
+                     "colors": {"bg": "#1d2a44", "border": "#7fb2ff", "text": "#e6efff"}, "name": "#9cc4ff"}
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `colors` | Their bubbles' `bg`, `border` and `text`, over the theme's character colours. |
+| `name` | The colour of their name above their bubbles (it sits on the window background). |
+| `shape` | Their own `padding` and `layers`, the same as a theme's `shapes`. Leave it out to keep the theme's shape in their colours. |
+| `match` (groups) | Words (a regular expression) looked for in a character's name and description. **Characters who don't exist yet join when they appear**, including ones the DM creates in play. |
+| `members` (groups) | Characters in the group by name. |
+| `label`, `note`, `made_by` | Labels for people: what the look is, why, and who made it (`creator` or `dm`). |
+
+**Which lines use them.** Their ordinary lines, whispers and thoughts get
+their look. A shout keeps the theme's burst, and a document the theme's
+paper, both in their colours. A character's own look wins over their
+group's. Names are matched without regard to case, and through the
+character's aliases.
+
+**The DM's stylist.** When the DM brings a new character into the story,
+a separate agent, the *stylist*, looks at them after the turn:
+
+- If the group words already match the character, they join that group,
+  and the stylist isn't asked.
+- Someone the DM barely described (met in passing) is left alone.
+- Otherwise the stylist decides, from who they are:
+  - an antagonist, a leader, a mentor or ally likely to return, a
+    supernatural being → **a look of their own**. It's designed to stand
+    out from the other speakers while fitting the world. It borrows a
+    built-in theme's bubble shape and uses colours of its own.
+  - a member of an existing group (a sergeant of the patrol, for "the city
+    watch") → **that group's look**;
+  - anyone else → the usual look.
+
+Their bubbles already on screen change at once. The look is saved with the
+session (`speaker_styles.json`, next to its `state.json`), so a resumed
+session keeps it. It never changes the world: the next session starts from
+the world's own looks.
+
+The stylist runs on its own thread after the turn. The player can read
+and type meanwhile. If they send their next move before it finishes, the
+turn waits for it, for up to `ADM_STYLIST_WAIT_S` (20) seconds. It usually
+takes 1 to 3 seconds. Settings:
+- `ADM_STYLIST=0` turns the stylist off;
+- `ADM_STYLIST_MAX` caps the looks it creates in one session (6).
+
+**Preview:** `Godot --path game -- --theme-file=<theme.json> --demo-speakers=shot.png`
+shows the theme's first character and group, and a restyle like the
+stylist's. Without `speakers` or `groups`, it uses samples.
 
 ## Window background reference
 
@@ -261,6 +441,7 @@ Every layer takes `color` (`"#ffffff"` by default, `"$name"` allowed),
 | `constellations` | `count` | Stars joined by lines. |
 | `compass` | `x: 0.9`, `y: 0.82` (a fraction of the window) | A compass rose. |
 | `embers` | `count`, `area: [0.6, 0.7]` (the share of the window from the top-left) | Floating sparks. |
+| `svg` | `file`, `mode: "tile"` (or `"stretch"`, `"cover"`, `"place"`), `place`, `size`, `offset`, `scale`, `recolor` | Your own drawing: repeated as wallpaper, stretched or cropped to the window, or placed in a corner. `"@window"` in it is the background colour. |
 
 ## Fonts
 
@@ -310,7 +491,7 @@ this folder.
   {"type": "edge", "outline": {"shape": "chamfer", "cut": 10, "corners": [1, 0, 1, 0]}, "line": "glow", "width": 1.4}]}
 ```
 
-`tools/convert_v1_to_layers.py` builds all 14 built-in looks from these
+`tools/convert_v1_to_layers.py` builds the first 14 built-in looks from these
 primitives, side by side, which makes it a good place to see how each
 effect is put together.
 
@@ -327,7 +508,8 @@ Godot --path game -- --theme-file=my_theme.json --config=<launcher.json>  # play
 ```
 
 The checker drops unknown keys, layer types and kinds, colours that aren't
-colours, and fonts that aren't in `fonts/`. The game would quietly ignore
+colours, and fonts that aren't in `fonts/`. For SVG artwork, it also drops
+files it can't find or read, and slices bigger than the drawing. The game would quietly ignore
 all of those, so this is how you find typos. It also fixes unreadable text.
 When the Creator saves a style, it runs the same checks. To see the style
 before saving it, set `ADM_GODOT` to the Godot executable, and the Creator

@@ -19,10 +19,16 @@ poc/evals/probe_theme.py, which checks every built-in theme passes cleanly.
 """
 import copy
 import json
+import os
 import re
+import sys
 from pathlib import Path
 
-THEMES_DIR = Path(__file__).resolve().parent.parent / "game" / "themes"
+# The built-in themes: the game's folder; in the frozen service, the copy
+# bundled with it (build/service.spec); ADM_THEMES_DIR overrides both.
+THEMES_DIR = Path(os.environ.get("ADM_THEMES_DIR") or (
+    Path(getattr(sys, "_MEIPASS", "")) / "themes" if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent.parent / "game" / "themes"))
 FONTS_DIR = THEMES_DIR / "fonts"
 DEFAULT = "scifi"
 
@@ -43,18 +49,23 @@ DECOR = {"rivets": ["size"], "nails": ["size"], "seal": ["size", "color2"], "spa
 LAYERS = {  # bubble layer type -> (the key naming its variant, the variants) or None
     "fill": None, "edge": ("line", EDGE_LINES), "shadow": None, "texture": ("kind", TEXTURES),
     "band": ("kind", BANDS), "waves": None, "rope": None, "brush": None, "scallop": None,
-    "decor": ("kind", DECOR)}
+    "decor": ("kind", DECOR), "svg": None}
+SVG_LAYER = ["file", "slice", "edges", "place", "size", "offset", "recolor", "scale", "fade", "mirror_for_player"]
+SVG_EDGES = ("stretch", "tile", "tile_fit")
+SVG_PLACES = ("top_left", "top", "top_right", "left", "center", "right", "bottom_left", "bottom", "bottom_right")
+SVG_MODES = ("tile", "stretch", "cover", "place")
 BACKGROUND_LAYERS = {
     "scanlines": ["spacing"], "grid": ["spacing", "vertical", "horizontal"], "grain": ["count", "alpha_range"],
     "vignette": ["strength"], "glow_spots": ["count", "colors", "radius", "alpha", "step"],
     "corner_glows": ["colors", "radius"], "perspective_grid": ["horizon", "sky", "sky_alpha"],
     "planks": ["min", "max"], "scratches": ["count"], "spots": ["count", "size"], "mountains": ["layers"],
-    "stars": ["count", "size"], "constellations": ["count"], "compass": ["x", "y"], "embers": ["count", "area"]}
-TOP_KEYS = {"name", "label", "genre", "look", "base", "background", "fonts", "font_size", "text", "muted", "accent",
+    "stars": ["count", "size"], "constellations": ["count"], "compass": ["x", "y"], "embers": ["count", "area"],
+    "svg": ["file", "mode", "place", "size", "offset", "scale", "recolor"]}
+TOP_KEYS = {"name", "label", "genre", "look", "base", "assets", "speakers", "groups", "background", "fonts", "font_size", "text", "muted", "accent",
             "bubbles", "controls", "emotion_tint", "whisper_alpha", "palette", "shapes", "$schema_version"}
-DICT_KEYS = {"background", "fonts", "bubbles", "controls", "emotion_tint", "palette", "shapes"}
+DICT_KEYS = {"assets", "speakers", "groups", "background", "fonts", "bubbles", "controls", "emotion_tint", "palette", "shapes"}
 COLOR_KEYS = {"color", "color2", "lead", "edge_color", "sky"}
-REFS = {"@bg", "@border", "@text", "@accent", "@muted"}
+REFS = {"@bg", "@border", "@text", "@accent", "@muted", "@window"}
 HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
 
 
@@ -151,7 +162,79 @@ def _check_colors(d: dict, where: str, palette: dict, warn) -> dict:
     return out
 
 
-def _clean_layer(layer, where: str, palette: dict, warn):
+def svg_size(text: str) -> tuple:
+    """(width, height) of an SVG's text, or None if it isn't readable SVG."""
+    import xml.etree.ElementTree as ET
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return None
+    if not root.tag.endswith("svg"):
+        return None
+    num = lambda v: float(re.match(r"[\d.]+", v).group()) if v and re.match(r"[\d.]+", v) else None
+    w, h = num(root.get("width")), num(root.get("height"))
+    if (w is None or h is None) and root.get("viewBox"):
+        parts = re.split(r"[\s,]+", root.get("viewBox").strip())
+        if len(parts) == 4:
+            w, h = float(parts[2]), float(parts[3])
+    return (w, h) if w and h else None
+
+
+def find_svg(file: str, theme: dict, theme_dir=None):
+    """An svg layer's text, looked for where the game looks: the theme's
+    "assets", next to the theme file, then the built-in themes' folder."""
+    if not isinstance(file, str) or not file or ".." in file or Path(file).is_absolute():
+        return None
+    if file in (theme.get("assets") or {}):
+        return theme["assets"][file]
+    for root in ([Path(theme_dir)] if theme_dir else []) + [THEMES_DIR]:
+        if (root / file).is_file():
+            return (root / file).read_text(encoding="utf-8-sig")
+    return None
+
+
+def _check_svg(layer: dict, where: str, ctx: dict, warn, background: bool):
+    text = find_svg(layer.get("file"), ctx["theme"], ctx["dir"])
+    if text is None:
+        warn(f"{where}: SVG {layer.get('file')!r} not found (next to the theme, or in game/themes); dropped")
+        return None
+    size = svg_size(text)
+    if size is None:
+        warn(f"{where}: {layer.get('file')!r} is not a readable SVG (it needs width/height or a viewBox); dropped")
+        return None
+    layer = dict(layer)
+    for k, v in list((layer.get("recolor") or {}).items()):
+        if not (isinstance(k, str) and HEX.match(k) and _color_ok(v, ctx["palette"])):
+            warn(f"{where}.recolor: {k!r} -> {v!r} dropped (a #hex colour of the drawing -> a colour)")
+            del layer["recolor"][k]
+        elif k.lower() not in text.lower():
+            warn(f"note: {where}.recolor: {k} doesn't appear in {layer['file']} (nothing to recolour)")
+    if background:
+        if layer.get("mode", "tile") not in SVG_MODES:
+            warn(f"{where}.mode: {layer.get('mode')!r} unknown ({', '.join(SVG_MODES)}); using tile")
+            layer["mode"] = "tile"
+        return layer
+    if "place" in layer:
+        if layer["place"] not in SVG_PLACES:
+            warn(f"{where}.place: {layer['place']!r} unknown ({', '.join(SVG_PLACES)}); using bottom_right")
+            layer["place"] = "bottom_right"
+        return layer
+    if layer.get("edges", "stretch") not in SVG_EDGES:
+        warn(f"{where}.edges: {layer.get('edges')!r} unknown ({', '.join(SVG_EDGES)}); using stretch")
+        layer["edges"] = "stretch"
+    sl = layer.get("slice", 16)
+    m = sl if isinstance(sl, list) and len(sl) == 4 else [sl] * 4
+    if not all(isinstance(x, (int, float)) and x >= 0 for x in m):
+        warn(f"{where}.slice: {sl!r} must be a number or [left, top, right, bottom]; using 16")
+        layer["slice"], m = 16, [16] * 4
+    if m[0] + m[2] > size[0] or m[1] + m[3] > size[1]:
+        warn(f"{where}.slice: {sl!r} is bigger than {layer['file']} ({size[0]:g}x{size[1]:g}): the corners "
+             f"overlap; dropped")
+        return None
+    return layer
+
+
+def _clean_layer(layer, where: str, palette: dict, warn, ctx=None):
     if not isinstance(layer, dict) or not isinstance(layer.get("type"), str) or layer["type"] not in LAYERS:
         warn(f"{where}: unknown layer {layer.get('type') if isinstance(layer, dict) else layer!r} "
              f"(known: {', '.join(LAYERS)}); dropped")
@@ -163,11 +246,74 @@ def _clean_layer(layer, where: str, palette: dict, warn):
         if not isinstance(layer.get(key, default), str) or layer.get(key, default) not in known:
             warn(f"{where}: {layer['type']} {key} {layer.get(key)!r} unknown (known: {', '.join(known)}); dropped")
             return None
+    if layer["type"] == "svg":
+        layer = _check_svg(layer, where, ctx, warn, background=False)
+        if layer is None:
+            return None
     return _check_colors(layer, where, palette, warn)
 
 
-def validate(theme: dict) -> tuple:
-    """(a cleaned copy, warnings). See the module docstring."""
+SPEAKER_KEYS = {"label", "note", "made_by", "colors", "name", "shape", "match", "members"}
+
+
+def _clean_speaker(st, where: str, palette: dict, warn, ctx, is_group: bool):
+    """One character's or group's style (speaker_style.py); None to drop it."""
+    if not isinstance(st, dict):
+        warn(f"{where}: must be an object; dropped")
+        return None
+    st = {k: v for k, v in st.items() if k in SPEAKER_KEYS or warn(f"{where}.{k}: unknown key; dropped")}
+    colors = st.get("colors")
+    if colors is not None:
+        if not isinstance(colors, dict):
+            warn(f"{where}.colors: must be {{bg, border, text}}; dropped")
+            st.pop("colors")
+        else:
+            st["colors"] = {k: v for k, v in colors.items()
+                            if (k in ("bg", "border", "text") and isinstance(v, str) and HEX.match(v))
+                            or warn(f"{where}.colors.{k}: {v!r} dropped (bg/border/text, #hex)")}
+            c = st["colors"]
+            if "bg" in c and "text" in c and contrast(c["text"], c["bg"]) < 3.0:
+                fixed = readable(c["text"], c["bg"], 4.5)
+                warn(f"{where}.colors.text {c['text']} was hard to read on {c['bg']}; now {fixed}")
+                c["text"] = fixed
+    if "name" in st and not (isinstance(st["name"], str) and HEX.match(st["name"])):
+        warn(f"{where}.name: {st['name']!r} is not a #hex colour; dropped")
+        st.pop("name")
+    shape = st.get("shape")
+    if shape is not None:
+        layers = [x for i, l in enumerate(shape.get("layers", []) if isinstance(shape, dict) else [])
+                  if (x := _clean_layer(l, f"{where}.shape.layers[{i}]", palette, warn, ctx)) is not None]
+        if layers:
+            pad = shape.get("padding", [20, 12])
+            if not (isinstance(pad, list) and len(pad) in (2, 4) and all(isinstance(x, (int, float)) for x in pad)):
+                pad = [20, 12]
+            st["shape"] = {**shape, "padding": pad, "layers": layers}
+        else:
+            warn(f"{where}.shape: no usable layers; dropped (their bubbles keep the theme's shape)")
+            st.pop("shape")
+    if is_group:
+        m = st.get("match")
+        if m is not None:
+            try:
+                re.compile(str(m))
+            except re.error as e:
+                warn(f"{where}.match: {m!r} is not a valid pattern ({e}); dropped")
+                st.pop("match")
+        if not st.get("match") and not st.get("members"):
+            warn(f"note: {where}: no \"match\" words and no \"members\": nobody will be in it")
+    elif "match" in st or "members" in st:
+        warn(f"{where}: \"match\"/\"members\" belong to groups; dropped")
+        st.pop("match", None)
+        st.pop("members", None)
+    if not any(k in st for k in ("colors", "name", "shape")):
+        warn(f"{where}: no colours, name colour or shape left; dropped")
+        return None
+    return st
+
+
+def validate(theme: dict, theme_dir=None) -> tuple:
+    """(a cleaned copy, warnings). See the module docstring. theme_dir: the
+    folder of the theme file (a wiki), where its own SVGs are."""
     warnings = []
     warn = warnings.append
     if not isinstance(theme, dict):
@@ -184,6 +330,11 @@ def validate(theme: dict) -> tuple:
         warn(f"base {t['base']!r} is not a built-in theme ({', '.join(builtins())}); dropped (a theme of its own)")
         t.pop("base")
     palette = full(t).get("palette", {})
+    ctx = {"theme": t, "dir": theme_dir, "palette": palette}
+    for f, text in list((t.get("assets") or {}).items()):
+        if not isinstance(text, str) or svg_size(text) is None:
+            warn(f"assets.{f}: not readable SVG text; dropped")
+            del t["assets"][f]
 
     for k, f in list(t.get("fonts", {}).items()):
         if not isinstance(f, str) or f not in fonts():
@@ -213,6 +364,13 @@ def validate(theme: dict) -> tuple:
             warn(f"controls.{k}: {v!r} is not a #hex colour; dropped")
             del t["controls"][k]
 
+    for section in ("speakers", "groups"):
+        for who, st in list(t.get(section, {}).items()):
+            clean = _clean_speaker(st, f"{section}.{who}", palette, warn, ctx, section == "groups")
+            if clean is None:
+                del t[section][who]
+            else:
+                t[section][who] = clean
     if "shapes" in t:
         shapes = {}
         for key, s in t["shapes"].items():
@@ -224,7 +382,7 @@ def validate(theme: dict) -> tuple:
                 warn(f"shapes.{key}.padding: {pad!r} must be [h, v] or [left, top, right, bottom]; using [20, 12]")
                 pad = [20, 12]
             layers = [x for i, l in enumerate(s.get("layers", []))
-                      if (x := _clean_layer(l, f"shapes.{key}.layers[{i}]", palette, warn)) is not None]
+                      if (x := _clean_layer(l, f"shapes.{key}.layers[{i}]", palette, warn, ctx)) is not None]
             if not layers:
                 warn(f"shapes.{key}: no usable layers; dropped (the fallback applies)")
                 continue
@@ -241,6 +399,10 @@ def validate(theme: dict) -> tuple:
                 warn(f"background.layers[{i}]: unknown {l.get('type') if isinstance(l, dict) else l!r} "
                      f"(known: {', '.join(BACKGROUND_LAYERS)}); dropped")
                 continue
+            if l["type"] == "svg":
+                l = _check_svg(l, f"background.layers[{i}]", ctx, warn, background=True)
+                if l is None:
+                    continue
             kept.append(_check_colors(l, f"background.layers[{i}]", palette, warn))
         if "layers" in bg:
             bg["layers"] = kept
@@ -295,6 +457,8 @@ names, drawn on the window background)
   {{"type": "decor", "kind": K}} K: {kinds(DECOR)}
   {{"type": "shadow", "offset": [x, y]}}, {{"type": "waves"}}, {{"type": "rope"}}, {{"type": "brush"}}, \
 {{"type": "scallop"}}
+  {{"type": "svg", "file": "x.svg", "slice": n, "edges": "stretch|tile|tile_fit", "recolor": {{"#drawing": C}}}} \
+or with "place": "bottom_right", "size": [w, h] (artwork from an SVG file)
   C: "@bg", "@border", "@text", "@accent", "@muted", "$palette name" or "#.."; any layer takes "alpha"
 """
 
@@ -309,7 +473,7 @@ if __name__ == "__main__":
         theme = json.loads(src.read_text(encoding="utf-8-sig"))  # -sig: Windows editors add a BOM
     except ValueError as e:
         raise SystemExit(f"{src}: not valid JSON ({e})")
-    clean, warnings = validate(theme)
+    clean, warnings = validate(theme, src.parent)
     for w in warnings:
         print("-", w)
     print(f"{src}: {'OK' if not warnings else f'{len(warnings)} note(s)'}")

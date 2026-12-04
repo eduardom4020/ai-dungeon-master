@@ -40,10 +40,11 @@ func clear() -> void:
 	groups.clear()
 
 
-func _bubble(text: String, tag: Dictionary, kind: String, ooc: bool) -> Bubble:
+func _bubble(text: String, tag: Dictionary, kind: String, ooc: bool, own := {}) -> Bubble:
 	var b := Bubble.new()
 	b.reduced_motion = reduced_motion
 	b.text_speed = text_speed
+	b.speaker_style = own
 	b.setup(pack, text, tag, kind, ooc)
 	return b
 
@@ -93,13 +94,16 @@ func add_note(text: String) -> void:
 
 ## A message group: the speaker's name, a slot for buttons, then bubbles.
 ## Returns the buttons slot (the caller puts the voice buttons in it).
-func start_message(id: int, speaker: String, ooc: bool) -> HBoxContainer:
+## style_key: the speaker's own look ("speaker:<name>", "group:<name>", "").
+func start_message(id: int, speaker: String, ooc: bool, style_key := "") -> HBoxContainer:
+	var own: Dictionary = {} if ooc else pack.speaker_style(style_key)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
-	header.add_child(_name_label("DM (out of character)" if ooc else ("" if speaker == "DM" else speaker),
-								 pack.name_color()))
+	var name_label := _name_label("DM (out of character)" if ooc else ("" if speaker == "DM" else speaker),
+								  Color(str(own["name"])) if own.has("name") else pack.name_color())
+	header.add_child(name_label)
 	var buttons := HBoxContainer.new()
 	header.add_child(buttons)
 	box.add_child(header)
@@ -114,9 +118,11 @@ func start_message(id: int, speaker: String, ooc: bool) -> HBoxContainer:
 		spacer.size_flags_stretch_ratio = 0.25
 		row.add_child(spacer)
 		box.add_child(row)
-		groups[id] = {"box": box, "body": inner, "buttons": buttons, "bubbles": [], "speaker": speaker}
+		groups[id] = {"box": box, "body": inner, "buttons": buttons, "bubbles": [], "speaker": speaker,
+					  "own": own, "name_label": name_label, "ooc": ooc}
 	else:
-		groups[id] = {"box": box, "body": box, "buttons": buttons, "bubbles": [], "speaker": speaker}
+		groups[id] = {"box": box, "body": box, "buttons": buttons, "bubbles": [], "speaker": speaker,
+					  "own": own, "name_label": name_label, "ooc": ooc}
 	list.add_child(box)
 	_scroll_down()
 	return buttons
@@ -126,7 +132,7 @@ func start_message(id: int, speaker: String, ooc: bool) -> HBoxContainer:
 ## instant: history (no animation).
 func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := false) -> Bubble:
 	var g: Dictionary = groups[id]
-	var b := _bubble(text, tag, "narration" if g["speaker"] == "DM" else "npc", ooc)
+	var b := _bubble(text, tag, "narration" if g["speaker"] == "DM" else "npc", ooc, g.get("own", {}))
 	if b.style == "sound":
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	g["body"].add_child(b)
@@ -138,6 +144,24 @@ func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := 
 		_next()
 	_scroll_down()
 	return b
+
+
+## A speaker's look arrived (or changed) during play: their messages on
+## screen take it at once, names and bubbles.
+func restyle(speaker: String, style_key: String) -> int:
+	var own := pack.speaker_style(style_key)
+	var n := 0
+	for id in groups:
+		var g: Dictionary = groups[id]
+		if g["speaker"] != speaker or g.get("ooc", false):
+			continue
+		g["own"] = own
+		if own.has("name"):
+			g["name_label"].add_theme_color_override("font_color", _readable(Color(str(own["name"]))))
+		for b in g["bubbles"]:
+			b.apply_speaker(own)
+			n += 1
+	return n
 
 
 func _next() -> void:

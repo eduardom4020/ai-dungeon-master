@@ -14,7 +14,7 @@ Client -> service (JSON text frames):
     {"type": "start", "world": "<id>"}                     a new session; streams the opening
     {"type": "resume", "session": "<world>/<session>"|"last"} -> {"type": "opened", "history": [...]}
         history: the last exchanges as {"role": "player", "text"} and
-        {"role": "message", "speaker", "sentences": [{"text", "tag"}], "ooc"}
+        {"role": "message", "speaker", "sentences": [{"text", "tag"}], "ooc", "style"}
     {"type": "turn", "text": "..."}                         one player turn
     {"type": "voice_message", "msg": id}                    voice a past message again (its speech
                                                             was cut off by a new turn); -> audio
@@ -25,7 +25,13 @@ Client -> service (JSON text frames):
 Service -> client, during a turn (or the opening), in this order per item:
     {"type": "turn_start", "turn": n}
     {"type": "note", "text"}                     out-of-character note (refused claim)
-    {"type": "sentence", "msg", "speaker": "DM"|<NPC name>, "text", "turn", "tag", "ooc"}
+    {"type": "sentence", "msg", "speaker": "DM"|<NPC name>, "text", "turn", "tag", "ooc", "style"}
+        "style": the speaker's own look, "speaker:<name>" or "group:<name>"
+        (the theme's "speakers"/"groups", speaker_style.py), or "".
+    {"type": "speaker_style", "key", "style", "speaker", "reason"}
+        The DM's stylist gave a character it created a look of their own
+        (or put them in a group): the client adds it to the theme and
+        restyles that speaker's bubbles.
         A "message" is one speaker's block in a turn (an NPC's line, the
         DM's narration): consecutive sentences of one speaker share its id.
         tag = {"delivery": normal|whisper|shout|thought|sound|document,
@@ -71,12 +77,20 @@ import agents  # noqa: E402
 import campaign  # noqa: E402
 import delivery  # noqa: E402
 import ui_theme  # noqa: E402
+import speaker_style  # noqa: E402
+import theme_schema  # noqa: E402
 import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
 
 VERSION = "0.7.0-foundation"
 HISTORY = int(os.environ.get("ADM_VOICE_HISTORY", "10"))  # past messages that can be played again
+# The DM's stylist (speaker_style.py): on by default; at most this many
+# characters per session get a look of their own; the next turn waits at
+# most this long for it.
+STYLIST_ON = os.environ.get("ADM_STYLIST", "1") != "0"
+STYLIST_MAX = int(os.environ.get("ADM_STYLIST_MAX", "6"))
+STYLIST_WAIT_S = float(os.environ.get("ADM_STYLIST_WAIT_S", "20"))
 
 
 def _exchange(h) -> dict:
@@ -235,6 +249,12 @@ class Game:
         self.tagger, self.ooc = None, False
         self.messages = {}  # msg id -> {turn, speaker, voice, sentences}: the last HISTORY ones
         self.speech = Speech(self._send_audio, self._send_voice_done, voice_enabled)
+        # characters' and groups' own looks (speaker_style.py): the world's
+        # (wiki theme.json) and this session's (the DM's stylist)
+        self.styles = {"speakers": {}, "groups": {}}
+        self.session_styles = {"speakers": {}, "groups": {}, "decisions": {}}
+        self.theme_full = {}
+        self.stylist_thread = None
 
     # ---- sending (several threads send: the turn, the NPC pool, the voice)
     def send(self, msg: dict, binary: bytes = None):
@@ -276,7 +296,7 @@ class Game:
                 del self.messages[old]
         self.messages[self.cur_msg]["sentences"].append(text)
         self.send({"type": "sentence", "turn": self.turn, "msg": self.cur_msg, "speaker": speaker, "text": text,
-                   "tag": self.tagger.tag(text), "ooc": self.ooc})
+                   "tag": self.tagger.tag(text), "ooc": self.ooc, "style": self.style_key(speaker)})
         self.speech.say(self.turn, self.cur_msg, speaker, text, voice_name)
 
     def voice_message(self, msg):
@@ -312,14 +332,97 @@ class Game:
         agents.set_player(world)
         campaign.LAST_SESSION.parent.mkdir(parents=True, exist_ok=True)
         campaign.LAST_SESSION.write_text(ref, encoding="utf-8")
-        self.send({"type": "opened", "session": ref, "state": self._state(),
-                   "history": history_messages(world), "theme": world_theme(world)})
+        theme = self._load_styles(world_theme(world))
+        history = history_messages(world)
+        for item in history:
+            if item["role"] == "message":
+                item["style"] = self.style_key(item["speaker"])
+        self.send({"type": "opened", "session": ref, "state": self._state(), "history": history, "theme": theme})
+        self.styled = set(self.world.npcs)  # characters already here aren't new
         if not world.recent_history:  # a new session: the DM opens it
             self._begin()
             split = SentenceSplitter(lambda s: self._sentence("DM", s, self.speech_voice("DM")))
             text = orchestrator.open_session(world, stream_cb=split.feed)
             split.finish()
             self._done(text)
+            self._style_new_characters()
+
+    # ---- characters' own looks (speaker_style.py) --------------------------------
+    def _load_styles(self, theme: dict) -> dict:
+        """The world's character and group styles, plus this session's (the
+        DM's), merged into the theme sent to the client."""
+        over = theme.setdefault("overrides", {})
+        self.session_styles = speaker_style.load_session(self.path.parent if self.path else None)
+        for section in ("speakers", "groups"):
+            over[section] = {**(over.get(section) or {}), **self.session_styles[section]}
+            self.styles[section] = over[section]
+        try:
+            self.theme_full = theme_schema.full({"base": theme.get("name") or "", **over})
+        except Exception:  # noqa: BLE001 -- the stylist then works without the theme's details
+            self.theme_full = {}
+        return theme
+
+    def style_key(self, speaker: str) -> str:
+        if speaker == "DM" or not self.world:
+            return ""
+        npc = self.world.npcs.get(speaker) or self.world.find_npc(speaker)
+        return speaker_style.style_key(speaker, npc.persona if npc else "", npc.aliases if npc else [],
+                                       self.styles["speakers"], self.styles["groups"])
+
+    def _wait_stylist(self):
+        t = self.stylist_thread
+        if t is not None and t.is_alive():
+            t.join(timeout=STYLIST_WAIT_S)
+
+    def _style_new_characters(self):
+        """Characters the DM brought in this turn: the stylist (its own agent,
+        on its own thread, after the turn so the reply never waits for it)
+        decides whether each deserves a look of their own."""
+        new = [n for n in self.world.npcs.values() if n.name not in self.styled]
+        self.styled.update(n.name for n in new)
+        if not STYLIST_ON or not new:
+            return
+        todo = []
+        for npc in new:
+            key = self.style_key(npc.name)
+            if key:  # already styled: named in the theme, or one of a group
+                self._send_style(npc.name, key, "already has a look (%s)" % key)
+            elif speaker_style.worth_asking(npc.persona) and \
+                    len(self.session_styles["speakers"]) < STYLIST_MAX:
+                todo.append((npc.name, npc.persona))
+        if todo:
+            self.stylist_thread = threading.Thread(target=self._stylist, args=(todo,), daemon=True)
+            self.stylist_thread.start()
+
+    def _stylist(self, todo):
+        for name, persona in todo:
+            try:
+                r = speaker_style.stylist(name, persona, self.theme_full, self.styles["groups"],
+                                          speaker_style.ask_json_local)
+            except Exception as e:  # noqa: BLE001 -- a look never stops a game
+                r = {"decision": "none", "reason": f"stylist failed: {type(e).__name__}", "group": "", "style": {}}
+            self.session_styles["decisions"][name] = {"decision": r["decision"], "reason": r["reason"],
+                                                      "group": r["group"], "turn": self.turn}
+            if r["decision"] == "group":
+                g = self.styles["groups"][r["group"]]
+                members = g.setdefault("members", [])
+                if name not in members:
+                    members.append(name)
+                self.session_styles["groups"][r["group"]] = g
+                self._send_style(name, f"group:{r['group']}", r["reason"])
+            elif r["decision"] == "own":
+                clean, _ = theme_schema.validate({"speakers": {name: r["style"]}})
+                style = clean.get("speakers", {}).get(name)
+                if style:
+                    self.session_styles["speakers"][name] = style
+                    self.styles["speakers"][name] = style
+                    self._send_style(name, f"speaker:{name}", r["reason"])
+            speaker_style.save_session(self.path.parent, self.session_styles)
+
+    def _send_style(self, speaker, key, reason):
+        kind, _, who = key.partition(":")
+        style = self.styles["speakers" if kind == "speaker" else "groups"].get(who, {})
+        self.send({"type": "speaker_style", "speaker": speaker, "key": key, "style": style, "reason": reason})
 
     def speech_voice(self, speaker):
         if speaker == "DM":
@@ -328,6 +431,7 @@ class Game:
         return self.speech.voice_mod.npc_voice(npc.persona if npc else "") if self.speech.voice else ""
 
     def play(self, text):
+        self._wait_stylist()  # the stylist uses the model too: one at a time
         self._begin()
         self.ooc = text.strip().lower().startswith("/dm")
         split = SentenceSplitter(lambda s: self._sentence("DM", s, self.speech_voice("DM")))
@@ -353,6 +457,7 @@ class Game:
         finally:
             self.ooc = False
         self._done(dm_text, {"awaiting_player": bool(verdict.get("awaiting_player"))})
+        self._style_new_characters()
 
 
 def _theme_name(world_id: str) -> str:

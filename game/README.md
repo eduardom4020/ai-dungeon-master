@@ -41,7 +41,7 @@ Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<w
 - Without `--world`, a start screen offers "Continue" (the last session) and a new game per world. `--resume=last` (or a session id) continues one directly.
 - `--reduced-motion` turns shakes and trembles off; `--text-speed=1.5` speeds up the reveal.
 - `--demo-bubbles=<png>` draws one bubble of each kind and saves screenshots, with no model needed.
-- Themes: the world's theme comes from the service (`docs/ui-themes.md`). `--theme=<name>` forces one; `--demo-themes=<dir>` renders every theme.
+- Themes: the world's theme comes from the service (`docs/ui-themes.md`). `--theme=<name>` forces one, `--theme-file=<json>` uses a theme file (a wiki's, or one being written); `--demo-themes=<dir>` renders every theme. Making your own style, with layers or SVG artwork, and characters' own looks: `themes/README.md` (`--demo-speakers=<png>` previews them).
 - Logs go to `<ADM_DATA_DIR>/logs/` (`service.log`, `llama-server.log`).
 
 **The voice.**

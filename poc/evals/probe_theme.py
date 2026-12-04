@@ -46,6 +46,8 @@ for text, want in [
     ("Norse myth: Odin's ravens, Valhalla and the coming of the titans.", "mythic"),
     ("A world of the four elements, where benders shape fire, water, earth and air.", "elemental"),
     ("Elemental magic rules the realm: fire-benders, the water tribe and the elemental planes beyond.", "elemental"),
+    ("A Regency romance: a debutante's first season, a ballroom scandal and a duke's love letters.", "romance"),
+    ("Star-crossed lovers at a country manor; a secret courtship, a betrothal and forbidden love.", "romance"),
     ("", ui_theme.DEFAULT),
     ("A quiet story about nothing in particular.", ui_theme.DEFAULT),
 ]:
@@ -104,7 +106,16 @@ known = set(ts.LAYERS) | set(ts.OUTLINES) - {"rect"} | set(ts.EDGE_LINES) - {"so
     set(ts.BANDS) | set(ts.DECOR)
 check("every painter primitive is in theme_schema", sorted(cases(painter) - known), [])
 check("every theme_schema primitive is in the painter", sorted(known - cases(painter)), [])
-check("every background layer is in the backdrop", sorted(set(ts.BACKGROUND_LAYERS) ^ cases(backdrop)), [])
+check("every background layer is in the backdrop (and the SVG modes)",
+      sorted((set(ts.BACKGROUND_LAYERS) | set(ts.SVG_MODES) - {"tile"}) ^ cases(backdrop)), [])
+art = sorted((game / "themes").rglob("*.svg"))
+check(f"the built-in artwork ({len(art)} SVGs) is kept as plain files (importer keep), so it exports",
+      [p.name for p in art if 'importer="keep"' not in
+       (p.with_name(p.name + ".import").read_text(encoding="utf-8") if p.with_name(p.name + ".import").exists() else "")],
+      [])
+check("  and every one is readable SVG", [p.name for p in art if ts.svg_size(p.read_text(encoding="utf-8")) is None], [])
+check("the SVG anchors are the painter's", sorted(set(ts.SVG_PLACES) ^ set(re.findall(r'"(\w+)": Vector2\(', painter))), [])
+check("the SVG edge modes are the painter's", sorted(set(ts.SVG_EDGES) ^ set(re.findall(r'"(\w+)": StyleBoxTexture', painter))), [])
 
 bad = {"base": "medieval", "label": "x", "sparkle": 1, "fonts": {"body": "Comic.ttf"},
        "bubbles": {"narration": {"bg": "#f0f0f0", "text": "#e8e8e8"}, "villain": {"bg": "#000"}},
@@ -127,6 +138,66 @@ own, _ = ts.validate({"label": "Coral", "shapes": {"default": {"layers": [{"type
 check("a theme of its own doesn't inherit the default's shapes", sorted(ts.full(own)["shapes"]), ["default"])
 check("  nor its background pattern", ts.full(own)["background"]["layers"], [])
 check("describe() names every primitive", all(k in ts.describe() for k in known | set(ts.BACKGROUND_LAYERS)), True)
+
+print("\n== SVG artwork (a wiki's own, and the checker)")
+SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#ff00ff"/></svg>'
+with tempfile.TemporaryDirectory() as d:
+    wiki = Path(d) / "wiki"
+    (wiki / "art").mkdir(parents=True)
+    (wiki / "art" / "frame.svg").write_text(SVG, encoding="utf-8")
+    (Path(d) / "outside.svg").write_text(SVG, encoding="utf-8")
+    template = {"base": "medieval", "shapes": {"default": {"layers": [
+        {"type": "svg", "file": "art/frame.svg", "slice": 20, "recolor": {"#ff00ff": "@bg"}},
+        {"type": "svg", "file": "../outside.svg", "place": "top_left"},
+        {"type": "svg", "file": "romance/seal.svg", "place": "bottom_right"}]}}}
+    (wiki / "theme.json").write_text(json.dumps(template), encoding="utf-8")
+    r = ui_theme.resolve(FakeCampaign(wiki))
+    check("the wiki's SVG is sent to the client, as text", r["overrides"].get("assets", {}).get("art/frame.svg"), SVG)
+    check("  a path out of the wiki is not", "../outside.svg" in r["overrides"].get("assets", {}), False)
+    check("  a built-in's artwork is left to the client", "romance/seal.svg" in r["overrides"].get("assets", {}), False)
+    clean, w = ts.validate(template, wiki)
+    check("the checker finds the wiki's SVG and the built-in one; refuses the escape",
+          [l["file"] for l in clean["shapes"]["default"]["layers"]], ["art/frame.svg", "romance/seal.svg"])
+    big = {"shapes": {"default": {"layers": [{"type": "svg", "file": "art/frame.svg", "slice": 40}]}}}
+    check("a slice bigger than the drawing is caught", ts.validate(big, wiki)[0]["shapes"], {})
+    (wiki / "art" / "broken.svg").write_text("<svg><rect", encoding="utf-8")
+    bad = {"shapes": {"default": {"layers": [{"type": "svg", "file": "art/broken.svg"}, {"type": "fill"}]}}}
+    check("an unreadable SVG is dropped", [l["type"] for l in ts.validate(bad, wiki)[0]["shapes"]["default"]["layers"]],
+          ["fill"])
+    note = {"shapes": {"default": {"layers": [{"type": "svg", "file": "art/frame.svg", "recolor": {"#123456": "@bg"}}]}}}
+    check("a recolour of a colour the drawing doesn't use is pointed out",
+          any("doesn't appear" in x for x in ts.validate(note, wiki)[1]), True)
+    check("an SVG's size is read from width/height or the viewBox",
+          (ts.svg_size(SVG), ts.svg_size('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 12"/>')),
+          ((64.0, 64.0), (30.0, 12.0)))
+
+print("\n== characters' and groups' own looks (speaker_style.py)")
+import speaker_style as sp  # noqa: E402
+G = {"vampires": {"match": "vampire|nosferatu", "colors": {"bg": "#220000"}},
+     "the watch": {"members": ["Rook"], "colors": {"bg": "#1d2a44"}}}
+S = {"Tomás Ilabaca": {"colors": {"bg": "#2a5c4d"}}}
+check("a group catches a character created later, by its words",
+      sp.style_key("Lady Morwen", "An ancient vampire of the night court", [], S, G), "group:vampires")
+check("  or by name in its members", sp.style_key("Rook", "a mercenary", [], S, G), "group:the watch")
+check("a character's own look wins over a group's", sp.style_key("Tomás Ilabaca", "a vampire", [], S, G),
+      "speaker:Tomás Ilabaca")
+check("  found by any alias, any case", sp.style_key("Tom", "", ["tomás ilabaca"], S, G), "speaker:Tomás Ilabaca")
+check("everyone else keeps the theme's look", sp.style_key("Baker", "sells bread", [], S, G), "")
+check("a broken group pattern still matches its plain words",
+      sp.group_of("Old Smith", "a smith (retired", {"smiths": {"match": "smith (retired"}}), "smiths")
+check("the stylist isn't asked about someone met in passing",
+      (sp.worth_asking("Someone Kael has met."), sp.worth_asking("A guard."), sp.worth_asking(
+          "The queen of the night court, who wants the ledger.")), (False, False, True))
+with tempfile.TemporaryDirectory() as d:
+    (Path(d) / "theme.json").write_text(json.dumps({"speakers": S, "groups": G}), encoding="utf-8")
+    r = ui_theme.resolve(FakeCampaign(d, canon="A space station thriller with androids."))
+    check("a theme.json with only character looks keeps the genre's look", r["name"], "scifi")
+    check("  and passes the looks on", sorted(r["overrides"]), ["groups", "speakers"])
+clean, w = ts.validate({"speakers": {"X": {"colors": {"bg": "#111111", "text": "#121212"}}},
+                        "groups": {"Y": {"label": "nobody"}}})
+check("the checker fixes a look's unreadable text",
+      ts.contrast(clean["speakers"]["X"]["colors"]["text"], "#111111") >= 4.5, True)
+check("  and drops a group with nothing to show", "Y" in clean.get("groups", {}), False)
 
 print(f"\n{'ALL OK' if not failures else f'{failures} FAILURE(S)'}")
 sys.exit(1 if failures else 0)

@@ -18,9 +18,10 @@ one a world uses, and passes on the world's own adjustments:
 """
 import json
 import re
+from pathlib import Path
 
 THEMES = ("scifi", "medieval", "contemporary", "victorian", "noir", "horror", "cyberpunk", "post_apocalyptic",
-          "western", "nautical", "east_asian", "fairy_tale", "mythic", "elemental")
+          "western", "nautical", "east_asian", "fairy_tale", "mythic", "elemental", "romance")
 DEFAULT = "scifi"
 
 # (pattern, weight). Strong, specific words weigh more than generic ones.
@@ -77,6 +78,12 @@ GENRE_WORDS = {
                    r"elemental (?:magic|planes?|spirits?|lords?)|primal elements", 3),
                   (r"fire nation|water tribe|earth kingdom|air nomads?|elements?\b|primordial|spirit world", 2),
                   (r"flame\w*|tide\w*|stone\w*|wind\w*|storm\w*", 1)],
+    # The first theme drawn entirely in SVG (4 Dec 2026): letters and wax seals.
+    "romance": [(r"\bromance\b|romantic|love story|regency|courtship|period drama|bodice|star-crossed|"
+                 r"forbidden love|lovers?\b", 3),
+                (r"suitors?\b|betroth\w*|marriage|wedding|debutante|ballroom|duke|duchess|countess|"
+                 r"love letters?|heart\w*|scandal\w*|matchmak\w*", 2),
+                (r"letters?\b|kiss\w*|ball\b|garden party|season\b|gossip|courting", 1)],
     "mythic": [(r"mytholog\w*|mythic|olymp\w*|pantheon|greek gods?|norse|valhalla|pharaoh\w*|demigods?|titans?\b", 3),
                (r"gods?\b|goddess\w*|oracle|odin|zeus|ra\b|anubis|minotaur|labyrinth|epic hero|heroic age", 2),
                (r"temple|prophec\w*|legend\w*|immortal\w*|sacred", 1)],
@@ -106,17 +113,64 @@ def _wiki_template(camp):
         return None
 
 
+def _svg_files(theme: dict) -> set:
+    """Every "file" an svg layer of the theme names."""
+    found = set()
+    layers = [l for s in (theme.get("shapes") or {}).values() if isinstance(s, dict)
+              for l in s.get("layers", []) or []]
+    layers += (theme.get("background") or {}).get("layers", []) or []
+    for l in layers:
+        if isinstance(l, dict) and l.get("type") == "svg" and isinstance(l.get("file"), str):
+            found.add(l["file"])
+    return found
+
+
+def _inline_assets(template: dict, wiki_dir) -> dict:
+    """The wiki's own SVGs, as text, for the client (it can't see the wiki
+    folder, and later may not run on the same machine). Paths must stay
+    inside the wiki; files it doesn't have are left to the built-in themes'
+    artwork (romance/paper.svg...)."""
+    root = Path(wiki_dir).resolve()
+    assets = {}
+    for f in sorted(_svg_files(template)):
+        path = (root / f).resolve()
+        if root in path.parents and path.suffix.lower() == ".svg" and path.is_file() \
+                and path.stat().st_size <= 512_000:
+            assets[f] = path.read_text(encoding="utf-8-sig")
+    return assets
+
+
 def resolve(camp) -> dict:
     """The theme for a campaign.Campaign (see the module docstring)."""
     template = _wiki_template(camp)
+    if template is not None and not (set(template) - CHARACTER_ONLY):
+        # only character and group styles: the look still follows the genre
+        r = _from_genre(camp)
+        r["overrides"] = {k: v for k, v in template.items() if k in ("speakers", "groups")}
+        assets = _inline_assets(template, camp.wiki_dir)
+        if assets:
+            r["overrides"]["assets"] = assets
+        r["source"] += ", with the wiki's character styles"
+        return r
     if template is not None:
         base = template.get("base")
         overrides = {k: v for k, v in template.items() if k != "base"}
+        assets = _inline_assets(template, camp.wiki_dir)
+        if assets:
+            overrides["assets"] = {**(overrides.get("assets") or {}), **assets}
         if base:  # any built-in, even one added after THEMES was written (the client checks it exists)
             return {"name": base, "label": template.get("label", base), "overrides": overrides,
                     "source": "the wiki's theme.json (based on %s)" % base}
         return {"name": "", "label": template.get("label", "custom"), "overrides": overrides,
                 "source": "the wiki's theme.json (a theme of its own)"}
+    return _from_genre(camp)
+
+
+# keys a theme.json can hold without becoming a look of its own
+CHARACTER_ONLY = {"speakers", "groups", "assets", "$schema_version"}
+
+
+def _from_genre(camp) -> dict:
     canon = ""
     try:
         canon = camp.canon_text()

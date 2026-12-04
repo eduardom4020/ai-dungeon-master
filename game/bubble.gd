@@ -20,6 +20,7 @@ var pack: ThemePack
 var kind := "npc"                # narration | npc | player | note
 var style := "normal"            # the delivery, or ooc / player / note
 var emotion := "none"
+var speaker_style := {}          # the speaker's own look, if they have one (ThemePack.speaker_style)
 var intensity := 0
 var reduced_motion := false
 var text_speed := 1.0
@@ -53,6 +54,16 @@ func setup(theme_pack: ThemePack, text: String, tag: Dictionary, bubble_kind: St
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		label.add_theme_font_override("bold_font", pack.fonts["title"])
+	_apply_padding()
+	add_child(label)
+	label.text = _decorate(text)
+	label.visible_characters = 0
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # SVG layers that tile
+	queue_redraw()
+
+
+func _apply_padding() -> void:
 	var pad: Array = shape().get("padding", [20, 12])
 	if style == "sound":
 		pad = [2, 2]
@@ -62,18 +73,39 @@ func setup(theme_pack: ThemePack, text: String, tag: Dictionary, bubble_kind: St
 	add_theme_constant_override("margin_top", int(pad[1]))
 	add_theme_constant_override("margin_right", int(pad[2]))
 	add_theme_constant_override("margin_bottom", int(pad[3]))
-	add_child(label)
-	label.text = _decorate(text)
-	label.visible_characters = 0
-	mouse_filter = Control.MOUSE_FILTER_PASS
+
+
+## Give this bubble its speaker's own look (or take it away with {}), even
+## after it was shown: the DM's stylist decides after the turn.
+func apply_speaker(st: Dictionary) -> void:
+	speaker_style = st
+	_apply_padding()
+	if label:
+		label.add_theme_color_override("default_color", _text_color())
 	queue_redraw()
 
 
-## The colour set of this bubble: by delivery first, then by who speaks.
+## The speaker's look applies to their ordinary lines, whispers and thoughts;
+## a shout stays the theme's burst and a document the theme's paper.
+func _speaker_applies() -> bool:
+	return not speaker_style.is_empty() and style in ["normal", "whisper", "thought"]
+
+
+## The colour set of this bubble: by delivery first, then by who speaks;
+## the speaker's own colours over it.
 func _colors() -> Dictionary:
+	var c: Dictionary
 	if style in ["whisper", "shout", "thought", "document", "ooc", "note", "player"]:
-		return pack.bubble(style)
-	return pack.bubble("narration" if kind == "narration" else "npc")
+		c = pack.bubble(style)
+	else:
+		c = pack.bubble("narration" if kind == "narration" else "npc")
+	var own: Dictionary = speaker_style.get("colors", {})
+	if not own.is_empty() and style != "ooc":
+		c = c.duplicate()
+		for k in own:
+			if c.has(k):
+				c[k] = Color(str(own[k]))
+	return c
 
 
 func _text_color() -> Color:
@@ -161,6 +193,8 @@ func shape_keys() -> Array:
 
 
 func shape() -> Dictionary:
+	if _speaker_applies() and speaker_style.get("shape") is Dictionary:
+		return speaker_style["shape"]
 	return pack.shape_for(shape_keys())
 
 
