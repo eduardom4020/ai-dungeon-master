@@ -393,7 +393,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             party_before=party_before, scene_update=verdict.get("scene_update"), narration=dm_text,
             arrived_first=bool(early_place),
         )
-    world.add_turn(history_text, history_dm, witnesses=sorted(witnesses))
+    world.add_turn(history_text, history_dm, witnesses=sorted(witnesses), ooc=is_meta)
     # Day 5: the log is the only campaign document written during play.
     if getattr(world, "campaign", "") and world.session:
         try:

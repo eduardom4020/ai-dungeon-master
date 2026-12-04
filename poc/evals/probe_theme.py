@@ -199,5 +199,23 @@ check("the checker fixes a look's unreadable text",
       ts.contrast(clean["speakers"]["X"]["colors"]["text"], "#111111") >= 4.5, True)
 check("  and drops a group with nothing to show", "Y" in clean.get("groups", {}), False)
 
+print("\n== phase 4: the panels' colours and the glossary links' look")
+clean, w = ts.validate({"links": {"line": "wavy", "color": "@accent", "alpha": 3, "size": 2},
+                        "panels": {"bg": "#f4ead5", "text": "#f0e6d0", "title": "red"}})
+check("links: a known line and colour kept, the rest dropped", clean["links"], {"color": "@accent"})
+check("panels: unreadable text fixed",
+      ts.contrast(clean["panels"]["text"], "#f4ead5") >= 4.5, True)
+check("  and a colour that isn't #hex dropped", "title" in clean["panels"], False)
+for name in ts.builtins():
+    _, ww = ts.validate(json.loads((ts.THEMES_DIR / f"{name}.json").read_text(encoding="utf-8-sig")))
+    check(f"built-in {name}: no links/panels/buttons warnings",
+          [x for x in ww if x.startswith(("links", "panels", "buttons"))], [])
+clean, w = ts.validate({"buttons": {"radius": 99, "layers": [{"type": "nope"}], "shine": 1,
+                                    "hover": {"layers": [{"type": "fill", "color": "@bg", "color2": "@accent"}]}}})
+check("buttons: bad radius, layers and keys dropped; a good state kept", clean["buttons"],
+      {"hover": {"layers": [{"type": "fill", "color": "@bg", "color2": "@accent"}]}})
+clean, w = ts.validate({"prompt": {"radius": 28, "layers": [{"type": "fill", "color": "@bg"}], "hover": {}}})
+check("prompt: radius and layers kept, a state it doesn't have dropped", clean["prompt"],
+      {"radius": 28, "layers": [{"type": "fill", "color": "@bg"}]})
 print(f"\n{'ALL OK' if not failures else f'{failures} FAILURE(S)'}")
 sys.exit(1 if failures else 0)

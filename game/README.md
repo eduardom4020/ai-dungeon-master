@@ -44,6 +44,27 @@ Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<w
 - Themes: the world's theme comes from the service (`docs/ui-themes.md`). `--theme=<name>` forces one, `--theme-file=<json>` uses a theme file (a wiki's, or one being written); `--demo-themes=<dir>` renders every theme. Making your own style, with layers or SVG artwork, and characters' own looks: `themes/README.md` (`--demo-speakers=<png>` previews them).
 - Logs go to `<ADM_DATA_DIR>/logs/` (`service.log`, `llama-server.log`).
 
+**The prompt.** The player types in a box that floats at the bottom centre of the chat (`prompt_box.gd`):
+- It widens to follow the text, up to the margins, then grows taller like a text area. A line break (Shift+Enter) makes it full width at once.
+- Enter sends. The box shrinks into a circle with a sweeping accent ring, then arcs up into the chat and opens into the player's bubble (`prompt_flight.gd`). `--reduced-motion` skips the flight.
+- `--demo-prompt=<dir> [--replay=<messages.json>] [--theme=<name>]` types, breaks lines and sends, with screenshots of each step and of the flight, and checks.
+
+**The panels (phase 4).** These panels open from the top bar:
+- Here and now;
+- Glossary;
+- Timeline;
+- What I know;
+- Notes.
+
+They're docked around the chat (`dock.gd`):
+- **Drag a panel's tab** to move it. Drop it on the left, right or bottom edge to dock it there, onto another panel to stack them as tabs, or anywhere else to float it.
+- **A floating panel** moves by its bar and resizes by its corner.
+- **The layout** is saved in `user://layout.json`. `--layout-file=<json>` picks another file, and `--fresh-layout` starts from the default.
+
+Their content is the service's `knowledge` message (`poc/knowledge.py`): only what the character knows, plus what only the player knows (from `/dm` answers), which appears when the player turns it on. Names in the bubbles, and speakers' names, are glossary links: a click opens the Glossary on that entry.
+
+`--demo-panels=<dir> --replay=<messages.json>` tests the panels, links and docking with no model. The messages come from `python poc/evals/probe_knowledge.py --dump=<messages.json>`. It writes screenshots and `checks.json`.
+
 **The voice.**
 - Each message plays by itself.
 - The last `ADM_VOICE_HISTORY` messages (default 10) have Play/Pause and Replay buttons.
@@ -51,7 +72,13 @@ Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<w
 - Sending a message fades the voice out.
 - `--voice-test` (with `--autoplay`) presses the buttons and checks each of these rules.
 
-**The bubbles.** Each sentence arrives tagged (delivery, emotion; `poc/delivery.py`) and is drawn by `bubble.gd`. `chat.gd` reveals one sentence at a time; a click on the story shows everything. `--ui-test` checks the reveal order, click-to-reveal and the `/dm` cards each turn; `--screenshot=<png>` saves the window at the end of an autoplay.
+**The bubbles.** Each sentence arrives tagged (delivery, emotion; `poc/delivery.py`) and is drawn by `bubble.gd`. `chat.gd` reveals one sentence at a time; a click on the story shows everything. `--ui-test` checks, each turn:
+- the reveal order;
+- click-to-reveal;
+- the `/dm` cards;
+- the panels' knowledge, and that every link has a Glossary entry and opens it.
+
+ `--screenshot=<png>` saves the window at the end of an autoplay.
 
 **Autoplay (tests).** This replays a playtest's inputs and logs what the player would see and hear, per turn. The window is muted unless `--audible` is given.
 

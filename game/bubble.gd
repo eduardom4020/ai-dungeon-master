@@ -11,6 +11,7 @@ extends MarginContainer
 ## trembles). Reduced motion turns shakes and trembles off.
 
 signal revealed
+signal link_clicked(entry: String)
 
 # characters per second, before the player's text speed
 const SPEED := {"normal": 55.0, "whisper": 24.0, "shout": 110.0, "thought": 40.0,
@@ -29,10 +30,14 @@ var _tween: Tween
 var _seed := 0
 var is_revealing := false
 var is_done := false
+var text := ""
+var links: Array = []            # [{start, end, entry}]: glossary links (phase 4, poc/knowledge.py)
+var hints := {}                  # entry id -> its one-line summary (the tooltip)
 
 
-func setup(theme_pack: ThemePack, text: String, tag: Dictionary, bubble_kind: String, ooc: bool) -> void:
+func setup(theme_pack: ThemePack, text_: String, tag: Dictionary, bubble_kind: String, ooc: bool) -> void:
 	pack = theme_pack
+	text = text_
 	kind = bubble_kind
 	style = "ooc" if ooc else (bubble_kind if bubble_kind in ["player", "note"] else str(tag.get("delivery", "normal")))
 	emotion = str(tag.get("emotion", "none"))
@@ -43,6 +48,8 @@ func setup(theme_pack: ThemePack, text: String, tag: Dictionary, bubble_kind: St
 	label.fit_content = true
 	label.scroll_active = false
 	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.meta_underlined = false   # links draw their own (the theme's) underline
+	label.meta_clicked.connect(func(meta): link_clicked.emit(str(meta)))
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var base := pack.size()
 	var size: int = {"whisper": base - 2, "shout": base + 6, "sound": base + 16, "document": base - 1,
@@ -58,6 +65,7 @@ func setup(theme_pack: ThemePack, text: String, tag: Dictionary, bubble_kind: St
 	add_child(label)
 	label.text = _decorate(text)
 	label.visible_characters = 0
+	_style_links()
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # SVG layers that tile
 	queue_redraw()
@@ -117,8 +125,60 @@ func _text_color() -> Color:
 	return c
 
 
-func _decorate(text: String) -> String:
-	var t := text.replace("[", "[lb]")
+## Give the bubble its glossary links (or new ones, after the turn), keeping
+## how much of it is shown.
+func set_links(new_links: Array, new_hints := {}) -> void:
+	links = new_links
+	if not new_hints.is_empty():
+		hints = new_hints
+	if label == null:
+		return
+	var shown := label.visible_characters
+	label.text = _decorate(text)
+	label.visible_characters = shown
+	_style_links()
+
+
+func _style_links() -> void:
+	var st := pack.link_style() if pack else {"alpha": 0.55}
+	label.add_theme_constant_override("underline_alpha", int(float(st["alpha"]) * 100))
+
+
+## The text with its links: [url] to click; the theme's line (a dotted
+## [hint] line, a solid [u] line, or none) and colour.
+func _linked(t: String) -> String:
+	if links.is_empty() or style in ["sound", "player"]:
+		return t.replace("[", "[lb]")
+	var st := pack.link_style() if pack else {"color": null, "line": "dotted", "alpha": 0.55}
+	var out := ""
+	var at := 0
+	var sorted := links.duplicate()
+	sorted.sort_custom(func(a, b): return int(a["start"]) < int(b["start"]))
+	for lk in sorted:
+		var s := int(lk["start"])
+		var e := int(lk["end"])
+		if s < at or e > t.length() or e <= s:
+			continue
+		out += t.substr(at, s - at).replace("[", "[lb]")
+		var word := t.substr(s, e - s).replace("[", "[lb]")
+		if st["color"] != null:
+			word = "[color=#%s]%s[/color]" % [(st["color"] as Color).to_html(), word]
+		var hint := str(hints.get(str(lk["entry"]), t.substr(s, e - s))).replace("]", ")").replace("[", "(")
+		match str(st["line"]):
+			"dotted":
+				word = "[hint=%s]%s[/hint]" % [hint, word]
+			"solid":
+				var lc: Color = st["color"] if st["color"] != null else _text_color()
+				word = "[hint=%s][u color=#%s]%s[/u][/hint]" % [hint, Color(lc, float(st["alpha"])).to_html(), word]
+			_:
+				pass
+		out += "[url=%s]%s[/url]" % [str(lk["entry"]), word]
+		at = e
+	return out + t.substr(at).replace("[", "[lb]")
+
+
+func _decorate(text_: String) -> String:
+	var t := _linked(text_)
 	match style:
 		"whisper", "thought", "ooc", "note":
 			t = "[i]%s[/i]" % t

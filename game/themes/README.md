@@ -26,6 +26,8 @@ There are two ways to draw, and a theme can mix them:
 - [Layer reference](#layer-reference)
 - [SVG artwork](#svg-artwork)
 - [Characters and groups with a look of their own](#characters-and-groups-with-a-look-of-their-own)
+- [Buttons](#buttons)
+- [The side panels and the glossary links](#the-side-panels-and-the-glossary-links)
 - [Window background reference](#window-background-reference)
 - [Fonts](#fonts)
 - [Recipes](#recipes)
@@ -125,6 +127,10 @@ theme. If you also want it chosen automatically by genre, add its words to
 | `controls` | Buttons and the input box: `bg`, `border`, `text`, `input_bg`, `radius` (buttons' corner radius), `input_radius`. |
 | `emotion_tint` | The colour that text leans towards when a line carries an emotion: `fear`, `anger`, `joy`, `sorrow`, `tension`. |
 | `whisper_alpha` | How faint whisper bubbles are drawn (0 to 1; 0.75 by default). |
+| `prompt` | How the floating prompt is drawn: `radius`, `layers`, `focus`. Optional: see [Buttons](#buttons). |
+| `buttons` | How buttons are drawn: layers, SVG included, like the bubbles. Optional: see [Buttons](#buttons). |
+| `panels` | The side panels' colours: `bg`, `border`, `text`, `title`. Optional: see [below](#the-side-panels-and-the-glossary-links). |
+| `links` | How glossary links look in the bubbles: `line`, `color`, `alpha`. Optional: see [below](#the-side-panels-and-the-glossary-links). |
 
 ## Colours
 
@@ -411,6 +417,126 @@ takes 1 to 3 seconds. Settings:
 **Preview:** `Godot --path game -- --theme-file=<theme.json> --demo-speakers=shot.png`
 shows the theme's first character and group, and a restyle like the
 stylist's. Without `speakers` or `groups`, it uses samples.
+
+## Buttons
+
+Every theme's buttons look soft and modern with no work: rounded corners
+(radius 10), no shadow, a faint top-to-bottom gradient in the fill and a
+soft gradient border. Their colours come from `controls`:
+- **hovered:** the border leans to the accent;
+- **pressed** (or a toggled panel button): an accent tint and an accent border;
+- **disabled:** faded toward the window.
+
+To draw them yourself, give `buttons` layers, exactly as in a bubble's
+`shapes`. Every layer type works, SVG included:
+
+```json
+"buttons": {
+  "radius": 14,
+  "padding": [16, 7],
+  "layers": [{"type": "svg", "file": "romance/button.svg", "slice": 15}]
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `radius` | The corner radius of the default look, and of the focus ring (0 to 40; 10). |
+| `padding` | Space around the text, `[h, v]` or `[left, top, right, bottom]` (`[14, 7]`). |
+| `layers` | The layers, for every state. |
+| `hover`, `pressed`, `disabled`, `focus` | `{"layers": [...]}` for one state only. `focus` is drawn over the button when it has the keyboard; by default it's a thin accent ring. |
+
+**One list of layers is usually enough.** In a button's layers (and its
+SVG), `@bg`, `@border`, `@text` and `@accent` are the colours of the state
+being drawn, so the same layers already look different when hovered,
+pressed or disabled.
+
+**Gradients**, for buttons and bubbles alike: a `fill`, or a `solid` or
+`glow` `edge`, with `color2` goes from `color` at the top to `color2` at the
+bottom. `alpha2` and `lighten2` adjust the second colour. The default
+button is:
+
+```json
+[{"type": "fill", "outline": {"shape": "rounded", "radius": 10},
+  "color": "@bg", "lighten": 0.04, "color2": "@bg", "lighten2": -0.03},
+ {"type": "edge", "outline": {"shape": "rounded", "radius": 10, "inset": 0.5},
+  "color": "@border", "lighten": 0.18, "color2": "@border", "alpha2": 0.35, "width": 1.2}]
+```
+
+Romance draws its buttons from `romance/button.svg`: paper with a soft
+shine, a gold-to-rose gradient border and a fine inner rule, 9-sliced so
+the corners keep their curve. The bubble demo
+(`--demo-bubbles`/`--demo-themes`) shows a row of buttons in each state.
+
+**The prompt.** The player's input floats at the bottom centre of the chat
+column, like a modern AI chat's prompt. It has a soft shadow and a round
+send button in the accent. By default it uses `controls.input_bg` and a
+gradient border that turns to the accent while you type. Its own key
+works like `buttons`:
+
+```json
+"prompt": {"radius": 22, "layers": [...], "focus": {"layers": [...]}}
+```
+
+In its layers, `@bg` is `controls.input_bg`. `radius` (22) is capped at
+half the box's height, so a one-line prompt is a pill. Other text boxes
+are always rounded too (at least 10, or the theme's `input_radius` if
+larger). Scroll bars are thin and rounded, and check boxes
+are rounded and filled with the accent when on.
+
+## The side panels and the glossary links
+
+The panels around the chat (Here and now, Glossary, Timeline, What I know,
+Notes) follow the theme without any work: their fonts are the theme's, and
+their colours come from `controls` and the window. Two optional keys change
+them.
+
+**`panels`** sets their colours yourself:
+
+```json
+"panels": {"bg": "#f3e6c8", "border": "#8a6a3a", "text": "#2b2116", "title": "#7a2a1a"}
+```
+
+| Key | Meaning | Default |
+|---|---|---|
+| `bg` | The panels' background. | `controls.input_bg`, slightly see-through (floating panels are always solid) |
+| `border` | Their outline. | `controls.border` |
+| `text` | Their text. | whichever of `controls.text` and the narration's text reads better on `bg` |
+| `title` | Headings (a day in the Timeline, a Glossary entry's name). | the speakers' name colour |
+| `radius` | The panels' corner radius. | 12 |
+| `graph` | Three colours for What I know: people, places, things. | a colour-blind-safe set, stepped for light or dark panels |
+
+Headings and faint text are checked against `bg`. A heading that wouldn't
+read moves to the accent, then to the text colour. The checker fixes
+unreadable `text` (contrast under 4.5).
+
+**`links`** sets how names, places, things and lore look in the bubbles
+when they are glossary links (a click opens the Glossary on them):
+
+```json
+"links": {"line": "dotted", "color": "", "alpha": 0.55}
+```
+
+| Key | Meaning |
+|---|---|
+| `line` | `dotted` (the default: a faint dotted underline), `solid` (a thin line), or `none` (only the colour, if you set one). |
+| `color` | The linked word's colour: `@accent`, `@muted`, `@text`, a `$palette` name or `#hex`. Leave it out (or `""`) to keep the text's own colour, which is the most discreet. |
+| `alpha` | How strong the line is, 0 to 1 (0.55). |
+
+**What I know**, the knowledge graph, is drawn on the panel's own colours:
+- edges, labels, the faint dot grid, and lore and groups use the panel's text colour;
+- you are drawn in the accent.
+
+People, places and things take three colours that stay distinct for
+colour-blind players, a lighter or darker step to suit the panel. Every
+kind also has its own shape (a circle, a rounded square, a triangle, a
+diamond for lore, a hexagon for groups), so colour is never the only cue.
+If you set `panels.graph` to your own three colours, check them with a
+colour-blind checker: they must stay apart from each other and readable
+on your panel.
+
+Hovering over a link shows the entry's one-line summary. The built-ins:
+sci-fi and cyberpunk use a solid line in their accent colour, noir a
+fainter dotted one, and the rest use the default.
 
 ## Window background reference
 

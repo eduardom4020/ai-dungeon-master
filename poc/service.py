@@ -20,6 +20,7 @@ Client -> service (JSON text frames):
                                                             was cut off by a new turn); -> audio
                                                             (regen) + voice_done, or voice_unavailable
     {"type": "stop_voice"}                                  stop voicing the current turn
+    {"type": "notes", "text": "..."}                        the player's notes, saved with the session
     {"type": "bye"}
 
 Service -> client, during a turn (or the opening), in this order per item:
@@ -28,6 +29,17 @@ Service -> client, during a turn (or the opening), in this order per item:
     {"type": "sentence", "msg", "speaker": "DM"|<NPC name>, "text", "turn", "tag", "ooc", "style"}
         "style": the speaker's own look, "speaker:<name>" or "group:<name>"
         (the theme's "speakers"/"groups", speaker_style.py), or "".
+        Phase 4 (knowledge.py): "label" = the name the CHARACTER knows the
+        speaker by ("The man in the black coat" until someone says Vexin),
+        "entry" = their Glossary entry, "links" = [{start, end, entry}]
+        glossary links in the text (character offsets; the first mention of
+        each entry in the message, only names the character has heard).
+    {"type": "links", "msg", "index", "links"}   a sentence gained links after the
+        turn (the DM's tracker created what it mentions)
+    {"type": "knowledge", "here", "glossary", "timeline", "graph", "labels"}
+        Everything the side panels show (knowledge.payload): after every
+        turn, on opening, and as soon as a sentence makes something new
+        known. labels = {entry id: the name the character knows them by}.
     {"type": "speaker_style", "key", "style", "speaker", "reason"}
         The DM's stylist gave a character it created a look of their own
         (or put them in a group): the client adds it to the theme and
@@ -79,6 +91,7 @@ import delivery  # noqa: E402
 import ui_theme  # noqa: E402
 import speaker_style  # noqa: E402
 import theme_schema  # noqa: E402
+import knowledge  # noqa: E402
 import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
@@ -121,12 +134,20 @@ def history_messages(world, last: int = 8) -> list:
     sentences. Refused-claim notes ("[NOT TRUE: ...]") are left out."""
     names = {n.name for n in world.npcs.values()}
     out = []
-    for h in list(world.recent_history or [])[-last:]:
+    recent = list(world.recent_history or [])[-last:]
+    # which turns were /dm questions: the Event of each played turn says so
+    # (the stored text has lost its "/dm"); recent_history is their tail
+    turns = [world.graph.node(e) for e in world.graph.nodes("Event") if "player" in world.graph.node(e)]
+    flags = [bool(d.get("ooc")) for d in turns[-len(recent):]] if recent else []
+    flags = [False] * (len(recent) - len(flags)) + flags
+    for h, was_ooc in zip(recent, flags):
         ex = _exchange(h)
         player = ex["player"].split(" [NOT TRUE:")[0].strip()
+        ooc = was_ooc or player.lower().startswith("/dm")
+        if ooc and not player.lower().startswith("/dm"):
+            player = "/dm " + player
         if player and player != "(the session begins)":
             out.append({"role": "player", "text": player})
-        ooc = player.lower().startswith("/dm")
         dm = ex["dm"]
         blocks = []
         first, _, rest = dm.partition("\n")
@@ -255,6 +276,10 @@ class Game:
         self.session_styles = {"speakers": {}, "groups": {}, "decisions": {}}
         self.theme_full = {}
         self.stylist_thread = None
+        # phase 4: what the character knows (knowledge.py)
+        self.camp = None
+        self.klock = threading.Lock()
+        self.msg_links = {}  # msg id -> entry ids already linked in it (first mention only)
 
     # ---- sending (several threads send: the turn, the NPC pool, the voice)
     def send(self, msg: dict, binary: bytes = None):
@@ -291,13 +316,79 @@ class Game:
             self.msg_id += 1
             self.cur_msg = self.msg_id
             self.tagger = delivery.Tagger(speaker)  # one per message: set-ups carry to the next line
-            self.messages[self.msg_id] = {"turn": self.turn, "speaker": speaker, "voice": voice_name, "sentences": []}
+            self.messages[self.msg_id] = {"turn": self.turn, "speaker": speaker, "voice": voice_name, "sentences": [],
+                                          "ooc": self.ooc}
             for old in sorted(self.messages)[:-HISTORY]:
                 del self.messages[old]
         self.messages[self.cur_msg]["sentences"].append(text)
+        links, label, entry, newly = self._know(speaker, text, self.cur_msg)
         self.send({"type": "sentence", "turn": self.turn, "msg": self.cur_msg, "speaker": speaker, "text": text,
-                   "tag": self.tagger.tag(text), "ooc": self.ooc, "style": self.style_key(speaker)})
+                   "tag": self.tagger.tag(text), "ooc": self.ooc, "style": self.style_key(speaker),
+                   "label": label, "entry": entry, "links": links})
+        if newly:  # a link to something just learned must open its entry at once
+            self.send_knowledge()
         self.speech.say(self.turn, self.cur_msg, speaker, text, voice_name)
+
+    # ---- what the character knows (knowledge.py) --------------------------------
+    def _know(self, speaker, text, msg):
+        """The character heard this sentence (the player, if out of character):
+        mark what it mentions, and its links. Never stops a turn."""
+        level = "player" if self.ooc else "character"
+        try:
+            with self.klock:
+                _, newly = knowledge.observe(self.world, text, level, speaker="" if speaker == "DM" else speaker,
+                                             turn=self.turn)
+                links = knowledge.links(self.world, text, level, self.msg_links.setdefault(msg, set()))
+                label, entry = knowledge.speaker_label(self.world, speaker) if speaker != "DM" else ("", "")
+            return links, label, entry, newly
+        except Exception:  # noqa: BLE001 -- e.g. the tracker changing the graph meanwhile
+            return [], "" if speaker == "DM" else speaker, "", []
+
+    def send_knowledge(self):
+        try:
+            with self.klock:
+                k = knowledge.payload(self.world, self.camp)
+                k["labels"] = {n.id: knowledge.display_name(self.world, n.id) for n in self.world.npcs.values()
+                               if n.id and knowledge.visible(self.world.graph.node(n.id))}
+        except Exception as e:  # noqa: BLE001 -- the panels never stop a game
+            print(f"[knowledge failed: {type(e).__name__}: {e}]", flush=True)
+            return
+        self.send(k)
+
+    def _late_links(self):
+        """The DM's tracker runs after the narration and may create who or
+        what it mentioned (a new NPC): their mentions this turn become known
+        now, and those sentences get their links."""
+        try:
+            with self.klock:
+                m = knowledge.Matcher(self.world)
+                for msg in sorted(self.messages):
+                    info = self.messages[msg]
+                    if info["turn"] != self.turn:
+                        continue
+                    level = "player" if info.get("ooc") else "character"
+                    for i, text in enumerate(info["sentences"]):
+                        fresh = {h[2] for h in m.find(text) if "known" not in self.world.graph.node(h[2])}
+                        if not fresh:
+                            continue
+                        knowledge.observe(self.world, text, level, turn=self.turn, matcher=m, only=fresh)
+                        before = set(self.msg_links.setdefault(msg, set()))
+                        new = [lk for lk in knowledge.links(self.world, text, level, self.msg_links[msg], m)
+                               if lk["entry"] not in before]
+                        if new:
+                            self.send({"type": "links", "msg": msg, "index": i,
+                                       "links": knowledge.links(self.world, text, level, set(before), m)})
+        except Exception as e:  # noqa: BLE001
+            print(f"[late links failed: {type(e).__name__}: {e}]", flush=True)
+
+    def _notes_path(self):
+        return self.path.parent / "notes.md" if self.path else None
+
+    def save_notes(self, text):
+        p = self._notes_path()
+        if p:
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(str(text), encoding="utf-8")
 
     def voice_message(self, msg):
         m = self.messages.get(msg)
@@ -320,10 +411,12 @@ class Game:
 
     def _done(self, text, extra=None):
         self._close_message()
+        self._late_links()
         self.world.save(self.path)
         timing = {**self.marks, "total": round(time.monotonic() - self.t0, 3),
                   "calls": [{k: c[k] for k in ("role", "wall_s", "first_chunk_s", "gen_tokens", "chunks")}
                             for c in ollama_client.CALLS]}
+        self.send_knowledge()
         self.send({"type": "turn_done", "turn": self.turn, "text": text, "state": self._state(),
                    "timing": timing, **(extra or {})})
 
@@ -333,11 +426,26 @@ class Game:
         campaign.LAST_SESSION.parent.mkdir(parents=True, exist_ok=True)
         campaign.LAST_SESSION.write_text(ref, encoding="utf-8")
         theme = self._load_styles(world_theme(world))
+        try:
+            self.camp = campaign.load(world.campaign, world.session) if world.campaign else None
+        except Exception:  # noqa: BLE001 -- the panels then show what was played, without the wiki
+            self.camp = None
+        with self.klock:
+            knowledge.prepare(world, self.camp)
         history = history_messages(world)
         for item in history:
             if item["role"] == "message":
                 item["style"] = self.style_key(item["speaker"])
-        self.send({"type": "opened", "session": ref, "state": self._state(), "history": history, "theme": theme})
+                level = "player" if item.get("ooc") else "character"
+                linked = set()
+                for sent in item["sentences"]:
+                    sent["links"] = knowledge.links(world, sent["text"], level, linked)
+                if item["speaker"] != "DM":
+                    item["label"], item["entry"] = knowledge.speaker_label(world, item["speaker"])
+        notes = self._notes_path()
+        self.send({"type": "opened", "session": ref, "state": self._state(), "history": history, "theme": theme,
+                   "notes": notes.read_text(encoding="utf-8") if notes and notes.exists() else ""})
+        self.send_knowledge()
         self.styled = set(self.world.npcs)  # characters already here aren't new
         if not world.recent_history:  # a new session: the DM opens it
             self._begin()
@@ -529,6 +637,8 @@ def serve(port: int, token: str, voice_enabled: bool):
                 job(game.play, msg["text"])
             elif kind == "voice_message":
                 game.voice_message(int(msg["msg"]))
+            elif kind == "notes":
+                game.save_notes(msg.get("text", ""))
             elif kind == "stop_voice":
                 game.speech.stop()
                 game.send({"type": "voice_stopped", "turn": game.turn})

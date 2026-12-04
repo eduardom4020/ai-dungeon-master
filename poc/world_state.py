@@ -272,19 +272,22 @@ class WorldState:
             self.graph.add_node("Fact", text=fact)
 
     # ---- history -----------------------------------------------------------
-    def add_turn(self, player_text, dm_text, keep_last=6, witnesses=None):
+    def add_turn(self, player_text, dm_text, keep_last=6, witnesses=None, ooc=False):
         """Record a played turn: in recent_history (the DM's view: it knows
         everything) and as an Event node KNOWN by Kael and every NPC that
         witnessed it (default: everyone here now). NPC agents only hear the
         events they witnessed (events_known_by), so a secret told to Tallow
-        at the smithy no longer reaches Grimbold's prompt at the tavern."""
+        at the smithy no longer reaches Grimbold's prompt at the tavern.
+        ooc: a /dm question and its answer, marked on the Event: what the
+        player learns there, the character doesn't (phase 4, knowledge.py),
+        and a resumed session shows it as a /dm card again."""
         self.recent_history.append((player_text, dm_text))
         self.recent_history = trim_to_budget(self.recent_history[-keep_last:], HISTORY_CHARS,
                                              size=lambda t: len(t[0]) + len(t[1]))
         if witnesses is None:
             witnesses = [n.name for n in self.present_npcs()]
         eid = self.graph.add_node("Event", player=player_text, dm=dm_text,
-                                  short=player_text[:40])
+                                  short=player_text[:40], **({"ooc": True} if ooc else {}))
         here = self.graph.target(PLAYER_ID, "AT")
         if here:
             self.graph.add_edge(eid, "AT_PLACE", here)

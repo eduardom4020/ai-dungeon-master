@@ -16,6 +16,10 @@ var queue: Array = []     # bubbles waiting to be revealed, in order
 var current: Bubble = null
 var revealed_order: Array = []   # for tests: the order bubbles started revealing
 var max_concurrent := 0          # for tests: never more than 1
+var hints := {}                  # glossary entry id -> one line, the links' tooltips
+
+## A glossary link or a speaker's name was clicked (phase 4).
+signal entry_clicked(entry: String)
 
 
 func _ready() -> void:
@@ -45,7 +49,9 @@ func _bubble(text: String, tag: Dictionary, kind: String, ooc: bool, own := {}) 
 	b.reduced_motion = reduced_motion
 	b.text_speed = text_speed
 	b.speaker_style = own
+	b.hints = hints
 	b.setup(pack, text, tag, kind, ooc)
+	b.link_clicked.connect(func(e): entry_clicked.emit(e))
 	return b
 
 
@@ -58,6 +64,23 @@ func _name_label(text: String, color: Color) -> Label:
 	return l
 
 
+## A speaker's name that opens their Glossary entry when clicked.
+func _name_link(text: String, color: Color, entry: String) -> LinkButton:
+	var l := LinkButton.new()
+	l.text = text
+	l.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
+	var c := _readable(color)
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		l.add_theme_color_override(k, c)
+	l.add_theme_font_override("font", pack.fonts["title"])
+	l.add_theme_font_size_override("font_size", pack.size() - 2)
+	l.tooltip_text = str(hints.get(entry, ""))
+	l.focus_mode = Control.FOCUS_NONE
+	l.pressed.connect(func(): entry_clicked.emit(l.get_meta("entry", entry)))
+	l.set_meta("entry", entry)
+	return l
+
+
 ## A label colour that stands out from the window's background: too close in
 ## brightness (dark red on a dark window), it moves toward the name colour.
 func _readable(c: Color) -> Color:
@@ -67,7 +90,7 @@ func _readable(c: Color) -> Color:
 	return c
 
 
-func add_player(text: String) -> void:
+func add_player(text: String) -> Bubble:
 	var ooc := text.strip_edges().to_lower().begins_with("/dm")
 	var row := HBoxContainer.new()
 	var spacer := Control.new()
@@ -82,6 +105,7 @@ func add_player(text: String) -> void:
 	list.add_child(row)
 	b.show_all()
 	_scroll_down()
+	return b
 
 
 func add_note(text: String) -> void:
@@ -95,14 +119,17 @@ func add_note(text: String) -> void:
 ## A message group: the speaker's name, a slot for buttons, then bubbles.
 ## Returns the buttons slot (the caller puts the voice buttons in it).
 ## style_key: the speaker's own look ("speaker:<name>", "group:<name>", "").
-func start_message(id: int, speaker: String, ooc: bool, style_key := "") -> HBoxContainer:
+## label/entry (phase 4): the name the character knows the speaker by, and
+## their Glossary entry (the name is then a link to it).
+func start_message(id: int, speaker: String, ooc: bool, style_key := "", label := "", entry := "") -> HBoxContainer:
 	var own: Dictionary = {} if ooc else pack.speaker_style(style_key)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
-	var name_label := _name_label("DM (out of character)" if ooc else ("" if speaker == "DM" else speaker),
-								  Color(str(own["name"])) if own.has("name") else pack.name_color())
+	var shown := "DM (out of character)" if ooc else ("" if speaker == "DM" else (label if label != "" else speaker))
+	var ncol := Color(str(own["name"])) if own.has("name") else pack.name_color()
+	var name_label: Control = _name_link(shown, ncol, entry) if entry != "" and not ooc else _name_label(shown, ncol)
 	header.add_child(name_label)
 	var buttons := HBoxContainer.new()
 	header.add_child(buttons)
@@ -119,10 +146,10 @@ func start_message(id: int, speaker: String, ooc: bool, style_key := "") -> HBox
 		row.add_child(spacer)
 		box.add_child(row)
 		groups[id] = {"box": box, "body": inner, "buttons": buttons, "bubbles": [], "speaker": speaker,
-					  "own": own, "name_label": name_label, "ooc": ooc}
+					  "own": own, "name_label": name_label, "ooc": ooc, "entry": entry}
 	else:
 		groups[id] = {"box": box, "body": box, "buttons": buttons, "bubbles": [], "speaker": speaker,
-					  "own": own, "name_label": name_label, "ooc": ooc}
+					  "own": own, "name_label": name_label, "ooc": ooc, "entry": entry}
 	list.add_child(box)
 	_scroll_down()
 	return buttons
@@ -130,9 +157,16 @@ func start_message(id: int, speaker: String, ooc: bool, style_key := "") -> HBox
 
 ## A sentence: its bubble is created now and revealed in its turn.
 ## instant: history (no animation).
-func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := false) -> Bubble:
+func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := false, links := []) -> Bubble:
 	var g: Dictionary = groups[id]
-	var b := _bubble(text, tag, "narration" if g["speaker"] == "DM" else "npc", ooc, g.get("own", {}))
+	var b := Bubble.new()
+	b.reduced_motion = reduced_motion
+	b.text_speed = text_speed
+	b.speaker_style = g.get("own", {})
+	b.hints = hints
+	b.links = links
+	b.setup(pack, text, tag, "narration" if g["speaker"] == "DM" else "npc", ooc)
+	b.link_clicked.connect(func(e): entry_clicked.emit(e))
 	if b.style == "sound":
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	g["body"].add_child(b)
@@ -144,6 +178,30 @@ func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := 
 		_next()
 	_scroll_down()
 	return b
+
+
+## A sentence gained links after the turn (the DM's tracker made what it names).
+func set_links(id: int, index: int, links: Array) -> bool:
+	if not groups.has(id) or index >= groups[id]["bubbles"].size():
+		return false
+	groups[id]["bubbles"][index].set_links(links, hints)
+	return true
+
+
+## New knowledge: the links' tooltips, and the names the character now knows
+## the speakers by ({entry id: name}).
+func update_knowledge(new_hints: Dictionary, labels: Dictionary) -> void:
+	hints = new_hints
+	for g in groups.values():
+		var e := str(g.get("entry", ""))
+		var nl = g["name_label"]
+		if e != "" and labels.has(e) and is_instance_valid(nl):
+			nl.text = str(labels[e])
+		if e != "" and nl is LinkButton:
+			nl.tooltip_text = str(hints.get(e, ""))
+		for b in g["bubbles"]:
+			if is_instance_valid(b) and not b.links.is_empty() and b.is_done:
+				b.set_links(b.links, hints)
 
 
 ## A speaker's look arrived (or changed) during play: their messages on

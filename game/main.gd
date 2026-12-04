@@ -29,6 +29,17 @@ extends Control
 ##       --demo-themes=<dir>     the demo in every theme, one screenshot each
 ##       --demo-speakers=<png>   the demo with a character's and a group's own look, and a
 ##                               restyle after the fact (as the DM's stylist does)
+##       --demo-panels=<dir>     the side panels with sample knowledge: layouts, links, docking
+##                               moves; screenshots and checks (no model needed)
+##       --demo-prompt=<dir>     the floating prompt: typing (it widens, then grows taller),
+##                               Shift+Enter, Enter, and the flight to the chat; checks + shots
+##       --layout-file=<json>    where the panel layout is saved (default user://layout.json)
+##
+## Phase 4: dockable panels (Dock) around the chat: Here and now, Glossary,
+## Timeline, What I know, Notes, opened from the top bar. Their content is
+## the service's "knowledge" message (poc/knowledge.py: only what the
+## character, or out of character the player, knows). Names in the bubbles
+## and the speakers' names are glossary links.
 ## launcher.json (machine-specific, not in the repo): see launcher.example.json.
 
 const LLM_HEALTH := "http://127.0.0.1:8080/health"
@@ -65,9 +76,21 @@ var pack: ThemePack
 var backdrop: Backdrop
 var chat: Chat
 var start_panel: VBoxContainer
-var input: LineEdit
+var input: PromptBox
 var player: AudioStreamPlayer
 var http: HTTPRequest
+
+# phase 4: the panels
+var dock: Dock
+var topbar: HBoxContainer
+var here_panel: HerePanel
+var glossary: GlossaryPanel
+var timeline: TimelinePanel
+var graph_panel: GraphPanel
+var notes: NotesPanel
+var knowledge := {}
+const PANELS := [["here", "Here and now"], ["glossary", "Glossary"], ["timeline", "Timeline"],
+				 ["graph", "What I know"], ["notes", "Notes"]]
 
 # autoplay (tests)
 var auto_inputs: Array = []
@@ -91,6 +114,12 @@ func _ready() -> void:
 	if args.has("demo-speakers"):
 		_demo_speakers()
 		return
+	if args.has("demo-panels"):
+		_demo_panels()
+		return
+	if args.has("demo-prompt"):
+		_demo_prompt()
+		return
 	if not args.has("config"):
 		_status("No --config=<launcher.json> given.")
 		return
@@ -107,11 +136,34 @@ func _ready() -> void:
 func _build_ui() -> void:
 	backdrop = Backdrop.new()
 	add_child(backdrop)
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
-	add_child(box)
+	var outer := VBoxContainer.new()
+	outer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 16)
+	outer.add_theme_constant_override("separation", 8)
+	add_child(outer)
+	topbar = HBoxContainer.new()
+	topbar.add_theme_constant_override("separation", 6)
+	outer.add_child(topbar)
 	status = Label.new()
-	box.add_child(status)
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.clip_text = true
+	topbar.add_child(status)
+	for pdef in PANELS:
+		var b := Button.new()
+		b.text = pdef[1]
+		b.focus_mode = Control.FOCUS_NONE
+		b.toggle_mode = true
+		b.name = "open_" + pdef[0]
+		b.tooltip_text = "Show or hide %s. Drag a panel's tab to dock it anywhere, or to float it." % pdef[1]
+		b.pressed.connect(_toggle_panel.bind(pdef[0]))
+		topbar.add_child(b)
+	var box := VBoxContainer.new()  # the chat column, in the middle of the dock
+	box.add_theme_constant_override("separation", 8)
+	dock = Dock.new()
+	dock.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if args.has("layout-file"):
+		dock.layout_file = args["layout-file"]
+	outer.add_child(dock)
+	dock.setup(box)
 	start_panel = VBoxContainer.new()
 	start_panel.visible = false
 	start_panel.add_theme_constant_override("separation", 8)
@@ -120,10 +172,11 @@ func _build_ui() -> void:
 	chat.reduced_motion = args.has("reduced-motion")
 	chat.text_speed = float(args.get("text-speed", "1.0"))
 	box.add_child(chat)
-	input = LineEdit.new()
-	input.placeholder_text = "What do you do?   (/dm asks the DM out of character; click the story to show it all)"
-	input.text_submitted.connect(_on_submit)
+	input = PromptBox.new()  # the floating prompt, like a modern AI chat's
+	input.reduced_motion = args.has("reduced-motion")
+	input.submitted.connect(_on_submit)
 	box.add_child(input)
+	_build_panels()
 	player = AudioStreamPlayer.new()
 	player.finished.connect(_on_clip_finished)
 	add_child(player)
@@ -145,6 +198,82 @@ func _apply_theme(p: ThemePack) -> void:
 	backdrop.set_pack(p)
 	chat.pack = p
 	status.add_theme_font_override("font", p.fonts["title"])
+	if input:
+		input.set_pack(p)
+	if dock:
+		dock.accent = p.col("accent", "#ffffff")
+		for pn in [here_panel, glossary, timeline, graph_panel, notes]:
+			pn.set_pack(p)
+
+
+# ---- the panels (phase 4) --------------------------------------------------------
+func _build_panels() -> void:
+	here_panel = HerePanel.new()
+	glossary = GlossaryPanel.new()
+	timeline = TimelinePanel.new()
+	graph_panel = GraphPanel.new()
+	notes = NotesPanel.new()
+	var nodes := {"here": here_panel, "glossary": glossary, "timeline": timeline, "graph": graph_panel, "notes": notes}
+	for pdef in PANELS:
+		dock.add_panel(pdef[0], pdef[1], nodes[pdef[0]])
+	for pn in [here_panel, glossary, timeline, graph_panel]:
+		pn.open_entry.connect(_open_entry)
+	notes.notes_changed.connect(func(t):
+		if connected:
+			_send({"type": "notes", "text": t}))
+	chat.entry_clicked.connect(_open_entry)
+	dock.layout_changed.connect(_sync_topbar)
+	if args.has("fresh-layout") or not dock.load_layout():
+		_default_layout()
+
+
+## Right: Here and now, the Glossary and the Timeline as tabs, Notes below
+## them; What I know (a graph: it wants room) opens floating.
+func _default_layout() -> void:
+	dock.from_dict({"areas": {"right": [["here", "glossary", "timeline"], ["notes"]]}, "active": ["here", "notes"],
+					"last": {"graph": {"area": "float", "rect": [180, 90, 620, 460]}}})
+
+
+func _toggle_panel(id: String) -> void:
+	dock.toggle(id)
+	_sync_topbar()
+
+
+func _sync_topbar() -> void:
+	for pdef in PANELS:
+		var b: Button = topbar.get_node("open_" + pdef[0])
+		b.set_pressed_no_signal(dock.is_open(pdef[0]) and dock._visible_now(pdef[0]))
+
+
+## A glossary link or a name was clicked: the Glossary opens on that entry,
+## where the player keeps it (floating if it was closed).
+func _open_entry(id: String) -> void:
+	if id == "" or not glossary.entries.has(id):
+		return
+	dock.reveal("glossary", true)
+	glossary.show_entry(id)
+	graph_panel.select(id)
+	_sync_topbar()
+
+
+## The status line: where and when, by the name the character knows the place by.
+func _status_place(state: Dictionary) -> void:
+	var here: Dictionary = knowledge.get("here", {})
+	var place := str(here.get("place", {}).get("name", "")) if not here.is_empty() else str(state.get("location", ""))
+	_status("%s | %s" % [place, state.get("clock", "")])
+
+
+func _on_knowledge(k: Dictionary) -> void:
+	knowledge = k
+	var here: Dictionary = k.get("here", {})
+	if not here.is_empty():
+		_status("%s | %s" % [here.get("place", {}).get("name", ""), here.get("clock", "")])
+	for pn in [here_panel, glossary, timeline, graph_panel]:
+		pn.set_knowledge(k)
+	var hints := {}
+	for e in k.get("glossary", []):
+		hints[str(e["id"])] = str(e.get("short", ""))
+	chat.update_knowledge(hints, k.get("labels", {}))
 
 
 func _status(text: String) -> void:
@@ -190,14 +319,15 @@ func _show_history(items: Array) -> void:
 		if it["role"] == "player":
 			chat.add_player(str(it["text"]))
 		else:
-			chat.start_message(hid, str(it["speaker"]), bool(it.get("ooc", false)), str(it.get("style", "")))
+			chat.start_message(hid, str(it["speaker"]), bool(it.get("ooc", false)), str(it.get("style", "")),
+							   str(it.get("label", "")), str(it.get("entry", "")))
 			for s in it["sentences"]:
-				chat.add_sentence(hid, str(s["text"]), s["tag"], bool(it.get("ooc", false)), true)
+				chat.add_sentence(hid, str(s["text"]), s["tag"], bool(it.get("ooc", false)), true, s.get("links", []))
 			hid -= 1
 
 
-func _new_message(id: int, speaker: String, ooc := false, style_key := "") -> void:
-	var buttons := chat.start_message(id, speaker, ooc, style_key)
+func _new_message(id: int, speaker: String, ooc := false, style_key := "", label := "", entry := "") -> void:
+	var buttons := chat.start_message(id, speaker, ooc, style_key, label, entry)
 	var play := Button.new()
 	play.text = "Play"
 	play.custom_minimum_size = Vector2(72, 0)
@@ -481,7 +611,8 @@ func _on_message(m: Dictionary) -> void:
 			if not args.has("theme") and not th.is_empty():
 				_apply_theme(ThemePack.load_pack(str(th.get("name", "")), th.get("overrides", {})))
 			turn_rec["theme"] = str(th.get("name", ""))
-			_status("%s | %s" % [m["state"]["location"], m["state"]["clock"]])
+			notes.set_notes(str(m.get("notes", "")))
+			_status_place(m["state"])
 			_show_history(m.get("history", []))
 			if not m.get("history", []).is_empty():
 				busy = false  # a resumed session: the player's move
@@ -498,7 +629,8 @@ func _on_message(m: Dictionary) -> void:
 			_mark("first_dm_sentence" if m["speaker"] == "DM" else "first_npc_sentence")
 			var id := int(m["msg"])
 			if not messages.has(id):
-				_new_message(id, m["speaker"], bool(m.get("ooc", false)), str(m.get("style", "")))
+				_new_message(id, m["speaker"], bool(m.get("ooc", false)), str(m.get("style", "")),
+							 str(m.get("label", "")), str(m.get("entry", "")))
 			messages[id]["sentences"] += 1
 			turn_rec["sentences"] = int(turn_rec.get("sentences", 0)) + 1
 			if bool(m.get("ooc", false)):
@@ -507,7 +639,16 @@ func _on_message(m: Dictionary) -> void:
 			var key := str(tag.get("delivery", "normal"))
 			turn_rec["deliveries"] = turn_rec.get("deliveries", {})
 			turn_rec["deliveries"][key] = int(turn_rec["deliveries"].get(key, 0)) + 1
-			chat.add_sentence(id, str(m["text"]), tag, bool(m.get("ooc", false)))
+			chat.add_sentence(id, str(m["text"]), tag, bool(m.get("ooc", false)), false, m.get("links", []))
+			if not m.get("links", []).is_empty():
+				turn_rec["links"] = turn_rec.get("links", []) + m["links"]
+		"links":  # a sentence gained links after the turn (the tracker made what it names)
+			chat.set_links(int(m["msg"]), int(m["index"]), m.get("links", []))
+			turn_rec["late_links"] = int(turn_rec.get("late_links", 0)) + 1
+			turn_rec["links"] = turn_rec.get("links", []) + m.get("links", [])
+		"knowledge":
+			_on_knowledge(m)
+			turn_rec["knowledge"] = int(turn_rec.get("knowledge", 0)) + 1
 		"speaker_style":  # the DM's stylist gave a new character a look (poc/speaker_style.py)
 			var st: Dictionary = m.get("style", {})
 			if not st.is_empty():
@@ -526,9 +667,9 @@ func _on_message(m: Dictionary) -> void:
 				messages[id]["cut"] = false  # nothing to replay
 				_update_buttons(id)
 		"turn_done":
-			_status("%s | %s" % [m["state"]["location"], m["state"]["clock"]])
+			_status_place(m["state"])
 			busy = false
-			input.grab_focus()
+			input.grab_input_focus()
 			_turn_finished(m)
 		"error":
 			chat.add_note("Error: %s" % m["message"])
@@ -587,11 +728,13 @@ func _on_submit(text: String) -> void:
 	if busy:
 		_status("The DM is still answering; send it when the turn is done.")
 		return
+	var from := input.box_rect()
+	var radius := input.radius()
 	input.clear()
-	_send_turn(text)
+	_send_turn(text, from, radius)
 
 
-func _send_turn(text: String) -> void:
+func _send_turn(text: String, from := Rect2(), from_radius := 22.0) -> void:
 	busy = true
 	_stop_playback(true)        # the player moved on: fade the narration out
 	queue.clear()
@@ -601,10 +744,36 @@ func _send_turn(text: String) -> void:
 			messages[id]["cut"] = true
 	_update_all_buttons()
 	current_turn += 1           # the service confirms it with turn_start
-	chat.add_player(text)
+	var b := chat.add_player(text)
+	if from.size != Vector2.ZERO and not args.has("reduced-motion"):
+		_fly(text, from, from_radius, b)
 	turn_rec = {"input": text}
 	t_sent = Time.get_ticks_usec()
 	_send({"type": "turn", "text": text})
+
+
+## The sent text flies from the prompt into the chat and becomes the bubble.
+func _fly(text: String, from: Rect2, from_radius: float, b: Bubble) -> PromptFlight:
+	b.modulate.a = 0.0
+	input.modulate.a = 0.0  # the box has become the flight
+	var f := PromptFlight.new()
+	f.from = from
+	f.text = text
+	f.from_radius = from_radius
+	f.from_bg = Color(str(pack.data.get("controls", {}).get("input_bg", "#111111")))
+	f.to_bg = pack.bubble("ooc" if text.to_lower().begins_with("/dm") else "player")["bg"]
+	f.accent = pack.col("accent", "#ffffff")
+	f.ink = pack.input_text()
+	f.font = pack.fonts["body"]
+	f.font_size = pack.size()
+	for i in 3:  # the bubble is laid out and the chat scrolled to it
+		await get_tree().process_frame
+	if not is_instance_valid(b):
+		return f
+	f.to = b.get_global_rect()
+	add_child(f)
+	f.fly(b, input)
+	return f
 
 
 # ---- autoplay: replay a playtest's inputs and log what the player would see -----
@@ -768,6 +937,27 @@ func _ui_checks() -> void:
 			if is_instance_valid(b) and not b.is_done:
 				all_done = false
 	_check("every bubble fully revealed by the end of the turn", all_done)
+	# phase 4: the panels and the glossary links (on a resume, the knowledge
+	# comes just after the history that ends the "opening" record)
+	await _wait_until(func(): return int(turn_rec.get("knowledge", 0)) > 0, 5.0)
+	_check("the panels' knowledge arrived this turn", int(turn_rec.get("knowledge", 0)) > 0, turn_rec.get("knowledge", 0))
+	var lks: Array = turn_rec.get("links", [])
+	var missing := lks.filter(func(lk): return not glossary.entries.has(str(lk["entry"])))
+	_check("every link points at a Glossary entry", missing.is_empty(), "%d links, missing %s" % [lks.size(), missing])
+	if not lks.is_empty():
+		var target := str(lks[0]["entry"])
+		var found: Bubble = null
+		for g in chat.groups.values():
+			for b in g["bubbles"]:
+				if is_instance_valid(b) and b.links.any(func(lk): return str(lk["entry"]) == target):
+					found = b
+		if found:
+			found.label.meta_clicked.emit(target)
+			await get_tree().process_frame
+			_check("clicking a link opens the Glossary on it", glossary.current == target and dock._visible_now("glossary"),
+				   "%s -> %s" % [target, glossary.current])
+	turn_rec["glossary_entries"] = glossary.entries.size()
+	turn_rec["timeline_items"] = timeline.items.size()
 	if turn_rec.has("ooc_sentences"):
 		_check("a /dm answer is drawn as an out-of-character card",
 			   str(turn_rec["input"]).to_lower().begins_with("/dm"), str(turn_rec["ooc_sentences"]))
@@ -844,6 +1034,18 @@ func _demo_content(title: String) -> void:
 	chat.start_message(99, "DM", true)
 	chat.add_sentence(99, "A room costs two copper a night; a meal, one more.", {"delivery": "normal"}, true)
 	chat.add_note("Your character can't decide that the guard trusts you. What do you do instead?")
+	# the theme's buttons in each state, side by side (normal, hovered, pressed, disabled)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	for st in [["normal", "Continue"], ["hover", "Hovered"], ["pressed", "Pressed"], ["disabled", "Disabled"]]:
+		var b := Button.new()
+		b.text = st[1]
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_stylebox_override("normal", pack.button_box(st[0]))
+		if st[0] == "disabled":
+			b.disabled = true
+		row.add_child(b)
+	chat.list.add_child(row)
 
 
 ## Characters' own looks (poc/speaker_style.py): Tomás has his own (from the
@@ -894,4 +1096,290 @@ func _demo_shots(out: String) -> void:
 	chat.scroll_vertical = int(chat.get_v_scroll_bar().max_value)
 	await get_tree().create_timer(0.3).timeout
 	get_viewport().get_texture().get_image().save_png(out.get_basename() + "-bottom.png")
+	get_tree().quit()
+
+
+# ---- --demo-panels: the side panels, docking and links, with checks ------------------
+## Replays what the service sent on resuming a session (--replay=<json>, made
+## by poc/evals/probe_knowledge.py --dump), adds live sentences with links,
+## then clicks links and names, moves panels around (as a drag would, and
+## with a real mouse drag), saves and restores the layout. Screenshots and
+## checks go to <dir> (checks.json).
+var _demo_checks: Array = []
+
+
+func _dcheck(name: String, ok: bool, detail = "") -> void:
+	_demo_checks.append({"check": name, "pass": ok, "detail": str(detail)})
+	print("%s %s  %s" % ["ok " if ok else "BAD", name, str(detail)])
+
+
+func _shot(dir: String, name: String) -> void:
+	await get_tree().create_timer(0.5).timeout
+	get_viewport().get_texture().get_image().save_png(dir.path_join(name + ".png"))
+
+
+func _demo_panels() -> void:
+	var dir: String = args["demo-panels"]
+	DirAccess.make_dir_recursive_absolute(dir)
+	dock.layout_file = dir.path_join("layout.json")
+	_default_layout()
+	var msgs = JSON.parse_string(FileAccess.get_file_as_string(args.get("replay", "")))
+	if not msgs is Array:
+		_status("--demo-panels needs --replay=<messages.json> (poc/evals/probe_knowledge.py --dump)")
+		get_tree().quit(1)
+		return
+	for m in msgs:
+		_on_message(m)
+	await get_tree().process_frame
+	# a live turn: the stranger speaks, then is named (links as the service marks them)
+	var gl := {}
+	for e in knowledge.get("glossary", []):
+		gl[str(e["name"])] = str(e["id"])
+	var vexin: String = gl.get("Vexin", "")
+	var tavern: String = gl.get("The Red Griffin tavern", "")
+	_on_message({"type": "turn_start", "turn": 3})
+	var line := "Vexin taps the table twice and glances toward the door of the Red Griffin."
+	_on_message({"type": "sentence", "turn": 3, "msg": 900, "speaker": "DM", "text": line,
+				 "tag": {"delivery": "normal"}, "ooc": false, "style": "", "links": [
+					{"start": 0, "end": 5, "entry": vexin},
+					{"start": line.find("the Red Griffin"), "end": line.find("the Red Griffin") + 15, "entry": tavern}]})
+	_on_message({"type": "sentence", "turn": 3, "msg": 901, "speaker": "Vexin", "text": "\"The mill pays better than the Watch, soldier.\"",
+				 "tag": {"delivery": "whisper", "emotion": "tension", "intensity": 1}, "ooc": false, "style": "",
+				 "label": "Vexin", "entry": vexin, "links": []})
+	chat.reveal_all()
+	await get_tree().create_timer(0.6).timeout
+	await _shot(dir, "1-default-layout")
+	_dcheck("default layout: Here and now, Glossary, Timeline as tabs on the right, Notes below",
+			dock.areas["right"] == [["here", "glossary", "timeline"], ["notes"]], dock.areas)
+
+	# a link in a bubble opens the Glossary on its entry (it's a tab behind Here and now)
+	var b: Bubble = chat.groups[900]["bubbles"][0]
+	_dcheck("the bubble's text carries its links", "[url=%s]" % vexin in b.label.text, b.label.text.substr(0, 120))
+	b.label.meta_clicked.emit(vexin)
+	await get_tree().process_frame
+	_dcheck("clicking a link shows the Glossary tab, on that entry",
+			dock.active.get("glossary", false) and glossary.current == vexin, "%s %s" % [dock.active, glossary.current])
+	await _shot(dir, "2-link-opens-glossary")
+	# the speaker's name above the bubbles
+	var nl = chat.groups[901]["name_label"]
+	_dcheck("a speaker's name is a link", nl is LinkButton, nl.get_class())
+	dock.show_tab("here")
+	if nl is LinkButton:
+		nl.pressed.emit()
+	await get_tree().process_frame
+	_dcheck("clicking the name opens their entry", dock.active.get("glossary", false) and glossary.current == vexin)
+	# a closed Glossary opens floating
+	dock.close("glossary")
+	b.label.meta_clicked.emit(tavern)
+	await get_tree().process_frame
+	_dcheck("with the Glossary closed, a link opens it floating", dock.where("glossary").get("area") == "float"
+			and glossary.current == tavern, dock.where("glossary"))
+	await _shot(dir, "3-glossary-floating")
+
+	# docking moves, as a drop does
+	var r := dock.get_global_rect()
+	dock.drop("timeline", r.position + Vector2(10, r.size.y / 2))
+	_dcheck("a tab dropped on the left edge docks left", dock.where("timeline").get("area") == "left", dock.where("timeline"))
+	dock.drop("graph", r.position + Vector2(r.size.x / 2, r.size.y - 10))
+	_dcheck("on the bottom edge, docks at the bottom", dock.where("graph").get("area") == "bottom", dock.where("graph"))
+	await get_tree().process_frame
+	var notes_slot: Control = null
+	for s in dock._slot_nodes:
+		if "notes" in s["node"].ids:
+			notes_slot = s["node"]
+	dock.drop("glossary", notes_slot.get_global_rect().get_center())
+	_dcheck("on another panel, becomes a tab beside it", "glossary" in dock.areas["right"][dock.where("notes")["slot"]],
+			dock.areas)
+	graph_panel.player_box.button_pressed = true
+	await get_tree().create_timer(2.5).timeout  # the graph lays itself out
+	await _shot(dir, "4-docked-left-bottom")
+
+	dock.place("graph", "float", -1, Rect2(300, 60, 760, 520))
+	await get_tree().create_timer(2.5).timeout
+	await _shot(dir, "4b-what-i-know-floating")
+	var kg := graph_panel.graph
+	kg.hover = vexin
+	kg.queue_redraw()
+	await _shot(dir, "4c-what-i-know-hover")
+	kg.hover = ""
+	dock.drop("graph", r.position + Vector2(r.size.x / 2, r.size.y - 10))
+	# a real mouse drag: the Here and now tab to the bottom-right, as a player would
+	await get_tree().process_frame
+	var tab: Control = null
+	for s in dock._slot_nodes:
+		for c in s["node"].get_child(0).get_child(0).get_children():
+			if c is DockTab and c.panel_id == "here":
+				tab = c
+	if tab:
+		var from := tab.get_global_rect().get_center()
+		var to := Vector2(r.position.x + r.size.x * 0.4, r.position.y + r.size.y * 0.35)
+		await _mouse_drag(from, to)
+		# Windows keeps the PC's real cursor as the mouse position, so the drop
+		# lands under it, wherever it is, not where the simulated drag ended.
+		var at := get_global_mouse_position() - r.position
+		_dcheck("dragging a tab with the mouse (a real drag and drop) floats it under the cursor",
+				dock.where("here").get("area") == "float" and dock.where("here")["rect"].has_point(at + Vector2(30, 10)),
+				"%s, cursor at %s" % [dock.where("here"), at])
+	else:
+		_dcheck("dragging a tab with the mouse onto the chat floats it there", false, "no Here and now tab found")
+	await _shot(dir, "5-dragged-float")
+
+	# the layout is saved and comes back
+	var saved := JSON.stringify(dock.to_dict())
+	dock.save_enabled = false   # scramble the layout without saving it
+	dock.from_dict({"areas": {"right": [["notes"]]}})
+	dock.save_enabled = true
+	var ok := dock.load_layout()
+	_dcheck("the layout is saved and restored", ok and JSON.stringify(dock.to_dict()) == saved,
+			"" if JSON.stringify(dock.to_dict()) == saved else "%s
+   vs %s" % [saved, JSON.stringify(dock.to_dict())])
+	# close and reopen: back where it was
+	var before := dock.where("timeline")
+	_toggle_panel("timeline")
+	var closed := not dock.is_open("timeline")
+	_toggle_panel("timeline")
+	_dcheck("a panel closed from the top bar reopens where it was", closed and dock.where("timeline") == before,
+			dock.where("timeline"))
+	# the panels follow the theme
+	for th in ["medieval", "romance", "cyberpunk"]:
+		_apply_theme(ThemePack.load_pack(th))
+		chat.clear()
+		_show_history(msgs[0].get("history", []))
+		_on_knowledge(knowledge)
+		chat.reveal_all()
+		dock.place("graph", "float", -1, Rect2(300, 60, 760, 520))
+		await get_tree().create_timer(2.0).timeout
+		await _shot(dir, "6-theme-" + th)
+	var f := FileAccess.open(dir.path_join("checks.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(_demo_checks, "  "))
+	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
+	print("%s (%d checks)" % ["ALL OK" if bad == 0 else "%d FAILED" % bad, _demo_checks.size()])
+	get_tree().quit()
+
+
+func _mouse_drag(from_vp: Vector2, to_vp: Vector2) -> void:
+	# input events are in window pixels; the game's are the viewport's (the window may be scaled)
+	var xf := get_viewport().get_screen_transform()
+	var from := xf * from_vp
+	var to := xf * to_vp
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = from
+	press.global_position = from
+	Input.parse_input_event(press)
+	await get_tree().process_frame
+	for i in 12:
+		var mv := InputEventMouseMotion.new()
+		mv.position = from.lerp(to, (i + 1) / 12.0)
+		mv.global_position = mv.position
+		mv.button_mask = MOUSE_BUTTON_MASK_LEFT
+		mv.relative = (to - from) / 12.0
+		Input.parse_input_event(mv)
+		await get_tree().process_frame
+	var rel := InputEventMouseButton.new()
+	rel.button_index = MOUSE_BUTTON_LEFT
+	rel.pressed = false
+	rel.position = to
+	rel.global_position = to
+	Input.parse_input_event(rel)
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+
+# ---- --demo-prompt: the floating prompt and the flight of a sent line -------------------
+func _press_key(key: Key, shift := false) -> void:
+	var e := InputEventKey.new()
+	e.keycode = key
+	e.physical_keycode = key
+	e.shift_pressed = shift
+	e.pressed = true
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	var up := e.duplicate()
+	up.pressed = false
+	Input.parse_input_event(up)
+	await get_tree().process_frame
+
+
+func _type(t: String) -> void:
+	input.edit.grab_focus()
+	input.edit.insert_text_at_caret(t)
+	await get_tree().create_timer(0.7).timeout
+
+
+func _demo_prompt() -> void:
+	var dir: String = args["demo-prompt"]
+	DirAccess.make_dir_recursive_absolute(dir)
+	dock.save_enabled = false
+	dock.from_dict({"areas": {"right": [["here", "glossary"]]}})
+	if args.has("replay"):
+		var msgs = JSON.parse_string(FileAccess.get_file_as_string(args["replay"]))
+		if msgs is Array:
+			for m in msgs:
+				_on_message(m)
+	busy = false
+	chat.reveal_all()
+	await get_tree().create_timer(0.8).timeout
+	var single := input._goal_h
+	var min_w := input._goal_w
+	var avail := input._avail()
+	await _shot(dir, "1-empty")
+	_dcheck("an empty prompt is compact, centred, one line", is_equal_approx(input._w, min_w) and min_w < avail
+			and absf(input.frame.get_global_rect().get_center().x - input.get_global_rect().get_center().x) < 2.0,
+			"%d of %d px" % [input._w, avail])
+	await _type("I sit at the bar.")
+	_dcheck("short text: it stays compact", is_equal_approx(input._w, min_w), input._w)
+	await _type(" I ask Grimbold about the man in the black coat, and whether he has been coming here long.")
+	await _shot(dir, "2-wider")
+	_dcheck("longer text: it widens to follow it, still one line", input._w > min_w + 20 and input._w < avail
+			and is_equal_approx(input._goal_h, single), "%d px wide, %d px high" % [input._w, input._goal_h])
+	await _type(" Then I slide a coin across the counter, keep my voice low, and say that I can keep a secret if the pay is right, and that I have no friends in this town who would ask where the money came from.")
+	await _shot(dir, "3-full-width-taller")
+	_dcheck("past the margins: full width, then taller", is_equal_approx(input._w, avail) and input._goal_h > single,
+			"%d px wide, %d px high" % [input._w, input._goal_h])
+	var h_before := input._goal_h
+	await _press_key(KEY_ENTER, true)
+	await _type("(He knows more than he says.)")
+	await _shot(dir, "4-shift-enter")
+	_dcheck("Shift+Enter: a new line, the box grows", input.edit.get_line_count() == 2 and input._goal_h > h_before,
+			"%d lines, %d px high" % [input.edit.get_line_count(), input._goal_h])
+	# a short line with a break: a full-width text area at once
+	input.clear()
+	await _type("Two things:")
+	await _press_key(KEY_ENTER, true)
+	await _type("the coin, and the coat.")
+	_dcheck("a line break makes it a full-width text area", is_equal_approx(input._w, avail), input._w)
+	await _shot(dir, "5-break-short")
+	# Enter sends: the flight
+	var n_before := chat.list.get_child_count()
+	await _press_key(KEY_ENTER)
+	_dcheck("Enter sends, and the prompt empties", input.edit.text == "" and chat.list.get_child_count() == n_before + 1,
+			"'%s'" % input.edit.text)
+	var flights := get_children().filter(func(c): return c is PromptFlight)
+	for i in 6:
+		await get_tree().create_timer(0.03).timeout
+		flights = get_children().filter(func(c): return c is PromptFlight)
+		if not flights.is_empty():
+			break
+	_dcheck("the sent text flies to the chat", not flights.is_empty())
+	if not flights.is_empty():
+		var f: PromptFlight = flights[0]
+		for at in [0.18, 0.38, 0.6, 0.85]:
+			while is_instance_valid(f) and f.t < at:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png(dir.path_join("6-flight-%02d.png" % int(at * 100)))
+	await get_tree().create_timer(0.8).timeout
+	var row: Control = chat.list.get_child(chat.list.get_child_count() - 1)
+	var bub: Bubble = row.get_child(1) if row.get_child_count() > 1 else null
+	_dcheck("it lands as the player's bubble, fully shown", bub != null and bub.text == "Two things:" + String.chr(10) + "the coin, and the coat."
+			and is_equal_approx(bub.modulate.a, 1.0) and get_children().filter(func(c): return c is PromptFlight).is_empty(),
+			"%s alpha %s flights %s" % [JSON.stringify(bub.text) if bub else "no bubble", bub.modulate.a if bub else -1.0,
+				get_children().filter(func(c): return c is PromptFlight).map(func(c): return c.t)])
+	_dcheck("the prompt is compact again", is_equal_approx(input._w, min_w), input._w)
+	await _shot(dir, "7-landed")
+	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
+	var fl := FileAccess.open(dir.path_join("checks.json"), FileAccess.WRITE)
+	fl.store_string(JSON.stringify(_demo_checks, "  "))
+	print("%s (%d checks)" % ["ALL OK" if bad == 0 else "%d FAILED" % bad, _demo_checks.size()])
 	get_tree().quit()

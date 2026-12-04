@@ -22,8 +22,11 @@ extends RefCounted
 ## Outlines ("outline": {...}): rect, rounded, chamfer, burst, torn, facets.
 ## Colours: "@bg", "@border", "@text" (the bubble kind's), "@accent", "@muted",
 ## "$name" (the theme's palette), or "#rrggbb"; "alpha" and "lighten" adjust.
+## Gradients: a fill or a solid/glow edge with "color2" (and "alpha2",
+## "lighten2") goes from "color" at the top to "color2" at the bottom.
+## The same layers draw buttons (LayerBox), where canvas is a RidCanvas.
 
-var canvas: CanvasItem
+var canvas  # a CanvasItem, or a RidCanvas (a StyleBox's RID)
 var rect: Rect2
 var colors: Dictionary       # bg, border, text of this bubble kind
 var pack: ThemePack
@@ -109,9 +112,10 @@ func outline(o: Dictionary) -> PackedVector2Array:
 			var rad := minf(float(o.get("radius", 12)), minf(r.size.x, r.size.y) / 2)
 			var centers := [r.position + Vector2(rad, rad), Vector2(r.end.x - rad, r.position.y + rad),
 							r.end - Vector2(rad, rad), Vector2(r.position.x + rad, r.end.y - rad)]
+			var steps := clampi(int(rad / 1.5), 4, 16)  # smooth corners, small or large
 			for i in 4:
-				for k in 9:
-					var a := PI + i * PI / 2 + k * (PI / 2) / 8
+				for k in steps + 1:
+					var a := PI + i * PI / 2 + k * (PI / 2) / steps
 					pts.append(centers[i] + Vector2(cos(a), sin(a)) * rad)
 		"chamfer":
 			var cut := float(o.get("cut", 10))
@@ -186,7 +190,26 @@ func _fill(l: Dictionary) -> void:
 		# a safety: the body first, so a polygon that can't be triangulated still has paper behind the text
 		canvas.draw_rect(_inset(o.get("inset", 0)).grow(-float(o.get("depth", 7))), c)
 	if pts.size() >= 3:
-		canvas.draw_colored_polygon(pts, c)
+		if l.has("color2"):
+			canvas.draw_polygon(pts, _gradient(pts, c, l))
+		else:
+			canvas.draw_colored_polygon(pts, c)
+
+
+## Per-point colours from "color" (top) to "color2" (bottom).
+func _gradient(pts: PackedVector2Array, c: Color, l: Dictionary) -> PackedColorArray:
+	var l2 := {}
+	if l.has("alpha2"):
+		l2["alpha"] = l["alpha2"]
+	elif l.has("alpha"):
+		l2["alpha"] = l["alpha"]
+	if l.has("lighten2"):
+		l2["lighten"] = l["lighten2"]
+	var c2 := _col(l["color2"], l2, true)
+	var cols := PackedColorArray()
+	for p in pts:
+		cols.append(c.lerp(c2, clampf((p.y - rect.position.y) / maxf(rect.size.y, 1.0), 0.0, 1.0)))
+	return cols
 
 
 func _edge(l: Dictionary) -> void:
@@ -230,9 +253,16 @@ func _edge(l: Dictionary) -> void:
 		"glow":
 			for k in int(l.get("layers", 3)):
 				canvas.draw_polyline(loop, Color(c, 0.16 - k * 0.04), w + 3.0 + k * 3.0, true)
-			canvas.draw_polyline(loop, c, w, true)
+			_line(loop, c, w, l)
 		_:
-			canvas.draw_polyline(loop, c, w, true)
+			_line(loop, c, w, l)
+
+
+func _line(loop: PackedVector2Array, c: Color, w: float, l: Dictionary) -> void:
+	if l.has("color2"):
+		canvas.draw_polyline_colors(loop, _gradient(loop, c, l), w, true)
+	else:
+		canvas.draw_polyline(loop, c, w, true)
 
 
 func _sketch(pts: PackedVector2Array, c: Color, w: float, l: Dictionary) -> void:

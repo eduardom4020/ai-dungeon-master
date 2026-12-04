@@ -594,10 +594,24 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
    **Play mode in Godot:**
    - the chat with bubbles (sentence by sentence), the input, notes, `/dm`, save and resume;
    - the sentence tagging rules (delivery and emotion), with an eval set of tagged sentences from the playtest transcripts.
-4. **Dockable panels:**
+4. **Status (4 Dec 2026): built and tested.** See `panels-report-2026-12-04.md`:
+   - five panels docked VS Code style (left, right, bottom, as tabs, or floating), with the layout saved per player;
+   - the panels built only from what the character saw and heard, plus common knowledge, with what only the player knows (`/dm` answers) behind a toggle;
+   - names stay hidden until they're said;
+   - glossary links in the bubbles and on speakers' names;
+   - the Secrets-leak test, scripted and on sessions played with the model.
+
+   **Dockable panels:**
    - the docking system;
    - Glossary, Timeline, What I know, Notes, Here and now;
-   - character vs player knowledge tags in the world graph, with the Secrets-leak test.
+   - character vs player knowledge tags in the world graph, with the Secrets-leak test;
+   - **glossary shortcuts (asked for by the user, 4 Dec 2026):**
+     - Speakers' names above their bubbles can be clicked.
+     - Inside the bubbles, names, places, important items, facts and anything else that has a Glossary entry get a discreet underline and can be clicked.
+     - A click opens the Glossary on that entry, docked wherever the player keeps it. A closed Glossary opens as a floating panel.
+     - The service marks the links on each sentence it sends, and on history (`links: [{start, end, entry}]`), using the glossary's own entries and their aliases. So **only what the character knows is ever linked**: a name the character hasn't learned stays plain text, because underlining it would give it away, and the Secrets-leak test covers links too.
+     - Only the first mention in each message is linked, so the text doesn't fill with underlines.
+     - The underline's colour and line (solid or dotted) are set by the theme, under a new `links` key.
 5. **Status (4 Dec 2026): mostly done, ahead of order** (asked by the user after phase 3). See `ui-themes.md`: 15 themes (scifi, medieval, contemporary, victorian, noir, horror, cyberpunk, post-apocalyptic, western, nautical, east-asian, fairy tale, mythic, elemental, romance) styling the whole UI, matched from the canon or the wiki, and a wiki `theme.json` template. Styles are data: each theme describes its bubbles and window as layer lists that `style_painter.gd` and `backdrop.gd` interpret, documented for people in `game/themes/README.md`; the Creator can make a custom style (keep, another built-in, colours, described in words, or the Creator's own SVG frame) and saves it as the world's `theme.json`. Themes can use SVG artwork (9-sliced frames, placed drawings, wallpaper), recoloured to the theme; romance is drawn entirely in SVG. Characters and groups can have a look of their own: set by the Creator, or given during play by the DM's stylist (a separate agent) to new characters who matter. Still to do: per-theme reveal animations, and the plain-font setting.
 
    **Genre themes:** sci-fi, contemporary and medieval packs (fonts, reveal shaders, bubble styles), picked from the canon; plus the accessibility settings.

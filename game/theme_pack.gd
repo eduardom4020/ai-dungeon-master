@@ -151,33 +151,24 @@ func build_ui_theme() -> Theme:
 	var bg := Color(str(c.get("bg", "#222222")))
 	var border := Color(str(c.get("border", "#888888")))
 	var text := Color(str(c.get("text", "#eeeeee")))
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = bg.lightened(0.08) if state == "hover" else (bg.darkened(0.15) if state == "pressed" else bg)
-		if state == "disabled":
-			sb.bg_color = bg.darkened(0.1)
-		sb.border_color = border if state != "disabled" else border.darkened(0.4)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(int(c.get("radius", 4)))
-		sb.set_content_margin_all(6)
-		th.set_stylebox(state, "Button", sb)
+	for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		th.set_stylebox(state, "Button", button_box(state))
 	th.set_color("font_color", "Button", text)
 	th.set_color("font_hover_color", "Button", text)
+	th.set_color("font_focus_color", "Button", text)
 	th.set_color("font_pressed_color", "Button", text)
-	th.set_color("font_disabled_color", "Button", text.darkened(0.45))
+	th.set_color("font_hover_pressed_color", "Button", text)
+	th.set_color("font_disabled_color", "Button", Color(text, 0.45))
 	var input := StyleBoxFlat.new()
 	input.bg_color = Color(str(c.get("input_bg", "#111111")))
 	input.border_color = border
 	input.set_border_width_all(1)
-	input.set_corner_radius_all(int(c.get("input_radius", c.get("radius", 2))))
+	input.set_corner_radius_all(maxi(10, int(c.get("input_radius", c.get("radius", 2)))))  # modern: always rounded
+	input.anti_aliasing = true
 	input.set_content_margin_all(10)
 	th.set_stylebox("normal", "LineEdit", input)
 	th.set_stylebox("focus", "LineEdit", input)
-	# The input's text: whichever of the theme's two text colours reads on the box.
-	var narration_text := Color(str(data.get("bubbles", {}).get("narration", {}).get("text", "#eeeeee")))
-	var box_l := input.bg_color.get_luminance()
-	var input_text := narration_text if absf(narration_text.get_luminance() - box_l) > absf(text.get_luminance() - box_l) else text
-	th.set_color("font_color", "LineEdit", input_text)
+	th.set_color("font_color", "LineEdit", input_text())
 	th.set_color("font_placeholder_color", "LineEdit", col("muted", "#888888"))
 	th.set_color("caret_color", "LineEdit", col("accent", "#ffffff"))
 	th.set_color("font_color", "Label", name_color())
@@ -186,7 +177,224 @@ func build_ui_theme() -> Theme:
 	th.set_font("bold_font", "RichTextLabel", fonts["bold"])
 	th.set_font("bold_italics_font", "RichTextLabel", fonts["italic"])
 	th.set_font("mono_font", "RichTextLabel", fonts["mono"])
+	_panel_theme(th, text, border)
 	return th
+
+
+# ---- buttons: layers, like the bubbles -------------------------------------------
+## Every theme's buttons are soft and modern by default: rounded, no shadow,
+## a faint top-to-bottom gradient in the fill and a soft gradient border.
+## A theme can draw its own with "buttons" (see themes/README.md):
+##   {"radius": 10, "padding": [14, 7], "layers": [...any bubble layers, SVG too...],
+##    "hover": {"layers": [...]}, "pressed": {...}, "disabled": {...}, "focus": {...}}
+## The layers' @bg, @border, @text and @accent are the state's colours, so one
+## list of layers already looks different when hovered, pressed or disabled.
+func button_layers(radius: float) -> Array:
+	var o := {"shape": "rounded", "radius": radius}
+	var oi := {"shape": "rounded", "radius": radius, "inset": 0.5}
+	return [{"type": "fill", "outline": o, "color": "@bg", "lighten": 0.04, "color2": "@bg", "lighten2": -0.03},
+			{"type": "edge", "outline": oi, "color": "@border", "lighten": 0.18,
+			 "color2": "@border", "alpha2": 0.35, "width": 1.2}]
+
+
+## The colours of a button state.
+func button_colors(state: String) -> Dictionary:
+	var c: Dictionary = data.get("controls", {})
+	var bg := Color(str(c.get("bg", "#222222")))
+	var border := Color(str(c.get("border", "#888888")))
+	var text := Color(str(c.get("text", "#eeeeee")))
+	var accent := col("accent", "#ffffff")
+	var window := Color(str(data.get("background", {}).get("color", "#000000")))
+	match state:
+		"hover":
+			bg = bg.lerp(text, 0.07)
+			border = border.lerp(accent, 0.55)
+		"pressed":
+			bg = bg.lerp(accent, 0.22)
+			border = accent
+		"hover_pressed":
+			bg = bg.lerp(accent, 0.3)
+			border = accent
+		"disabled":  # faded toward the window, not greyed
+			bg = Color(bg.lerp(window, 0.2), 0.45)
+			border = Color(border, 0.45)
+			text = Color(text, 0.45)
+	return {"bg": bg, "border": border, "text": text, "accent": accent}
+
+
+func button_box(state: String) -> StyleBox:
+	var b: Dictionary = data.get("buttons", {})
+	var radius := float(b.get("radius", 10))
+	var pad: Array = b.get("padding", [14, 7])
+	var layers: Array = b.get("layers", button_layers(radius))
+	if state == "focus":
+		var ring := [{"type": "edge", "outline": {"shape": "rounded", "radius": radius + 2, "inset": -2},
+					  "color": "@accent", "alpha": 0.55, "width": 1.5}]
+		layers = b.get("focus", {}).get("layers", ring)
+	elif b.get(state, {}) is Dictionary and b.get(state, {}).has("layers"):
+		layers = b[state]["layers"]
+	elif state == "hover_pressed" and b.get("pressed", {}) is Dictionary and b.get("pressed", {}).has("layers"):
+		layers = b["pressed"]["layers"]
+	var box := LayerBox.new(self, layers, button_colors(state), pad)
+	return box
+
+
+## The input's text: whichever of the theme's two text colours reads on the box.
+func input_text() -> Color:
+	var c: Dictionary = data.get("controls", {})
+	var text := Color(str(c.get("text", "#eeeeee")))
+	var narration_text := Color(str(data.get("bubbles", {}).get("narration", {}).get("text", "#eeeeee")))
+	var box_l := Color(str(c.get("input_bg", "#111111"))).get_luminance()
+	return narration_text if absf(narration_text.get_luminance() - box_l) > absf(text.get_luminance() - box_l) else text
+
+
+## The floating prompt (PromptBox): the theme's "prompt" layers, else a soft
+## rounded box with a gradient border that turns to the accent when focused.
+## {"radius": 22, "layers": [...], "focus": {"layers": [...]}}; @bg is the
+## input box's colour.
+func prompt_box(focused: bool, radius: float) -> StyleBox:
+	var p: Dictionary = data.get("prompt", {})
+	var c: Dictionary = data.get("controls", {})
+	var cols := {"bg": Color(str(c.get("input_bg", "#111111"))), "border": Color(str(c.get("border", "#888888"))),
+				 "text": input_text(), "accent": col("accent", "#ffffff")}
+	var o := {"shape": "rounded", "radius": radius}
+	var oi := {"shape": "rounded", "radius": radius, "inset": 0.5}
+	var layers: Array = [{"type": "fill", "outline": o, "color": "@bg", "lighten": 0.03, "color2": "@bg", "lighten2": -0.02},
+		{"type": "edge", "outline": oi, "color": "@border", "lighten": 0.2, "color2": "@border", "alpha2": 0.3, "width": 1.2}]
+	if focused:
+		layers[1] = {"type": "edge", "outline": oi, "color": "@accent", "alpha": 0.85, "color2": "@border", "alpha2": 0.5, "width": 1.5}
+	if p.get("layers") is Array:
+		layers = p["layers"]
+	if focused and p.get("focus", {}) is Dictionary and p.get("focus", {}).get("layers") is Array:
+		layers = p["focus"]["layers"]
+	return LayerBox.new(self, layers, cols, [0, 0])
+
+
+# ---- the side panels (phase 4) ---------------------------------------------------
+## A colour written as in the layers: "@accent", "@muted", "@text", "$palette", "#hex".
+func token(s: String, fallback: Color) -> Color:
+	if s == "":
+		return fallback
+	if s.begins_with("@"):
+		var k := s.substr(1)
+		if k in ["accent", "muted", "text"]:
+			return col(k, fallback.to_html())
+		if k == "window":
+			return Color(str(data.get("background", {}).get("color", "#000000")))
+		return Color(str(data.get("controls", {}).get(k, fallback.to_html())))
+	if s.begins_with("$"):
+		return Color(str(data.get("palette", {}).get(s.substr(1), fallback.to_html())))
+	return Color(s) if Color.html_is_valid(s) else fallback
+
+
+## The panels' colours: the theme's "panels" ({bg, border, text, title}),
+## else made from its controls and window. bg keeps an alpha: the window's
+## background shows through a little.
+func panel_colors() -> Dictionary:
+	var c: Dictionary = data.get("controls", {})
+	var pc: Dictionary = data.get("panels", {})
+	var bg := Color(str(pc.get("bg", c.get("input_bg", "#111111"))))
+	if not pc.has("bg"):
+		bg.a = 0.92
+	var text := Color(str(pc.get("text", "")) if pc.has("text") else str(c.get("text", "#eeeeee")))
+	var narration := Color(str(data.get("bubbles", {}).get("narration", {}).get("text", "#eeeeee")))
+	if not pc.has("text") and absf(narration.get_luminance() - bg.get_luminance()) > absf(text.get_luminance() - bg.get_luminance()):
+		text = narration
+	# headings and muted text must read on the panel: the window's colours
+	# (made for a dark window) don't on a parchment panel
+	var title := Color(str(pc.get("title", "")) if pc.has("title") else name_color().to_html())
+	for cand in [title, col("accent", "#ffffff"), text]:
+		if _contrast(cand, bg) >= 3.0:
+			title = cand
+			break
+	var muted := col("muted", "#888888")
+	if _contrast(muted, bg) < 2.6:
+		muted = text.lerp(bg, 0.35)
+	return {"bg": bg, "border": Color(str(pc.get("border", c.get("border", "#888888")))), "text": text,
+			"title": title, "muted": muted, "accent": col("accent", "#ffffff") if _contrast(col("accent", "#ffffff"), bg) >= 2.5 else title}
+
+
+static func _contrast(a: Color, b: Color) -> float:
+	var la := a.get_luminance() + 0.05
+	var lb := b.get_luminance() + 0.05
+	return maxf(la, lb) / minf(la, lb)
+
+
+## How glossary links look in the bubbles: the theme's "links"
+## {"color": "@accent" | "$name" | "#hex" | "" (the text's own), "line":
+## "dotted" | "solid" | "none", "alpha": 0-1 (the line's)}. Default: a faint
+## dotted line in the text's own colour.
+func link_style() -> Dictionary:
+	var l: Dictionary = data.get("links", {})
+	var c := str(l.get("color", ""))
+	return {"color": token(c, Color(0, 0, 0, 0)) if c != "" else null,
+			"line": str(l.get("line", "dotted")), "alpha": clampf(float(l.get("alpha", 0.55)), 0.0, 1.0)}
+
+
+func _panel_theme(th: Theme, text: Color, border: Color) -> void:
+	var p := panel_colors()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = p["bg"]
+	sb.border_color = p["border"]
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(int(data.get("panels", {}).get("radius", 12)))
+	sb.border_color = Color(p["border"], 0.55)
+	sb.anti_aliasing = true
+	sb.set_content_margin_all(10)
+	th.set_stylebox("panel", "PanelContainer", sb)
+	# thin, rounded scroll bars that keep out of the way
+	for kind in ["VScrollBar", "HScrollBar"]:
+		var track := StyleBoxEmpty.new()
+		track.set_content_margin_all(3)
+		th.set_stylebox("scroll", kind, track)
+		th.set_stylebox("scroll_focus", kind, track)
+		for st in [["grabber", 0.22], ["grabber_highlight", 0.38], ["grabber_pressed", 0.5]]:
+			var g := StyleBoxFlat.new()
+			g.bg_color = Color(p["text"], st[1])
+			g.set_corner_radius_all(4)
+			g.set_content_margin_all(3)
+			g.anti_aliasing = true
+			th.set_stylebox(st[0], kind, g)
+	# check boxes: rounded, the accent when on (drawn from SVG in the theme's colours)
+	var box_svg := '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"><rect x="1" y="1" width="16" height="16" rx="5" fill="none" stroke="%s" stroke-opacity="0.7" stroke-width="1.4"/></svg>' % ("#" + p["text"].to_html(false))
+	var on_svg := '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"><rect x="1" y="1" width="16" height="16" rx="5" fill="%s"/><path d="M5 9.4l2.6 2.6L13 6.4" fill="none" stroke="%s" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' % ["#" + p["accent"].to_html(false), "#" + (Color.BLACK if p["accent"].get_luminance() > 0.55 else Color.WHITE).to_html(false)]
+	for pair in [["unchecked", box_svg], ["checked", on_svg], ["unchecked_disabled", box_svg], ["checked_disabled", on_svg]]:
+		var img := Image.new()
+		if img.load_svg_from_string(pair[1], 1.0) == OK:
+			th.set_icon(pair[0], "CheckBox", ImageTexture.create_from_image(img))
+	var flat := StyleBoxEmpty.new()
+	th.set_stylebox("panel", "Tree", flat)
+	th.set_stylebox("focus", "Tree", flat)
+	th.set_color("font_color", "Tree", p["text"])
+	th.set_color("font_selected_color", "Tree", p["text"])
+	th.set_color("children_hl_line_color", "Tree", p["border"])
+	var sel := StyleBoxFlat.new()
+	sel.bg_color = Color(p["accent"], 0.25)
+	sel.set_corner_radius_all(3)
+	th.set_stylebox("selected", "Tree", sel)
+	th.set_stylebox("selected_focus", "Tree", sel)
+	th.set_color("default_color", "RichTextLabel", p["text"])
+	var te := StyleBoxFlat.new()
+	te.bg_color = Color(p["bg"].darkened(0.25), 0.6)
+	te.border_color = p["border"]
+	te.set_border_width_all(1)
+	te.set_content_margin_all(8)
+	th.set_stylebox("normal", "TextEdit", te)
+	th.set_stylebox("focus", "TextEdit", te)
+	th.set_color("font_color", "TextEdit", p["text"])
+	th.set_color("caret_color", "TextEdit", p["accent"])
+	th.set_color("font_placeholder_color", "TextEdit", Color(p["text"], 0.55))
+	th.set_color("font_color", "CheckBox", p["text"])
+	th.set_color("font_hover_color", "CheckBox", p["text"])
+	th.set_color("font_pressed_color", "CheckBox", p["text"])
+	th.set_stylebox("normal", "CheckBox", StyleBoxEmpty.new())
+	th.set_stylebox("hover", "CheckBox", StyleBoxEmpty.new())
+	th.set_stylebox("pressed", "CheckBox", StyleBoxEmpty.new())
+	th.set_color("font_color", "LinkButton", p["text"])
+	th.set_color("font_hover_color", "LinkButton", p["accent"])
+	th.set_color("font_pressed_color", "LinkButton", p["accent"])
+	for kind in ["HSplitContainer", "VSplitContainer"]:
+		th.set_constant("separation", kind, 8)
 
 
 # ---- characters' and groups' own looks (poc/speaker_style.py) --------------------

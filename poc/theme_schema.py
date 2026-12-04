@@ -62,8 +62,12 @@ BACKGROUND_LAYERS = {
     "stars": ["count", "size"], "constellations": ["count"], "compass": ["x", "y"], "embers": ["count", "area"],
     "svg": ["file", "mode", "place", "size", "offset", "scale", "recolor"]}
 TOP_KEYS = {"name", "label", "genre", "look", "base", "assets", "speakers", "groups", "background", "fonts", "font_size", "text", "muted", "accent",
-            "bubbles", "controls", "emotion_tint", "whisper_alpha", "palette", "shapes", "$schema_version"}
-DICT_KEYS = {"assets", "speakers", "groups", "background", "fonts", "bubbles", "controls", "emotion_tint", "palette", "shapes"}
+            "bubbles", "controls", "emotion_tint", "whisper_alpha", "palette", "shapes", "$schema_version",
+            "links", "panels", "buttons", "prompt"}
+DICT_KEYS = {"assets", "speakers", "groups", "background", "fonts", "bubbles", "controls", "emotion_tint", "palette", "shapes",
+             "links", "panels", "buttons", "prompt"}
+BUTTON_STATES = ("hover", "pressed", "disabled", "focus")
+LINK_LINES = ("dotted", "solid", "none")
 COLOR_KEYS = {"color", "color2", "lead", "edge_color", "sky"}
 REFS = {"@bg", "@border", "@text", "@accent", "@muted", "@window"}
 HEX = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$")
@@ -364,6 +368,69 @@ def validate(theme: dict, theme_dir=None) -> tuple:
             warn(f"controls.{k}: {v!r} is not a #hex colour; dropped")
             del t["controls"][k]
 
+    # phase 4: the side panels' colours and the glossary links' look
+    # buttons and the floating prompt: layers like a bubble's, for every state, or per state
+    for section, states in (("buttons", BUTTON_STATES), ("prompt", ("focus",))):
+        b = t.get(section)
+        if isinstance(b, dict):
+            for k in list(b):
+                v = b[k]
+                if k == "radius":
+                    if not (isinstance(v, (int, float)) and 0 <= v <= 40):
+                        warn(f"{section}.radius: {v!r} must be a number from 0 to 40; dropped (10)")
+                        del b[k]
+                elif k == "padding":
+                    if not (isinstance(v, list) and len(v) in (2, 4) and all(isinstance(x, (int, float)) for x in v)):
+                        warn(f"{section}.padding: {v!r} must be [h, v] or [left, top, right, bottom]; dropped")
+                        del b[k]
+                elif k == "layers" or k in states:
+                    where = section if k == "layers" else f"{section}.{k}"
+                    lst = v if k == "layers" else (v.get("layers") if isinstance(v, dict) else None)
+                    if not isinstance(lst, list):
+                        warn(f"{where}: needs a list of layers; dropped")
+                        del b[k]
+                        continue
+                    kept = [x for i, l in enumerate(lst)
+                            if (x := _clean_layer(l, f"{where}.layers[{i}]", palette, warn, ctx)) is not None]
+                    if not kept:
+                        warn(f"{where}: no usable layers; dropped (the default look applies)")
+                        del b[k]
+                    elif k == "layers":
+                        b[k] = kept
+                    else:
+                        b[k] = {"layers": kept}
+                else:
+                    warn(f"{section}.{k}: unknown; dropped (radius, padding, layers, {', '.join(states)})")
+                    del b[k]
+    for k, v in list(t.get("panels", {}).items()):
+        if k == "graph":
+            if not (isinstance(v, list) and len(v) == 3 and all(isinstance(x, str) and HEX.match(x) for x in v)):
+                warn("panels.graph: must be three #hex colours (people, places, things); dropped")
+                del t["panels"][k]
+            continue
+        if k == "radius":
+            if not (isinstance(v, (int, float)) and 0 <= v <= 40):
+                warn(f"panels.radius: {v!r} dropped (a number, 0 to 40)")
+                del t["panels"][k]
+            continue
+        if k not in ("bg", "border", "text", "title") or not (isinstance(v, str) and HEX.match(v)):
+            warn(f"panels.{k}: {v!r} dropped (bg/border/text/title, #hex)")
+            del t["panels"][k]
+    links = t.get("links", {})
+    for k, v in list(links.items()):
+        if k == "line" and v not in LINK_LINES:
+            warn(f"links.line: {v!r} is not one of {', '.join(LINK_LINES)}; dropped (dotted)")
+            del links[k]
+        elif k == "alpha" and not (isinstance(v, (int, float)) and 0 <= v <= 1):
+            warn(f"links.alpha: {v!r} must be a number from 0 to 1; dropped")
+            del links[k]
+        elif k == "color" and not (isinstance(v, str) and (v == "" or v in REFS or HEX.match(v)
+                                                              or (v.startswith("$") and v[1:] in palette))):
+            warn(f"links.color: {v!r} is not @accent/@muted/@text, a $palette name or #hex; dropped")
+            del links[k]
+        elif k not in ("line", "alpha", "color"):
+            warn(f"links.{k}: unknown; dropped (line, color, alpha)")
+            del links[k]
     for section in ("speakers", "groups"):
         for who, st in list(t.get(section, {}).items()):
             clean = _clean_speaker(st, f"{section}.{who}", palette, warn, ctx, section == "groups")
@@ -430,6 +497,13 @@ def validate(theme: dict, theme_dir=None) -> tuple:
         if fixed != name:
             warn(f"bubbles.name {name} was hard to read on the window {win}; now {fixed}")
             t.setdefault("bubbles", {})["name"] = fixed
+    pan = merged.get("panels", {})
+    if HEX.match(str(pan.get("bg", ""))) and HEX.match(str(pan.get("text", ""))):
+        ratio = contrast(pan["text"], pan["bg"])
+        if ratio < 4.5:
+            fixed = readable(pan["text"], pan["bg"], 4.5)
+            warn(f"panels.text {pan['text']} was hard to read on {pan['bg']} (contrast {ratio:.1f}); now {fixed}")
+            t.setdefault("panels", {})["text"] = fixed
     return t, warnings
 
 
