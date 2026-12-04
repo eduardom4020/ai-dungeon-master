@@ -41,7 +41,7 @@ func _build() -> void:
 		_slider(v[0] + " volume", v[1], 0.0, 1.0, 0.05, func(x): return "%d%%" % roundi(x * 100))
 	_switch("Music follows the story", "music_adaptation", "Used once the world's music is generated (a later phase).")
 	_section("Play")
-	_switch("Suggested actions", "suggestions", "Three ideas in tense moments, never in conversation (a later phase).")
+	_switch("Suggested actions", "suggestions", "Three things to try when it's time to act, never while talking, persuading or planning. A click puts one in your prompt.")
 	var reset := Button.new()
 	reset.text = "Reset to defaults"
 	reset.focus_mode = Control.FOCUS_NONE

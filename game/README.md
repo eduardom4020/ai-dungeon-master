@@ -59,6 +59,8 @@ Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<w
 
 Each theme has its own way of revealing text (`themes/README.md`, "How the text arrives"). `--demo-reveal=<dir>` films each one mid-sentence and checks the settings, with 20 checks.
 
+**Suggested actions (phase 6).** After a turn in an action moment (a practical or tense task, or a stalled scene; never role play), up to three numbered cards float beside the empty prompt on a soft backdrop. They step aside while the player types, and come back when the prompt is empty (`suggestion_bar.gd`, `suggestion_card.gd`; the service's `suggestions` message, from `poc/suggestions.py`). A click puts the action in the prompt to send or edit. They clear when a turn is sent. Settings > Suggested actions turns them off.
+
 **The prompt.** The player types in a box that floats at the bottom centre of the chat (`prompt_box.gd`):
 - It widens to follow the text, up to the margins, then grows taller like a text area. A line break (Shift+Enter) makes it full width at once.
 - Enter sends. The box shrinks into a circle with a sweeping accent ring, then arcs up into the chat and opens into the player's bubble (`prompt_flight.gd`). `--reduced-motion` skips the flight.

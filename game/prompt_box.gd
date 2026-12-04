@@ -77,6 +77,15 @@ func set_pack(p: ThemePack) -> void:
 	frame.queue_redraw()
 
 
+## Put text in the prompt (a suggested action), the caret at its end.
+func set_text(t: String) -> void:
+	edit.text = t
+	edit.set_caret_line(edit.get_line_count() - 1)
+	edit.set_caret_column(edit.get_line(edit.get_line_count() - 1).length())
+	_relayout()
+	edit.grab_focus()
+
+
 func clear() -> void:
 	edit.text = ""
 	_relayout()

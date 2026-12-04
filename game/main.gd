@@ -92,6 +92,7 @@ var timeline: TimelinePanel
 var graph_panel: GraphPanel
 var notes: NotesPanel
 var settings_panel: SettingsPanel
+var suggest_bar: SuggestionBar
 var knowledge := {}
 const PANELS := [["here", "Here and now"], ["glossary", "Glossary"], ["timeline", "Timeline"],
 				 ["graph", "What I know"], ["notes", "Notes"], ["settings", "Settings"]]
@@ -190,6 +191,16 @@ func _build_ui() -> void:
 	input.submitted.connect(_on_submit)
 	box.add_child(input)
 	_build_panels()
+	# suggested actions (phase 6): cards floating at the chat's right, above the prompt
+	suggest_bar = SuggestionBar.new()
+	suggest_bar.picked.connect(func(t):
+		input.set_text(t)
+		suggest_bar.set_typing(true))
+	suggest_bar.anchor = func() -> Rect2: return input.box_rect()
+	suggest_bar.room_right = func() -> float: return chat.get_global_rect().end.x - 8.0
+	# typing: the cards step aside; an empty prompt brings them back
+	input.edit.text_changed.connect(func(): suggest_bar.set_typing(input.edit.text.strip_edges() != ""))
+	add_child(suggest_bar)
 	player = AudioStreamPlayer.new()
 	player.bus = "Voice"
 	player.finished.connect(_on_clip_finished)
@@ -214,6 +225,8 @@ func _apply_theme(p: ThemePack) -> void:
 	status.add_theme_font_override("font", p.fonts["title"])
 	if input:
 		input.set_pack(p)
+	if suggest_bar:
+		suggest_bar.set_pack(p)
 	if dock:
 		dock.accent = p.col("accent", "#ffffff")
 		dock.pack = p
@@ -265,6 +278,8 @@ func _apply_setting(key: String, _value = null) -> void:
 			AudioServer.set_bus_mute(i, v <= 0.0001 or (pair[1] == "Voice" and not bool(GameSettings.get_value("voice"))))
 	if all or key in ["voice", "suggestions", "music_adaptation"]:
 		_send_settings()
+	if key == "suggestions" and not bool(GameSettings.get_value("suggestions")) and suggest_bar:
+		suggest_bar.clear()
 
 
 func _send_settings() -> void:
@@ -726,6 +741,13 @@ func _on_message(m: Dictionary) -> void:
 			chat.add_sentence(id, str(m["text"]), tag, bool(m.get("ooc", false)), false, m.get("links", []))
 			if not m.get("links", []).is_empty():
 				turn_rec["links"] = turn_rec.get("links", []) + m["links"]
+		"suggestions":  # things the character could try now (phase 6)
+			turn_rec["suggestions"] = m.get("actions", [])
+			if int(m.get("turn", -1)) == current_turn and bool(GameSettings.get_value("suggestions")):
+				suggest_bar.reduced_motion = bool(GameSettings.get_value("reduced_motion"))
+				suggest_bar.typing = input.edit.text.strip_edges() != ""  # already typing: they wait, hidden
+				suggest_bar.show_actions(m.get("actions", []))
+				chat._scroll_down()  # the bubbles took some room: keep the last line in view
 		"links":  # a sentence gained links after the turn (the tracker made what it names)
 			chat.set_links(int(m["msg"]), int(m["index"]), m.get("links", []))
 			turn_rec["late_links"] = int(turn_rec.get("late_links", 0)) + 1
@@ -828,6 +850,7 @@ func _send_turn(text: String, from := Rect2(), from_radius := 22.0) -> void:
 			messages[id]["cut"] = true
 	_update_all_buttons()
 	current_turn += 1           # the service confirms it with turn_start
+	suggest_bar.clear()
 	var b := chat.add_player(text)
 	if from.size != Vector2.ZERO and not args.has("reduced-motion"):
 		_fly(text, from, from_radius, b)
@@ -896,6 +919,12 @@ func _turn_finished(m: Dictionary) -> void:
 		await _voice_checks()
 	if args.has("ui-test"):
 		await _ui_checks()
+		if bool(m.get("suggesting", false)):  # phase 6: the suggestions come a moment after the reply
+			var got := await _wait_until(func(): return turn_rec.has("suggestions"), 10.0)
+			var acts: Array = turn_rec.get("suggestions", [])
+			_check("the suggestions call answers after a turn that might be a task",
+				   got and (acts.is_empty() or (suggest_bar.visible and suggest_bar.cards().size() == acts.size())),
+				   JSON.stringify(acts.map(func(a): return a["label"])))
 	turn_rec["turn"] = auto_index
 	turn_rec["server"] = m.get("timing", {})
 	auto_log.store_line(JSON.stringify(turn_rec))
@@ -1462,6 +1491,60 @@ func _demo_prompt() -> void:
 				get_children().filter(func(c): return c is PromptFlight).map(func(c): return c.t)])
 	_dcheck("the prompt is compact again", is_equal_approx(input._w, min_w), input._w)
 	await _shot(dir, "7-landed")
+	# phase 6: suggested actions above the prompt
+	var acts := [{"label": "Climb the drainpipe", "text": "I climb the drainpipe."},
+				 {"label": "Wait for the guard to turn", "text": "I wait for the guard to turn."},
+				 {"label": "Throw a stone to distract him", "text": "I throw a stone to distract him."}]
+	_on_message({"type": "suggestions", "turn": current_turn, "task": true, "why": "a sentry", "actions": acts})
+	await get_tree().create_timer(0.6).timeout
+	await _shot(dir, "8-suggestions")
+	var deck := suggest_bar.get_global_rect()
+	var pr := input.box_rect()
+	var beside := deck.position.x > pr.end.x and deck.position.y <= pr.get_center().y and deck.end.y >= pr.get_center().y
+	var above := deck.end.y <= pr.position.y and deck.end.x <= pr.end.x + 1.0  # no room beside it (a wide font)
+	_dcheck("suggestions: three numbered cards beside the prompt (or above it if there's no room), on screen",
+			suggest_bar.visible and suggest_bar.cards().size() == 3 and (beside or above)
+			and deck.end.y <= get_viewport_rect().size.y
+			and suggest_bar.cards().map(func(c): return c.number) == [1, 2, 3], "%s beside %s" % [deck, pr])
+	# hovered, a card slides out to the left; left, it slides back
+	var card: SuggestionCard = suggest_bar.cards()[1]
+	card.mouse_entered.emit()
+	await get_tree().create_timer(0.3).timeout
+	await _shot(dir, "8b-suggestion-hover")
+	var out := card.shift
+	card.mouse_exited.emit()
+	await get_tree().create_timer(0.3).timeout
+	_dcheck("hovered, a card slides left; left alone, it slides back", is_equal_approx(out, 1.0) and is_equal_approx(card.shift, 0.0),
+			"%.2f -> %.2f" % [out, card.shift])
+	(suggest_bar.cards()[0] as SuggestionCard).chosen.emit()
+	await get_tree().create_timer(0.3).timeout
+	_dcheck("a click puts it in the prompt (first person), not sent; the cards step aside",
+			input.edit.text == "I climb the drainpipe." and not suggest_bar.visible
+			and chat.list.get_child_count() == n_before + 1, input.edit.text)
+	await _shot(dir, "9-suggestion-picked")
+	input.edit.select_all()
+	input.edit.delete_selection()
+	input.edit.text_changed.emit()
+	await get_tree().create_timer(0.4).timeout
+	_dcheck("clearing the prompt brings them back", suggest_bar.visible and suggest_bar.cards().size() == 3
+			and is_equal_approx(suggest_bar.modulate.a, 1.0))
+	await _type("I look ")
+	_dcheck("typing makes them vanish", not suggest_bar.visible)
+	input.clear()
+	input.edit.text_changed.emit()
+	await get_tree().create_timer(0.4).timeout
+	suggest_bar.clear()
+	_on_message({"type": "suggestions", "turn": current_turn - 1, "actions": acts})
+	_dcheck("suggestions for an earlier turn are ignored", not suggest_bar.visible)
+	GameSettings.data["suggestions"] = false
+	_on_message({"type": "suggestions", "turn": current_turn, "actions": acts})
+	_dcheck("with the setting off, none are shown", not suggest_bar.visible)
+	GameSettings.data["suggestions"] = true
+	_on_message({"type": "suggestions", "turn": current_turn, "actions": acts})
+	busy = false  # (no service here: the earlier send never got its turn_done)
+	input.set_text("I climb the drainpipe.")
+	await _press_key(KEY_ENTER)
+	_dcheck("sending a turn clears them", not suggest_bar.visible)
 	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
 	var fl := FileAccess.open(dir.path_join("checks.json"), FileAccess.WRITE)
 	fl.store_string(JSON.stringify(_demo_checks, "  "))

@@ -30,7 +30,7 @@ a = Analysis(
     datas=datas,
     hiddenimports=hiddenimports + ["voice", "embeddings", "vector_store", "campaign", "agents",
                                    "orchestrator", "world_state", "world_graph", "wikiformats",
-                                   "speaker_style", "theme_schema", "knowledge"],
+                                   "speaker_style", "theme_schema", "knowledge", "suggestions"],
     excludes=["torch", "tensorflow", "chromadb", "sentence_transformers", "phonemizer",
               "espeakng_loader", "tkinter", "matplotlib", "IPython", "pytest"],
     noarchive=False,

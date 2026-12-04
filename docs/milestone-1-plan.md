@@ -615,7 +615,13 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
 5. **Status (4 Dec 2026): done.** Each theme now has its own reveal (typewriter, subtitle, ink, glitch, emerge), and there's a Settings panel: text speed and size, plain font, effects off/subtle/full, reduced motion, voices and volumes, and the switches for later phases. See the last section of `ui-themes.md`. Before that, it was **mostly done, ahead of order** (asked by the user after phase 3). See `ui-themes.md`: 15 themes (scifi, medieval, contemporary, victorian, noir, horror, cyberpunk, post-apocalyptic, western, nautical, east-asian, fairy tale, mythic, elemental, romance) styling the whole UI, matched from the canon or the wiki, and a wiki `theme.json` template. Styles are data: each theme describes its bubbles and window as layer lists that `style_painter.gd` and `backdrop.gd` interpret, documented for people in `game/themes/README.md`; the Creator can make a custom style (keep, another built-in, colours, described in words, or the Creator's own SVG frame) and saves it as the world's `theme.json`. Themes can use SVG artwork (9-sliced frames, placed drawings, wallpaper), recoloured to the theme; romance is drawn entirely in SVG. Characters and groups can have a look of their own: set by the Creator, or given during play by the DM's stylist (a separate agent) to new characters who matter. Still to do: per-theme reveal animations, and the plain-font setting.
 
    **Genre themes:** sci-fi, contemporary and medieval packs (fonts, reveal shaders, bubble styles), picked from the canon; plus the accessibility settings.
-6. **Suggested actions:** the challenge flag in the router, the post-narration suggestion call, the settings switch. Eval: no suggestions on dialogue turns, and no suggestion is ever an outcome.
+6. **Status (4 Dec 2026): built and tested.** See `suggestions-report-2026-12-04.md`:
+   - up to three numbered cards beside the prompt (hidden while typing), in action moments (practical tasks, tense tasks, a stalled scene), never in role play (talk, persuasion, planning, emotional moments); a click fills the prompt, never sends;
+   - a free keyword check, then one 1.4 s call after the reply;
+   - the "challenge" flag is decided after the narration rather than in the router;
+   - eval: no suggestions in 32 of 32 role-play runs, suggestions in 32 of 32 action runs, no outcomes among 93 suggestions.
+
+   **Suggested actions:** the challenge flag in the router, the post-narration suggestion call, the settings switch. Eval: no suggestions on dialogue turns, and no suggestion is ever an outcome.
 7. **Creator in Godot:** the import, review, gaps and done screens.
 8. **Sound library:** the sound plan, generation, preview, then the session top-up.
 9. **Live mix:** buses, interactive music, triggers, sound cues, focus state, delivery-driven accents.

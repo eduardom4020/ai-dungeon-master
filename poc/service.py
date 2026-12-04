@@ -36,6 +36,11 @@ Service -> client, during a turn (or the opening), in this order per item:
         "entry" = their Glossary entry, "links" = [{start, end, entry}]
         glossary links in the text (character offsets; the first mention of
         each entry in the message, only names the character has heard).
+    {"type": "suggestions", "turn", "actions": [{"label", "text"}] (may be empty), "task", "why"}
+        Phase 6: after a turn in a task situation, three things the character
+        could try (suggestions.py), sent while the player reads; "text" is
+        what goes in the prompt when one is clicked. Only with the player's
+        "suggestions" setting on; never after /dm or a refused claim.
     {"type": "links", "msg", "index", "links"}   a sentence gained links after the
         turn (the DM's tracker created what it mentions)
     {"type": "knowledge", "here", "glossary", "timeline", "graph", "labels"}
@@ -94,6 +99,7 @@ import ui_theme  # noqa: E402
 import speaker_style  # noqa: E402
 import theme_schema  # noqa: E402
 import knowledge  # noqa: E402
+import suggestions  # noqa: E402
 import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
@@ -279,6 +285,7 @@ class Game:
         self.session_styles = {"speakers": {}, "groups": {}, "decisions": {}}
         self.theme_full = {}
         self.stylist_thread = None
+        self.after_thread = None  # suggestions, then the stylist: after a turn, while the player reads
         # phase 4: what the character knows (knowledge.py)
         self.camp = None
         self.klock = threading.Lock()
@@ -482,9 +489,35 @@ class Game:
                                        self.styles["speakers"], self.styles["groups"])
 
     def _wait_stylist(self):
-        t = self.stylist_thread
-        if t is not None and t.is_alive():
-            t.join(timeout=STYLIST_WAIT_S)
+        for t in (self.after_thread, self.stylist_thread):
+            if t is not None and t.is_alive():
+                t.join(timeout=STYLIST_WAIT_S)
+
+    # ---- suggested actions (phase 6, suggestions.py) -------------------------------
+    def _after_turn(self, player_input, dm_text, verdict):
+        """After the reply (one at a time with the model): the suggestions the
+        player sees first, then the stylist's looks for new characters."""
+        def run():
+            try:
+                self._suggest(player_input, dm_text, verdict)
+            finally:
+                self._style_new_characters()
+        self.after_thread = threading.Thread(target=run, daemon=True)
+        self.after_thread.start()
+
+    def _suggest(self, player_input, dm_text, verdict):
+        turn = self.turn
+        if not self.settings.get("suggestions", True) or not suggestions.worth_asking(player_input, dm_text, verdict):
+            return
+        try:
+            r = suggestions.suggest(self.world, player_input, dm_text, suggestions.ask_json_local)
+        except Exception as e:  # noqa: BLE001 -- suggestions never stop a game
+            print(f"[suggestions failed: {type(e).__name__}: {e}]", flush=True)
+            r = {"task": False, "why": "failed", "actions": []}
+        # sent even with none (not a task after all), so the client knows the answer came
+        if turn == self.turn:  # not if the player already moved on
+            self.send({"type": "suggestions", "turn": turn, "task": r["task"], "why": r["why"],
+                       "actions": [{"label": a, "text": suggestions.first_person(a)} for a in r["actions"]]})
 
     def _style_new_characters(self):
         """Characters the DM brought in this turn: the stylist (its own agent,
@@ -568,8 +601,10 @@ class Game:
             split.finish()
         finally:
             self.ooc = False
-        self._done(dm_text, {"awaiting_player": bool(verdict.get("awaiting_player"))})
-        self._style_new_characters()
+        # suggesting: the suggestions call will run (the client's tests wait for it)
+        suggesting = bool(self.settings.get("suggestions", True)) and suggestions.worth_asking(text, dm_text, verdict)
+        self._done(dm_text, {"awaiting_player": bool(verdict.get("awaiting_player")), "suggesting": suggesting})
+        self._after_turn(text, dm_text, verdict)
 
 
 def _theme_name(world_id: str) -> str:
