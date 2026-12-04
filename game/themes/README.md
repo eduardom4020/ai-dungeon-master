@@ -26,6 +26,7 @@ There are two ways to draw, and a theme can mix them:
 - [Layer reference](#layer-reference)
 - [SVG artwork](#svg-artwork)
 - [Characters and groups with a look of their own](#characters-and-groups-with-a-look-of-their-own)
+- [How the text arrives](#how-the-text-arrives)
 - [Buttons](#buttons)
 - [The side panels and the glossary links](#the-side-panels-and-the-glossary-links)
 - [Window background reference](#window-background-reference)
@@ -127,6 +128,7 @@ theme. If you also want it chosen automatically by genre, add its words to
 | `controls` | Buttons and the input box: `bg`, `border`, `text`, `input_bg`, `radius` (buttons' corner radius), `input_radius`. |
 | `emotion_tint` | The colour that text leans towards when a line carries an emotion: `fear`, `anger`, `joy`, `sorrow`, `tension`. |
 | `whisper_alpha` | How faint whisper bubbles are drawn (0 to 1; 0.75 by default). |
+| `reveal` | How text arrives: `{"style": "ink"}`. See [How the text arrives](#how-the-text-arrives). |
 | `prompt` | How the floating prompt is drawn: `radius`, `layers`, `focus`. Optional: see [Buttons](#buttons). |
 | `buttons` | How buttons are drawn: layers, SVG included, like the bubbles. Optional: see [Buttons](#buttons). |
 | `panels` | The side panels' colours: `bg`, `border`, `text`, `title`. Optional: see [below](#the-side-panels-and-the-glossary-links). |
@@ -417,6 +419,35 @@ takes 1 to 3 seconds. Settings:
 **Preview:** `Godot --path game -- --theme-file=<theme.json> --demo-speakers=shot.png`
 shows the theme's first character and group, and a restyle like the
 stylist's. Without `speakers` or `groups`, it uses samples.
+
+## How the text arrives
+
+Each sentence is revealed letter by letter, at its delivery's pace:
+whispers are slow and shouts fast. **How** the letters arrive is the
+theme's choice:
+
+```json
+"reveal": {"style": "typewriter"}
+```
+
+| Style | What it looks like | Built-ins |
+|---|---|---|
+| `fade` | Letters fade in. The default. | (a theme without `reveal`) |
+| `typewriter` | Letters typed in, the newest bright and flickering, a cursor blinking ahead (a block, or `_` if the font has no block) in the accent. | scifi, noir, post-apocalyptic |
+| `subtitle` | Words fade in and rise a little, like film subtitles. | contemporary, fairy tale, elemental |
+| `ink` | Letters drawn in: they darken from faint ink and weave into place. | medieval, victorian, romance, east-asian, nautical, mythic, western |
+| `glitch` | The newest letters scramble through symbols in the accent before they settle. | cyberpunk |
+| `emerge` | Letters rise out of the bubble's own dark, trembling, then still. | horror |
+| `plain` | Letters simply appear. | (what "Effects: off" uses) |
+
+The player's settings come first:
+- **reduced motion** makes every reveal a simple `fade`;
+- **effects off** makes it `plain`;
+- **effects subtle** halves the motion.
+
+Glossary links get their underline only once the sentence is all there,
+so no line runs ahead of the letters. `--demo-reveal=<dir>` films each
+style mid-sentence.
 
 ## Buttons
 

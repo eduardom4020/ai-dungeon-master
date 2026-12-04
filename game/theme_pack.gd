@@ -73,8 +73,14 @@ static func _merge(a: Dictionary, b: Dictionary) -> Dictionary:
 	return out
 
 
+const PLAIN_FONTS := {"body": "Inter.ttf", "italic": "Inter-Italic.ttf", "title": "Inter.ttf", "mono": "Inter.ttf"}
+const REVEALS := ["fade", "typewriter", "subtitle", "ink", "glitch", "emerge", "plain"]
+
+
+## The player's "plain font" setting overrides every theme's fonts with one
+## plain, readable face (Inter); call again when the setting changes.
 func _load_fonts() -> void:
-	var f: Dictionary = data.get("fonts", {})
+	var f: Dictionary = PLAIN_FONTS if bool(GameSettings.get_value("plain_font")) else data.get("fonts", {})
 	for key in ["body", "italic", "title", "mono"]:
 		var file := str(f.get(key, f.get("body", "")))
 		var path := "res://themes/fonts/%s" % file
@@ -118,7 +124,18 @@ func shape_for(keys: Array) -> Dictionary:
 
 
 func size() -> int:
-	return int(data.get("font_size", 17))
+	return int(round(float(data.get("font_size", 17)) * clampf(float(GameSettings.get_value("text_scale")), 0.7, 1.8)))
+
+
+## How the theme's text arrives (RevealFX): its "reveal": {"style": ...}.
+func reveal_style() -> String:
+	var s := str(data.get("reveal", {}).get("style", "fade")) if data.get("reveal") is Dictionary else "fade"
+	return s if s in REVEALS else "fade"
+
+
+## The settings changed (plain font, text size): fonts again.
+func refresh_fonts() -> void:
+	_load_fonts()
 
 
 func col(key: String, fallback := "#ffffff") -> Color:
@@ -395,6 +412,43 @@ func _panel_theme(th: Theme, text: Color, border: Color) -> void:
 	th.set_color("font_pressed_color", "LinkButton", p["accent"])
 	for kind in ["HSplitContainer", "VSplitContainer"]:
 		th.set_constant("separation", kind, 8)
+	# sliders: a thin rounded track, filled in the accent, a round grabber
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(p["text"], 0.16)
+	track.set_corner_radius_all(3)
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = p["accent"]
+	fill.set_corner_radius_all(3)
+	fill.content_margin_top = 3
+	fill.content_margin_bottom = 3
+	th.set_stylebox("slider", "HSlider", track)
+	th.set_stylebox("grabber_area", "HSlider", fill)
+	th.set_stylebox("grabber_area_highlight", "HSlider", fill)
+	var acc: String = "#" + (p["accent"] as Color).to_html(false)
+	var surf: String = "#" + Color(p["bg"], 1.0).to_html(false)
+	for pair in [["grabber", 0.0], ["grabber_highlight", 2.0], ["grabber_disabled", 0.0]]:
+		var g := '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><circle cx="10" cy="10" r="%s" fill="%s" stroke="%s" stroke-width="2"/></svg>' % [str(7.0 + pair[1] * 0.5), acc, surf]
+		_svg_icon(th, pair[0], "HSlider", g)
+	# switches (CheckButton): a pill with a knob, the accent when on
+	var ink: String = "#" + (p["text"] as Color).to_html(false)
+	var off := '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="22"><rect x="1" y="1" width="36" height="20" rx="10" fill="%s" fill-opacity="0.18" stroke="%s" stroke-opacity="0.35"/><circle cx="11" cy="11" r="7" fill="%s" fill-opacity="0.75"/></svg>' % [ink, ink, ink]
+	var on := '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="22"><rect x="1" y="1" width="36" height="20" rx="10" fill="%s"/><circle cx="27" cy="11" r="7" fill="%s"/></svg>' % [acc, "#" + (Color.BLACK if p["accent"].get_luminance() > 0.55 else Color.WHITE).to_html(false)]
+	for pair in [["unchecked", off], ["checked", on], ["unchecked_disabled", off], ["checked_disabled", on]]:
+		_svg_icon(th, pair[0], "CheckButton", pair[1])
+	th.set_color("font_color", "CheckButton", p["text"])
+	th.set_color("font_hover_color", "CheckButton", p["text"])
+	th.set_color("font_pressed_color", "CheckButton", p["text"])
+	th.set_color("font_hover_pressed_color", "CheckButton", p["text"])
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		th.set_stylebox(st, "CheckButton", StyleBoxEmpty.new())
+
+
+func _svg_icon(th: Theme, name: String, kind: String, svg: String) -> void:
+	var img := Image.new()
+	if img.load_svg_from_string(svg, 1.0) == OK:
+		th.set_icon(name, kind, ImageTexture.create_from_image(img))
 
 
 # ---- characters' and groups' own looks (poc/speaker_style.py) --------------------

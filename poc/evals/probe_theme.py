@@ -209,12 +209,17 @@ check("  and a colour that isn't #hex dropped", "title" in clean["panels"], Fals
 for name in ts.builtins():
     _, ww = ts.validate(json.loads((ts.THEMES_DIR / f"{name}.json").read_text(encoding="utf-8-sig")))
     check(f"built-in {name}: no links/panels/buttons warnings",
-          [x for x in ww if x.startswith(("links", "panels", "buttons"))], [])
+          [x for x in ww if x.startswith(("links", "panels", "buttons", "reveal"))], [])
 clean, w = ts.validate({"buttons": {"radius": 99, "layers": [{"type": "nope"}], "shine": 1,
                                     "hover": {"layers": [{"type": "fill", "color": "@bg", "color2": "@accent"}]}}})
 check("buttons: bad radius, layers and keys dropped; a good state kept", clean["buttons"],
       {"hover": {"layers": [{"type": "fill", "color": "@bg", "color2": "@accent"}]}})
 clean, w = ts.validate({"prompt": {"radius": 28, "layers": [{"type": "fill", "color": "@bg"}], "hover": {}}})
+check("reveal: a known style kept, an unknown one dropped",
+      (ts.validate({"reveal": {"style": "ink"}})[0]["reveal"], ts.validate({"reveal": {"style": "wavy", "x": 1}})[0]["reveal"]),
+      ({"style": "ink"}, {}))
+check("every built-in theme has a reveal of its own",
+      sorted(n for n in ts.builtins() if not json.loads((ts.THEMES_DIR / f"{n}.json").read_text(encoding="utf-8-sig")).get("reveal")), [])
 check("prompt: radius and layers kept, a state it doesn't have dropped", clean["prompt"],
       {"radius": 28, "layers": [{"type": "fill", "color": "@bg"}]})
 print(f"\n{'ALL OK' if not failures else f'{failures} FAILURE(S)'}")

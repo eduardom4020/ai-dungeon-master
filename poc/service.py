@@ -21,6 +21,8 @@ Client -> service (JSON text frames):
                                                             (regen) + voice_done, or voice_unavailable
     {"type": "stop_voice"}                                  stop voicing the current turn
     {"type": "notes", "text": "..."}                        the player's notes, saved with the session
+    {"type": "settings", "voice", "suggestions", "music_adaptation"}  the player's settings (phase 5):
+                                                            voice off = no speech is made (saves CPU)
     {"type": "bye"}
 
 Service -> client, during a turn (or the opening), in this order per item:
@@ -195,6 +197,7 @@ class Speech:
     def __init__(self, send_audio, send_done, enabled=True):
         self.send_audio, self.send_done = send_audio, send_done
         self.q, self.epoch, self.seq = None, 0, 0
+        self.muted = False  # the player turned voices off (settings): nothing is synthesized
         self.regen_lock = threading.Lock()
         self.voice = None
         if enabled:
@@ -220,7 +223,7 @@ class Speech:
         return was_on
 
     def say(self, turn, msg, speaker, text, voice_name):
-        if self.voice and self.q is not None:
+        if self.voice and self.q is not None and not self.muted:
             self.q.put(("say", turn, msg, speaker, text, voice_name))
 
     def close(self, msg):
@@ -280,6 +283,7 @@ class Game:
         self.camp = None
         self.klock = threading.Lock()
         self.msg_links = {}  # msg id -> entry ids already linked in it (first mention only)
+        self.settings = {"voice": True, "suggestions": True, "music_adaptation": True}  # the player's (phase 5)
 
     # ---- sending (several threads send: the turn, the NPC pool, the voice)
     def send(self, msg: dict, binary: bytes = None):
@@ -639,6 +643,9 @@ def serve(port: int, token: str, voice_enabled: bool):
                 game.voice_message(int(msg["msg"]))
             elif kind == "notes":
                 game.save_notes(msg.get("text", ""))
+            elif kind == "settings":
+                game.settings.update({k: msg[k] for k in ("voice", "suggestions", "music_adaptation") if k in msg})
+                game.speech.muted = not bool(game.settings.get("voice", True))
             elif kind == "stop_voice":
                 game.speech.stop()
                 game.send({"type": "voice_stopped", "turn": game.turn})

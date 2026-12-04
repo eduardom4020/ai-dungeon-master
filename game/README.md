@@ -44,6 +44,21 @@ Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<w
 - Themes: the world's theme comes from the service (`docs/ui-themes.md`). `--theme=<name>` forces one, `--theme-file=<json>` uses a theme file (a wiki's, or one being written); `--demo-themes=<dir>` renders every theme. Making your own style, with layers or SVG artwork, and characters' own looks: `themes/README.md` (`--demo-speakers=<png>` previews them).
 - Logs go to `<ADM_DATA_DIR>/logs/` (`service.log`, `llama-server.log`).
 
+**Settings (phase 5).** The top bar's Settings button opens a floating panel. Its settings are saved per player in `user://settings.json` (`--settings-file=<json>` picks another file) and apply at once:
+- **Reading:** text speed, text size, and a plain font that overrides every theme (Inter).
+- **Motion and effects:** effects off, subtle or full (trembling, emotion colour, bold, reveal flourishes), and reduced motion (no shaking, weaving or flying: simple fades).
+- **Sound:**
+  - voices on or off (the service then makes no speech at all);
+  - master, voice, music and effects volumes, on their own audio buses;
+  - "music follows the story".
+- **Play:** suggested actions.
+
+"Music follows the story" and suggested actions are saved and sent to the service now. They take effect in the phases that add music and suggestions.
+
+`--reduced-motion` and `--text-speed` still override the settings for one run. The demos start from the defaults and never save over the player's.
+
+Each theme has its own way of revealing text (`themes/README.md`, "How the text arrives"). `--demo-reveal=<dir>` films each one mid-sentence and checks the settings, with 20 checks.
+
 **The prompt.** The player types in a box that floats at the bottom centre of the chat (`prompt_box.gd`):
 - It widens to follow the text, up to the margins, then grows taller like a text area. A line break (Shift+Enter) makes it full width at once.
 - Enter sends. The box shrinks into a circle with a sweeping accent ring, then arcs up into the chat and opens into the player's bubble (`prompt_flight.gd`). `--reduced-motion` skips the flight.

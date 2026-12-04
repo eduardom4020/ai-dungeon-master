@@ -246,6 +246,49 @@ Three descriptions, rendered (about 15 s each):
 
 ## Not yet (still phase 5 in the plan)
 
-- **The theme's way of revealing text:** a terminal typing with a cursor, subtitles fading in, ink weaving in. Every theme uses the same reveal today.
-- **The settings panel's "plain font" switch** (it comes with the panels, phase 4).
+- ~~**The theme's way of revealing text**~~: done in phase 5 (below).
+- ~~**The settings panel's "plain font" switch**~~: done in phase 5 (below).
 - **More themes:** each is a JSON file, with SVG artwork where the layers can't draw it. A superhero theme (comic panels) would be next.
+
+## Phase 5: reveals and settings (4 Dec 2026)
+
+**Each theme's own reveal** (`game/reveal_fx.gd`, a RichTextEffect on every bubble).
+- A theme's `reveal` key picks the style:
+  - `typewriter`, with a blinking cursor: scifi, noir and post-apocalyptic;
+  - `subtitle`, words fading in and rising: contemporary, fairy tale and elemental;
+  - `ink`, faint ink darkening and weaving in: medieval, victorian, romance, east-asian, nautical, mythic and western;
+  - `glitch`, symbols scrambling before they settle: cyberpunk;
+  - `emerge`, letters rising out of the dark, trembling: horror;
+  - `fade` and `plain` as well.
+- The text is laid out whole from the start and each letter is animated in place. Bubbles no longer grow as their text arrives.
+- Links get their underline once the sentence is complete.
+
+**Settings** (`game/game_settings.gd`, `game/panels/settings_panel.gd`). A floating panel from the top bar, saved per player:
+- **Reading:** text speed, text size (80–150%), plain font (Inter over every theme).
+- **Motion and effects:** effects off, subtle or full; reduced motion.
+- **Sound:** voices on or off (the service skips speech entirely), master, voice, music and effects volumes on their own audio buses, and music follows the story (used from phase 8).
+- **Play:** suggested actions (used from phase 6).
+
+Changes apply live to everything on screen. The panel uses new themed controls: switches, sliders, and a segmented choice.
+
+**The theme checker** validates `reveal`. Every built-in theme has one.
+
+**Tests:**
+- **`--demo-reveal`** (20 checks, all OK):
+  - each of six themes uses its own style, and the reveal finishes;
+  - links wait for the sentence;
+  - text size grows the bubbles already on screen;
+  - the plain font replaces the theme's fonts;
+  - fear trembles with full effects;
+  - reduced motion means no trembling and a fade;
+  - effects off means a plain reveal, no trembling and no tint;
+  - text speed 2× halves the reveal time (2.27 s → 1.14 s);
+  - settings are saved and read back.
+- **Earlier demos:** `--demo-panels` (12/12) and `--demo-prompt` (10/10) still pass.
+- **The probes:** all OK.
+- **Real play through the rebuilt service:** 2 turns in Ashwick with `--ui-test --voice-test`. Every check passed, including autoplay, pause and resume, replay and the fade, with the voice on its new bus.
+
+**Icons** (`game/icons.gd`, our own line icons as SVG, drawn in each theme's colours):
+- **Top bar:** an open panel's button shows its icon and name; a closed one shows only the icon, and its name while hovered.
+- **Panel windows:** the title is the icon and name as styled heading text, not a button. Stacked panels' titles work as tabs, with an accent line under the shown one.
+- **What I know:** fit and rearrange, then zoom in and zoom out at the bottom, are small icon buttons in the graph's bottom-right corner, each with a tooltip.

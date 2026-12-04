@@ -30,20 +30,17 @@ func build(r: Rect2) -> void:
 	var t := DockTab.new()
 	t.dock = dock
 	t.panel_id = panel_id
-	t.text = dock.panels[panel_id]["title"]
-	t.button_pressed = true
+	if dock.pack:
+		t.style(dock.pack, dock.panels[panel_id]["title"], true, false)
+	else:
+		t.text = dock.panels[panel_id]["title"]
 	bar.add_child(t)
 	var handle := Control.new()  # the empty part of the bar moves the window
 	handle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	handle.mouse_default_cursor_shape = Control.CURSOR_MOVE
 	handle.gui_input.connect(_on_bar)
 	bar.add_child(handle)
-	var x := Button.new()
-	x.text = "x"
-	x.flat = true
-	x.focus_mode = Control.FOCUS_NONE
-	x.pressed.connect(func(): dock.close(panel_id))
-	bar.add_child(x)
+	bar.add_child(dock.close_button(panel_id))
 	var content: Control = dock.panels[panel_id]["node"]
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(content)

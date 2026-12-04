@@ -25,25 +25,20 @@ func build(panel_ids: Array) -> void:
 	if shown == "":
 		shown = ids[0]
 		dock.active[shown] = true
+	bar.add_theme_constant_override("separation", 14)
 	for id in ids:
 		var t := DockTab.new()
 		t.dock = dock
 		t.panel_id = id
-		t.text = dock.panels[id]["title"]
-		t.button_pressed = id == shown
-		if id != shown:
-			t.modulate.a = 0.75
+		if dock.pack:
+			t.style(dock.pack, dock.panels[id]["title"], id == shown, ids.size() > 1)
+		else:
+			t.text = dock.panels[id]["title"]
 		bar.add_child(t)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(gap)
-	var x := Button.new()
-	x.text = "x"
-	x.flat = true
-	x.focus_mode = Control.FOCUS_NONE
-	x.tooltip_text = "Close this panel (reopen it from the top bar)"
-	x.pressed.connect(func(): dock.close(shown))
-	bar.add_child(x)
+	bar.add_child(dock.close_button(shown))
 	var content: Control = dock.panels[shown]["node"]
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(content)

@@ -26,6 +26,8 @@ var intensity := 0
 var reduced_motion := false
 var text_speed := 1.0
 var label: RichTextLabel
+var fx: RevealFX                 # how the text arrives: the theme's reveal (phase 5)
+var _links_styled := false       # links get their underline once the text is all there
 var _tween: Tween
 var _seed := 0
 var is_revealing := false
@@ -51,11 +53,7 @@ func setup(theme_pack: ThemePack, text_: String, tag: Dictionary, bubble_kind: S
 	label.meta_underlined = false   # links draw their own (the theme's) underline
 	label.meta_clicked.connect(func(meta): link_clicked.emit(str(meta)))
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var base := pack.size()
-	var size: int = {"whisper": base - 2, "shout": base + 6, "sound": base + 16, "document": base - 1,
-					 "ooc": base - 1, "note": base - 1}.get(style, base)
-	for key in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]:
-		label.add_theme_font_size_override(key, size)
+	apply_fonts()
 	label.add_theme_color_override("default_color", _text_color())
 	if style == "sound":
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
@@ -63,8 +61,10 @@ func setup(theme_pack: ThemePack, text_: String, tag: Dictionary, bubble_kind: S
 		label.add_theme_font_override("bold_font", pack.fonts["title"])
 	_apply_padding()
 	add_child(label)
+	fx = RevealFX.new()
+	_setup_fx()
+	label.install_effect(fx)
 	label.text = _decorate(text)
-	label.visible_characters = 0
 	_style_links()
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # SVG layers that tile
@@ -81,6 +81,37 @@ func _apply_padding() -> void:
 	add_theme_constant_override("margin_top", int(pad[1]))
 	add_theme_constant_override("margin_right", int(pad[2]))
 	add_theme_constant_override("margin_bottom", int(pad[3]))
+
+
+## Text sizes from the theme (and the player's text size setting).
+func apply_fonts() -> void:
+	var base := pack.size()
+	var size: int = {"whisper": base - 2, "shout": base + 6, "sound": base + 16, "document": base - 1,
+					 "ooc": base - 1, "note": base - 1}.get(style, base)
+	for key in ["normal_font_size", "bold_font_size", "italics_font_size", "bold_italics_font_size", "mono_font_size"]:
+		label.add_theme_font_size_override(key, size)
+
+
+## The reveal's style, from the theme and the settings: reduced motion makes
+## every reveal a simple fade; effects off, a plain one.
+func _setup_fx() -> void:
+	var strength := GameSettings.effect_strength()
+	fx.style = "plain" if strength <= 0.0 else ("fade" if reduced_motion else pack.reveal_style())
+	fx.strength = strength
+	fx.accent = pack.col("accent", "#ffffff")
+	fx.dark = _colors()["bg"]
+
+
+## The settings changed: sizes, colours, effects; the text redrawn as it is.
+func refresh() -> void:
+	if label == null:
+		return
+	apply_fonts()
+	_apply_padding()
+	label.add_theme_color_override("default_color", _text_color())
+	_setup_fx()
+	label.text = _decorate(text)
+	queue_redraw()
 
 
 ## Give this bubble its speaker's own look (or take it away with {}), even
@@ -121,7 +152,7 @@ func _text_color() -> Color:
 		return pack.name_color()
 	var c: Color = _colors()["text"]
 	if emotion != "none" and style not in ["document", "ooc", "note", "player", "shout"]:
-		c = c.lerp(pack.emotion_tint(emotion), clampf(0.12 * intensity, 0.0, 0.36))
+		c = c.lerp(pack.emotion_tint(emotion), clampf(0.12 * intensity, 0.0, 0.36) * GameSettings.effect_strength())
 	return c
 
 
@@ -133,9 +164,7 @@ func set_links(new_links: Array, new_hints := {}) -> void:
 		hints = new_hints
 	if label == null:
 		return
-	var shown := label.visible_characters
 	label.text = _decorate(text)
-	label.visible_characters = shown
 	_style_links()
 
 
@@ -150,6 +179,8 @@ func _linked(t: String) -> String:
 	if links.is_empty() or style in ["sound", "player"]:
 		return t.replace("[", "[lb]")
 	var st := pack.link_style() if pack else {"color": null, "line": "dotted", "alpha": 0.55}
+	if not _links_styled:  # while the letters arrive, no underline may run ahead of them
+		st = {"color": null, "line": "none", "alpha": 0.0}
 	var out := ""
 	var at := 0
 	var sorted := links.duplicate()
@@ -188,11 +219,12 @@ func _decorate(text_: String) -> String:
 			t = "[center][b]%s[/b][/center]" % t.to_upper()
 		"document":
 			t = "[code]%s[/code]" % t
-	if emotion == "anger" and intensity >= 2 and style not in ["shout", "sound"]:
+	var strength := GameSettings.effect_strength()
+	if emotion == "anger" and intensity >= 2 and style not in ["shout", "sound"] and strength > 0.0:
 		t = "[b]%s[/b]" % t
-	if not reduced_motion and emotion == "fear" and intensity >= 2 and style != "sound":
-		t = "[shake rate=18 level=%d connected=1]%s[/shake]" % [2 + intensity * 2, t]
-	return t
+	if not reduced_motion and strength > 0.0 and emotion == "fear" and intensity >= 2 and style != "sound":
+		t = "[shake rate=18 level=%d connected=1]%s[/shake]" % [int((2 + intensity * 2) * strength), t]
+	return "[reveal]%s[/reveal]" % t
 
 
 ## Reveal the text at this style's pace; emits `revealed` when done.
@@ -201,10 +233,12 @@ func reveal() -> void:
 	var chars := label.get_total_character_count()
 	var cps: float = SPEED.get(style, 55.0) * maxf(text_speed, 0.1)
 	var seconds := clampf(chars / cps, 0.05, 8.0)
-	if style == "shout" and not reduced_motion:
-		_shake(0.45)
+	if style == "shout" and not reduced_motion and GameSettings.effect_strength() > 0.0:
+		_shake(0.45 * GameSettings.effect_strength())
+	# the letters' own fade (the effect's tail) finishes within the reveal
+	var tail := 14.0
 	_tween = create_tween()
-	_tween.tween_property(label, "visible_characters", chars, seconds).from(0)
+	_tween.tween_property(fx, "progress", float(chars) + tail, seconds + tail / cps).from(0.0)
 	_tween.tween_callback(_finish)
 
 
@@ -212,13 +246,19 @@ func reveal() -> void:
 func show_all() -> void:
 	if _tween and _tween.is_valid():
 		_tween.kill()
-	label.visible_characters = -1
+	if fx:
+		fx.progress = 1e9
 	if not is_done:
 		_finish()
 
 
 func _finish() -> void:
-	label.visible_characters = -1
+	if fx:
+		fx.progress = 1e9
+	if not _links_styled:
+		_links_styled = true
+		if not links.is_empty():
+			label.text = _decorate(text)
 	is_revealing = false
 	if not is_done:
 		is_done = true

@@ -164,7 +164,7 @@ Everything is stored on the world graph's nodes, so it's saved with the session:
   - Hovering a node brings it and its neighbours forward and fades the rest, and a card lists how they're tied ("seen at · The Red Griffin tavern").
   - A legend shows each kind's count.
   - A faint dot grid, as on modern canvases.
-  - The view frames itself smoothly until the player zooms (wheel, or the − + buttons) or pans; Fit and Rearrange are beside them.
+  - The view frames itself smoothly until the player zooms or pans. Small icon buttons in the graph's bottom-right corner, each with a tooltip: fit and rearrange, then zoom in and zoom out at the bottom.
 - **Theme-adapted:** the panel's own surface, ink, font and accent. A theme can give its own three colours (`panels.graph`).
 
 **Checked:**

@@ -36,6 +36,24 @@ var sizes := {"left": 300.0, "right": 360.0, "bottom": 220.0}
 var layout_file := LAYOUT_FILE
 var save_enabled := true
 var accent := Color.WHITE                # the drop zones' colour (the theme's accent)
+var pack: ThemePack                      # titles and icons follow the theme
+
+
+## A small close (x) icon button for a panel's title bar.
+func close_button(id: String) -> Button:
+	var x := Button.new()
+	x.flat = true
+	x.focus_mode = Control.FOCUS_NONE
+	x.tooltip_text = "Close this panel (reopen it from the top bar)"
+	x.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	if pack:
+		x.icon = Icons.get_icon("close", Color(pack.panel_colors()["muted"], 0.9), 16)
+	else:
+		x.text = "x"
+	for st in ["normal", "hover", "pressed", "focus"]:
+		x.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	x.pressed.connect(func(): close(id))
+	return x
 
 var _root: HSplitContainer
 var _mid: HSplitContainer

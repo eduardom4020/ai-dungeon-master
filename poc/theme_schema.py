@@ -63,9 +63,10 @@ BACKGROUND_LAYERS = {
     "svg": ["file", "mode", "place", "size", "offset", "scale", "recolor"]}
 TOP_KEYS = {"name", "label", "genre", "look", "base", "assets", "speakers", "groups", "background", "fonts", "font_size", "text", "muted", "accent",
             "bubbles", "controls", "emotion_tint", "whisper_alpha", "palette", "shapes", "$schema_version",
-            "links", "panels", "buttons", "prompt"}
+            "links", "panels", "buttons", "prompt", "reveal"}
 DICT_KEYS = {"assets", "speakers", "groups", "background", "fonts", "bubbles", "controls", "emotion_tint", "palette", "shapes",
-             "links", "panels", "buttons", "prompt"}
+             "links", "panels", "buttons", "prompt", "reveal"}
+REVEALS = ("fade", "typewriter", "subtitle", "ink", "glitch", "emerge", "plain")
 BUTTON_STATES = ("hover", "pressed", "disabled", "focus")
 LINK_LINES = ("dotted", "solid", "none")
 COLOR_KEYS = {"color", "color2", "lead", "edge_color", "sky"}
@@ -368,6 +369,16 @@ def validate(theme: dict, theme_dir=None) -> tuple:
             warn(f"controls.{k}: {v!r} is not a #hex colour; dropped")
             del t["controls"][k]
 
+    # phase 5: how the text arrives
+    rv = t.get("reveal")
+    if isinstance(rv, dict):
+        for k in list(rv):
+            if k != "style":
+                warn(f"reveal.{k}: unknown; dropped (style)")
+                del rv[k]
+            elif rv[k] not in REVEALS:
+                warn(f"reveal.style: {rv[k]!r} is not one of {', '.join(REVEALS)}; dropped (fade)")
+                del rv[k]
     # phase 4: the side panels' colours and the glossary links' look
     # buttons and the floating prompt: layers like a bubble's, for every state, or per state
     for section, states in (("buttons", BUTTON_STATES), ("prompt", ("focus",))):

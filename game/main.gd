@@ -33,6 +33,9 @@ extends Control
 ##                               moves; screenshots and checks (no model needed)
 ##       --demo-prompt=<dir>     the floating prompt: typing (it widens, then grows taller),
 ##                               Shift+Enter, Enter, and the flight to the chat; checks + shots
+##       --demo-reveal=<dir>     each theme's reveal (frames mid-reveal), and the settings
+##                               (plain font, text size, motion, effects, speed); checks + shots
+##       --settings-file=<json>  where the player's settings are kept (default user://settings.json)
 ##       --layout-file=<json>    where the panel layout is saved (default user://layout.json)
 ##
 ## Phase 4: dockable panels (Dock) around the chat: Here and now, Glossary,
@@ -88,9 +91,10 @@ var glossary: GlossaryPanel
 var timeline: TimelinePanel
 var graph_panel: GraphPanel
 var notes: NotesPanel
+var settings_panel: SettingsPanel
 var knowledge := {}
 const PANELS := [["here", "Here and now"], ["glossary", "Glossary"], ["timeline", "Timeline"],
-				 ["graph", "What I know"], ["notes", "Notes"]]
+				 ["graph", "What I know"], ["notes", "Notes"], ["settings", "Settings"]]
 
 # autoplay (tests)
 var auto_inputs: Array = []
@@ -104,7 +108,9 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "true"
+	_load_settings()
 	_build_ui()
+	_apply_setting("*")
 	if args.has("demo-themes"):
 		_demo_all_themes()
 		return
@@ -119,6 +125,9 @@ func _ready() -> void:
 		return
 	if args.has("demo-prompt"):
 		_demo_prompt()
+		return
+	if args.has("demo-reveal"):
+		_demo_reveal()
 		return
 	if not args.has("config"):
 		_status("No --config=<launcher.json> given.")
@@ -148,13 +157,17 @@ func _build_ui() -> void:
 	status.clip_text = true
 	topbar.add_child(status)
 	for pdef in PANELS:
+		# an icon; its name too while the panel is shown, or while hovered
 		var b := Button.new()
-		b.text = pdef[1]
 		b.focus_mode = Control.FOCUS_NONE
 		b.toggle_mode = true
 		b.name = "open_" + pdef[0]
-		b.tooltip_text = "Show or hide %s. Drag a panel's tab to dock it anywhere, or to float it." % pdef[1]
+		b.set_meta("title", pdef[1])
+		b.tooltip_text = "Show or hide %s. Drag a panel's title to dock it anywhere, or to float it." % pdef[1]
+		b.add_theme_constant_override("h_separation", 7)
 		b.pressed.connect(_toggle_panel.bind(pdef[0]))
+		b.mouse_entered.connect(func(): b.text = pdef[1])
+		b.mouse_exited.connect(func(): b.text = pdef[1] if b.button_pressed else "")
 		topbar.add_child(b)
 	var box := VBoxContainer.new()  # the chat column, in the middle of the dock
 	box.add_theme_constant_override("separation", 8)
@@ -169,15 +182,16 @@ func _build_ui() -> void:
 	start_panel.add_theme_constant_override("separation", 8)
 	box.add_child(start_panel)
 	chat = Chat.new()
-	chat.reduced_motion = args.has("reduced-motion")
-	chat.text_speed = float(args.get("text-speed", "1.0"))
+	chat.reduced_motion = bool(GameSettings.get_value("reduced_motion"))
+	chat.text_speed = float(GameSettings.get_value("text_speed"))
 	box.add_child(chat)
 	input = PromptBox.new()  # the floating prompt, like a modern AI chat's
-	input.reduced_motion = args.has("reduced-motion")
+	input.reduced_motion = bool(GameSettings.get_value("reduced_motion"))
 	input.submitted.connect(_on_submit)
 	box.add_child(input)
 	_build_panels()
 	player = AudioStreamPlayer.new()
+	player.bus = "Voice"
 	player.finished.connect(_on_clip_finished)
 	add_child(player)
 	http = HTTPRequest.new()
@@ -202,8 +216,62 @@ func _apply_theme(p: ThemePack) -> void:
 		input.set_pack(p)
 	if dock:
 		dock.accent = p.col("accent", "#ffffff")
-		for pn in [here_panel, glossary, timeline, graph_panel, notes]:
+		dock.pack = p
+		_topbar_icons()
+		dock._rebuild()
+		for pn in [here_panel, glossary, timeline, graph_panel, notes, settings_panel]:
 			pn.set_pack(p)
+
+
+# ---- settings (phase 5) -------------------------------------------------------------
+## The player's settings: user://settings.json (--settings-file=<json> for
+## another). Demos start from the defaults and never save over the player's.
+## --reduced-motion and --text-speed still override them for one run.
+func _load_settings() -> void:
+	var demo := args.keys().any(func(k): return str(k).begins_with("demo-"))
+	if demo:
+		GameSettings.data = GameSettings.DEFAULTS.duplicate()
+		GameSettings.file = "user://settings-demo.json"
+	else:
+		GameSettings.load_file(str(args.get("settings-file", "")))
+	if args.has("reduced-motion"):
+		GameSettings.data["reduced_motion"] = true
+	if args.has("text-speed"):
+		GameSettings.data["text_speed"] = float(args["text-speed"])
+	for bus in ["Voice", "Music", "Effects"]:
+		if AudioServer.get_bus_index(bus) == -1:
+			AudioServer.add_bus()
+			var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, bus)
+			AudioServer.set_bus_send(i, "Master")
+
+
+## Apply one setting (or all, "*") at once, to everything on screen.
+func _apply_setting(key: String, _value = null) -> void:
+	var all := key == "*"
+	chat.text_speed = float(GameSettings.get_value("text_speed"))
+	chat.reduced_motion = bool(GameSettings.get_value("reduced_motion"))
+	input.reduced_motion = chat.reduced_motion
+	if all or key in ["text_scale", "plain_font"]:
+		pack.refresh_fonts()
+		_apply_theme(pack)
+	if all or key in ["text_scale", "plain_font", "reduced_motion", "effects"]:
+		chat.refresh_all()
+	for pair in [["vol_master", "Master"], ["vol_voice", "Voice"], ["vol_music", "Music"], ["vol_effects", "Effects"]]:
+		var i := AudioServer.get_bus_index(pair[1])
+		var v := float(GameSettings.get_value(pair[0]))
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
+		if pair[1] != "Master" or not args.has("autoplay") or args.has("audible"):
+			AudioServer.set_bus_mute(i, v <= 0.0001 or (pair[1] == "Voice" and not bool(GameSettings.get_value("voice"))))
+	if all or key in ["voice", "suggestions", "music_adaptation"]:
+		_send_settings()
+
+
+func _send_settings() -> void:
+	if connected:
+		_send({"type": "settings", "voice": bool(GameSettings.get_value("voice")),
+			   "suggestions": bool(GameSettings.get_value("suggestions")),
+			   "music_adaptation": bool(GameSettings.get_value("music_adaptation"))})
 
 
 # ---- the panels (phase 4) --------------------------------------------------------
@@ -213,7 +281,10 @@ func _build_panels() -> void:
 	timeline = TimelinePanel.new()
 	graph_panel = GraphPanel.new()
 	notes = NotesPanel.new()
-	var nodes := {"here": here_panel, "glossary": glossary, "timeline": timeline, "graph": graph_panel, "notes": notes}
+	settings_panel = SettingsPanel.new()
+	settings_panel.changed.connect(_apply_setting)
+	var nodes := {"here": here_panel, "glossary": glossary, "timeline": timeline, "graph": graph_panel, "notes": notes,
+				  "settings": settings_panel}
 	for pdef in PANELS:
 		dock.add_panel(pdef[0], pdef[1], nodes[pdef[0]])
 	for pn in [here_panel, glossary, timeline, graph_panel]:
@@ -231,7 +302,8 @@ func _build_panels() -> void:
 ## them; What I know (a graph: it wants room) opens floating.
 func _default_layout() -> void:
 	dock.from_dict({"areas": {"right": [["here", "glossary", "timeline"], ["notes"]]}, "active": ["here", "notes"],
-					"last": {"graph": {"area": "float", "rect": [180, 90, 620, 460]}}})
+					"last": {"graph": {"area": "float", "rect": [180, 90, 620, 460]},
+							 "settings": {"area": "float", "rect": [420, 40, 420, 600]}}})
 
 
 func _toggle_panel(id: String) -> void:
@@ -242,7 +314,18 @@ func _toggle_panel(id: String) -> void:
 func _sync_topbar() -> void:
 	for pdef in PANELS:
 		var b: Button = topbar.get_node("open_" + pdef[0])
-		b.set_pressed_no_signal(dock.is_open(pdef[0]) and dock._visible_now(pdef[0]))
+		var on := dock.is_open(pdef[0]) and dock._visible_now(pdef[0])
+		b.set_pressed_no_signal(on)
+		var hovered := b.get_global_rect().has_point(b.get_global_mouse_position()) and b.is_visible_in_tree()
+		b.text = pdef[1] if on or hovered else ""
+
+
+## The top bar's icons, in the theme's button text colour.
+func _topbar_icons() -> void:
+	var c := Color(str(pack.data.get("controls", {}).get("text", "#eeeeee")))
+	for pdef in PANELS:
+		var b: Button = topbar.get_node("open_" + pdef[0])
+		b.icon = Icons.get_icon(pdef[0], c, 18)
 
 
 ## A glossary link or a name was clicked: the Glossary opens on that entry,
@@ -598,6 +681,7 @@ func _on_message(m: Dictionary) -> void:
 	match m["type"]:
 		"ready":
 			_status("Ready%s." % ("" if m.get("voice") else " (no voice)"))
+			_send_settings()
 			if args.has("world"):
 				_begin_session({"type": "start", "world": args["world"]})
 			elif args.has("resume"):
@@ -977,7 +1061,7 @@ func _check_click_reveal() -> void:
 	var hidden := 0
 	for g in chat.groups.values():
 		for b in g["bubbles"]:
-			if is_instance_valid(b) and b.label.visible_characters != -1:
+			if is_instance_valid(b) and not b.is_done:
 				hidden += 1
 	turn_rec["click_reveal_check"] = {"pass": hidden == 0 and not chat.is_busy(), "hidden_after_click": hidden}
 
@@ -1378,6 +1462,121 @@ func _demo_prompt() -> void:
 				get_children().filter(func(c): return c is PromptFlight).map(func(c): return c.t)])
 	_dcheck("the prompt is compact again", is_equal_approx(input._w, min_w), input._w)
 	await _shot(dir, "7-landed")
+	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
+	var fl := FileAccess.open(dir.path_join("checks.json"), FileAccess.WRITE)
+	fl.store_string(JSON.stringify(_demo_checks, "  "))
+	print("%s (%d checks)" % ["ALL OK" if bad == 0 else "%d FAILED" % bad, _demo_checks.size()])
+	get_tree().quit()
+
+
+# ---- --demo-reveal: how each theme's text arrives, and the settings ------------------------
+const REVEAL_LINE := "The fog comes up the cerro like a slow tide, swallowing the stairs one by one, and somewhere below a door slams."
+
+
+func _reveal_bubble(id: int, text: String, tag := {"delivery": "normal"}, links := []) -> Bubble:
+	chat.start_message(id, "DM", false)
+	return chat.add_sentence(id, text, tag, false, false, links)
+
+
+func _demo_reveal() -> void:
+	var dir: String = args["demo-reveal"]
+	DirAccess.make_dir_recursive_absolute(dir)
+	dock.save_enabled = false
+	dock.from_dict({"areas": {}})
+	var frames := []
+	for th in ["scifi", "contemporary", "medieval", "cyberpunk", "horror", "noir"]:
+		_apply_theme(ThemePack.load_pack(th))
+		chat.clear()
+		await get_tree().process_frame
+		var b := _reveal_bubble(1, REVEAL_LINE)
+		while b.fx.progress < 62.0:
+			await get_tree().process_frame
+		var img := get_viewport().get_texture().get_image()
+		var r := b.get_global_rect()
+		frames.append(img.get_region(Rect2i(Vector2i(r.position) - Vector2i(6, 6), Vector2i(r.size) + Vector2i(12, 12))))
+		_dcheck("%s: its own reveal (%s)" % [th, pack.reveal_style()], b.fx.style == pack.reveal_style() and b.fx.style != "fade",
+				b.fx.style)
+		var t0 := Time.get_ticks_msec()
+		while not b.is_done and Time.get_ticks_msec() - t0 < 6000:
+			await get_tree().process_frame
+		_dcheck("%s: the reveal finishes" % th, b.is_done)
+	# one picture: each theme's sentence caught mid-reveal
+	var w := 0
+	var h := 0
+	for f in frames:
+		w = maxi(w, f.get_width())
+		h += f.get_height() + 8
+	var sheet := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color(0.1, 0.1, 0.1))
+	var y := 0
+	for f in frames:
+		f.convert(Image.FORMAT_RGBA8)
+		sheet.blit_rect(f, Rect2i(Vector2i.ZERO, f.get_size()), Vector2i(0, y))
+		y += f.get_height() + 8
+	sheet.save_png(dir.path_join("1-reveals-mid.png"))
+
+	# links wait for the letters: no underline while they arrive
+	_apply_theme(ThemePack.load_pack("scifi"))
+	chat.clear()
+	var lb := _reveal_bubble(2, "Grimbold wipes the bar.", {"delivery": "normal"}, [{"start": 0, "end": 8, "entry": "C4"}])
+	await get_tree().process_frame
+	var during := lb.label.text
+	chat.reveal_all()
+	await get_tree().process_frame
+	_dcheck("a link's underline waits until its sentence is all there",
+			"[u " not in during and "[hint" not in during and ("[u " in lb.label.text or "[hint" in lb.label.text),
+			lb.label.text.substr(0, 90))
+
+	# the settings, applied live
+	_apply_theme(ThemePack.load_pack("medieval"))
+	chat.clear()
+	var old := _reveal_bubble(3, "Snow at the north gate, and a lantern swinging in the wind.", {"delivery": "normal", "emotion": "fear", "intensity": 3})
+	chat.reveal_all()
+	dock.place("settings", "float", -1, Rect2(820, 20, 420, 700))
+	await get_tree().create_timer(0.4).timeout
+	await _shot(dir, "2-settings")
+	var size_before := old.label.get_theme_font_size("normal_font_size")
+	(settings_panel.box.find_child("set_text_scale", true, false) as HSlider).value = 1.3
+	await get_tree().process_frame
+	_dcheck("text size: the bubbles already on screen grow", old.label.get_theme_font_size("normal_font_size") > size_before,
+			"%d -> %d" % [size_before, old.label.get_theme_font_size("normal_font_size")])
+	(settings_panel.box.find_child("set_plain_font", true, false) as CheckButton).button_pressed = true
+	await get_tree().process_frame
+	_dcheck("plain font: one readable face over the theme's", str(pack.fonts["body"].resource_path).ends_with("Inter.ttf")
+			and str(pack.fonts["title"].resource_path).ends_with("Inter.ttf"), pack.fonts["body"].resource_path)
+	await _shot(dir, "3-plain-font-bigger")
+	_dcheck("effects full: fear trembles", "[shake" in old.label.text)
+	(settings_panel.box.find_child("set_reduced_motion", true, false) as CheckButton).button_pressed = true
+	await get_tree().process_frame
+	var rm := _reveal_bubble(4, REVEAL_LINE)
+	_dcheck("reduced motion: no trembling, and every reveal a simple fade", "[shake" not in old.label.text and rm.fx.style == "fade",
+			rm.fx.style)
+	(settings_panel.box.find_child("set_reduced_motion", true, false) as CheckButton).button_pressed = false
+	var seg: HBoxContainer = settings_panel.box.find_child("set_effects", true, false)
+	(seg.get_child(0) as Button).button_pressed = true
+	(seg.get_child(0) as Button).pressed.emit()
+	await get_tree().process_frame
+	var off := _reveal_bubble(5, REVEAL_LINE)
+	_dcheck("effects off: plain reveal, no trembling, no tint", off.fx.style == "plain" and "[shake" not in old.label.text
+			and old._text_color() == old._colors()["text"], off.fx.style)
+	chat.reveal_all()
+	# text speed: twice as fast, half the time
+	(seg.get_child(2) as Button).button_pressed = true
+	(seg.get_child(2) as Button).pressed.emit()
+	var times := []
+	for sp in [1.0, 2.0]:
+		(settings_panel.box.find_child("set_text_speed", true, false) as HSlider).value = sp
+		var tb := _reveal_bubble(10 + int(sp), REVEAL_LINE)
+		var t0 := Time.get_ticks_msec()
+		while not tb.is_done and Time.get_ticks_msec() - t0 < 8000:
+			await get_tree().process_frame
+		times.append((Time.get_ticks_msec() - t0) / 1000.0)
+	_dcheck("text speed 2x: the reveal takes about half the time", times[1] < times[0] * 0.65, "%.2f s -> %.2f s" % times)
+	# saved, and read back
+	GameSettings.save()
+	var saved := GameSettings.data.duplicate()
+	GameSettings.load_file()
+	_dcheck("the settings are saved and read back", GameSettings.data == saved, JSON.stringify(GameSettings.data))
 	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
 	var fl := FileAccess.open(dir.path_join("checks.json"), FileAccess.WRITE)
 	fl.store_string(JSON.stringify(_demo_checks, "  "))

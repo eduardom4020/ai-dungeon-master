@@ -180,6 +180,24 @@ func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := 
 	return b
 
 
+## The settings changed: every bubble takes them (sizes, effects, motion).
+func refresh_all() -> void:
+	for g in groups.values():
+		for b in g["bubbles"]:
+			if is_instance_valid(b):
+				b.reduced_motion = reduced_motion
+				b.refresh()
+		var nl = g["name_label"]
+		if is_instance_valid(nl):
+			nl.add_theme_font_size_override("font_size", pack.size() - 2)
+			nl.add_theme_font_override("font", pack.fonts["title"])
+	for row in list.get_children():
+		for c in row.get_children():
+			if c is Bubble:
+				c.reduced_motion = reduced_motion
+				c.refresh()
+
+
 ## A sentence gained links after the turn (the DM's tracker made what it names).
 func set_links(id: int, index: int, links: Array) -> bool:
 	if not groups.has(id) or index >= groups[id]["bubbles"].size():
