@@ -7,103 +7,80 @@ You play in a game window (made with Godot):
 - the look changes with the world's genre;
 - side panels show what your character knows.
 
-This guide shows how to set it up and play. It's written for Windows, which is where it's tested.
+**In short:** install three free programs and download the model files (section 1). Then there are two launchers in the project folder:
+
+| Launcher | What it does |
+|---|---|
+| `play.bat` | **Play** in the game window. The first time, it sets things up (it asks where three things are) and can put two shortcuts on your desktop. |
+| `creator.bat`, or `./creator.sh` from a shell | **Make your own world** |
 
 **Contents**
 - [1. What you need](#1-what-you-need)
-- [2. Set it up (once)](#2-set-it-up-once)
-- [3. Play in the game window](#3-play-in-the-game-window)
-- [4. Make your own world (command line)](#4-make-your-own-world-command-line)
-- [5. Play in the terminal instead (optional)](#5-play-in-the-terminal-instead-optional)
-- [6. When something goes wrong](#6-when-something-goes-wrong)
+- [2. The first time](#2-the-first-time)
+- [3. Play](#3-play)
+- [4. Make your own world](#4-make-your-own-world)
+- [5. When something goes wrong](#5-when-something-goes-wrong)
+- [6. For developers: the commands behind the scripts](#6-for-developers-the-commands-behind-the-scripts)
 - [More to read](#more-to-read)
+
+> **Windows.** The game and its AI are Windows programs, so keep the project on a Windows drive (C:, D:...).
+> - `play.bat` and `creator.bat`: double-click them, or type them in PowerShell or Command Prompt.
+> - `creator.sh`: the same Creator from a shell, Git Bash or WSL.
 
 ---
 
 ## 1. What you need
 
 **A computer with:**
+- **Windows 10 or 11**;
 - an **NVIDIA graphics card with at least 8 GB of memory** (tested on an RTX 4060 Laptop). Other cards may work with the Vulkan build of llama.cpp, but they haven't been tested;
 - about **10 GB of free disk space**.
 
-**Programs (all free):**
+**Programs (all free).** Download them and remember where you put them:
 
 | What | What it's for | Where to get it |
 |---|---|---|
-| **Godot 4.7.2** | Shows the game window | [godotengine.org](https://godotengine.org/download) (the standard version, not .NET) |
-| **llama.cpp** (`llama-server`) | Runs the AI model | [github.com/ggml-org/llama.cpp/releases](https://github.com/ggml-org/llama.cpp/releases) (the Windows **CUDA** zip for NVIDIA) |
-| **Python 3.12** | Builds the game's engine, and runs the command-line tools | [python.org](https://www.python.org/downloads/) |
+| **Godot 4.7.2** | Shows the game window | [godotengine.org](https://godotengine.org/download): the standard Windows version, not .NET. It's a zip with one program inside, `Godot_v4.7.2-stable_win64.exe`; no install needed. |
+| **llama.cpp** | Runs the AI model | [github.com/ggml-org/llama.cpp/releases](https://github.com/ggml-org/llama.cpp/releases): the Windows **CUDA** zip (for NVIDIA). Unzip it; you need `llama-server.exe` from inside. |
+| **Python 3.12**, or **uv** | Builds the game's engine | [python.org](https://www.python.org/downloads/) (tick **"Add python.exe to PATH"** when installing), or [uv](https://docs.astral.sh/uv/), which fetches the right Python by itself |
+| **Git** (optional) | Downloads the project | [git-scm.com](https://git-scm.com/). Or download the project from GitHub as a zip (green **Code** button > **Download ZIP**). |
 
-**Model files**, all in one folder, which this guide calls your **models folder**:
+**Model files.** Make one folder for them, for example `C:\AI\models`: this is your **models folder**. Put the files inside it exactly like this:
 
-| File | What it is |
-|---|---|
-| `ministral-3/mistralai_Ministral-3-8B-Instruct-2512-IQ4_XS.gguf` | The AI that writes the story (about 4.5 GB). Search Hugging Face for "Ministral-3-8B-Instruct-2512 GGUF". |
-| `embed/all-MiniLM-L6-v2/onnx/model.onnx` and `tokenizer.json` | Helps the game find the right lore in the world's pages |
-| `kokoro/onnx/model_quantized.onnx`, `tokenizer.json`, `voices/*.bin` | The narrator's voice |
+```
+C:\AI\models\
+  ministral-3\
+    mistralai_Ministral-3-8B-Instruct-2512-IQ4_XS.gguf     the AI that writes the story (about 4.5 GB)
+  embed\
+    all-MiniLM-L6-v2\
+      onnx\model.onnx                                       helps the game find the right lore
+      tokenizer.json
+  kokoro\
+    onnx\model_quantized.onnx                               the narrator's voice
+    tokenizer.json
+    voices\*.bin
+```
 
-> The last two come from Hugging Face too ("all-MiniLM-L6-v2" and "Kokoro-82M ONNX"). The game also runs without the voice: then the story is silent.
+All three come from [Hugging Face](https://huggingface.co). Search for "Ministral-3-8B-Instruct-2512 GGUF", "all-MiniLM-L6-v2" and "Kokoro-82M ONNX". The game also runs without the voice: the story is then silent.
 
 ---
 
-## 2. Set it up (once)
+## 2. The first time
 
-### Step 1: get the project
+1. **Get the project:** `git clone https://github.com/eduardom4020/ai-dungeon-master.git`, or download the zip and unzip it. Avoid putting it inside OneDrive.
+2. **Open the project folder** in File Explorer and **double-click `play.bat`**. The first time, it sets things up before the game opens:
+   - **It builds the game's engine.** This takes 5 to 10 minutes and needs the internet. Wait until it moves on.
+   - **It asks three questions:** where Godot is, where `llama-server.exe` is, and where your models folder is. To answer, find the file or folder in File Explorer, hold **Shift**, right-click it, choose **Copy as path**, then paste it into the window and press **Enter**.
+   - **It offers two desktop shortcuts,** "AI Dungeon Master" and "AI Dungeon Master Creator". Press **Enter** to accept, or type `n`.
+3. When it says **All set**, the game window opens. From then on, `play.bat` (or the desktop shortcut) goes straight to the game.
 
-```
-git clone https://github.com/eduardom4020/ai-dungeon-master.git
-cd ai-dungeon-master
-```
-
-### Step 2: build the game's engine
-
-The game window talks to a small program, the **service**, that runs the story. Build it once, and again after you update the project:
-
-```
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r build/requirements-service.txt
-python -m PyInstaller build/service.spec --noconfirm --distpath build/dist --workpath build/work
-```
-
-This makes `build/dist/service/service.exe`. Keep this window open: section 4 uses the same `.venv`.
-
-### Step 3: tell the game where everything is
-
-Copy `game/launcher.example.json` somewhere **outside the project folder**, for example `Documents\adm-launcher.json`. It holds your own computer's paths, so it never goes into the project.
-
-Open it and replace the `<...>` parts with your folders:
-
-```json
-{
-    "llama_server": "C:/AI/llama.cpp/llama-server.exe",
-    "llama_args": ["-m", "C:/AI/models/ministral-3/mistralai_Ministral-3-8B-Instruct-2512-IQ4_XS.gguf",
-                   "-ngl", "99", "-c", "6144", "-np", "1", "-fa", "on", "-ctk", "f16", "-ctv", "f16",
-                   "--jinja", "--host", "127.0.0.1", "--port", "8080"],
-    "service": "C:/Projects/ai-dungeon-master/build/dist/service/service.exe",
-    "service_args": [],
-    "env": {
-        "ADM_MODELS_DIR": "C:/AI/models",
-        "ADM_DATA_DIR": "C:/Projects/ai-dungeon-master/data",
-        "ADM_SAMPLES_DIR": "C:/Projects/ai-dungeon-master/campaigns"
-    },
-    "port": 47811
-}
-```
-
-Use forward slashes `/` in the paths. The game's data (your worlds and saved games) goes in `data/`.
+It saves your answers in `launcher.json` in the project folder. That file is only for your PC and is never uploaded. If you move something later, or update the project, run `play.bat --setup`: it shows your previous answers, and Enter keeps them.
 
 ---
 
-## 3. Play in the game window
+## 3. Play
 
-Run Godot with the project and your launcher file:
-
-```
-"C:\path\to\Godot_v4.7.2-stable_win64.exe" --path game -- --config=C:/Users/you/Documents/adm-launcher.json
-```
-
-The game starts the AI by itself. The first time takes about 15–30 seconds; the status line at the top says what it's doing.
+**Double-click `play.bat`** (or the "AI Dungeon Master" shortcut). The game window opens and starts the AI by itself. The first start takes 15 to 30 seconds; the line at the top says what it's doing.
 
 **The start screen** offers:
 - **Continue:** your last game, from where you stopped;
@@ -114,14 +91,14 @@ The game starts the AI by itself. The first time takes about 15–30 seconds; th
 - Write what your character **tries**, not how it turns out. *"I climb the wall"* works. *"I climb the wall and the guards don't see me"* gets a gentle "that's not up to you", because the DM decides what happens.
 - **Click the story** to show the rest of the sentences at once.
 - **Ask the DM a question out of character** by starting with `/dm`, for example `/dm how much does a room cost here?`. Your character doesn't learn what the DM tells you this way.
-- **Suggestions:** when it's time to act (a climb, a search, a fight, a scene where nothing happens), a few numbered ideas appear beside the box. Click one to put it in the box; you can still change it before sending. They never appear while you're talking with people.
+- **Suggestions:** when it's time to act (a climb, a search, a fight, a scene where nothing happens), a few numbered ideas appear beside the box. Click one to put it in the box; you can still change it before sending. They never appear while you're talking with people, and they step aside while you type.
 - **Underlined names** in the story (people, places, things) open the **Glossary** on that entry. A character's name above their lines does too.
 - **Voices:** every line is read aloud. **Play/Pause** and **Replay** sit next to recent messages.
 - **Your game saves by itself** after every turn. Close the window whenever you like and pick **Continue** next time.
 
-**The buttons at the top right** open panels:
+**The icons at the top right** open panels:
 
-| Button | What it shows |
+| Panel | What it shows |
 |---|---|
 | Here and now | Where you are, the time, who and what is here |
 | Glossary | People, places, things and lore **your character** knows |
@@ -132,88 +109,78 @@ The game starts the AI by itself. The first time takes about 15–30 seconds; th
 
 Drag a panel by its title to move it: to the left, right or bottom edge, onto another panel (they become tabs), or anywhere else to make it float. The game remembers where you put them.
 
-**Shortcuts for the command line** (add them after `--config=...`):
-- `--world=ashwick`: start a new game in that world straight away;
-- `--resume=last`: continue your last game straight away;
-- `--reduced-motion`: no shaking or sliding, only simple fades.
+**Shortcuts.** In PowerShell or Command Prompt, from the project folder:
+- `play.bat --world=ashwick`: a new game in that world, straight away;
+- `play.bat --resume=last`: your last game, straight away;
+- `play.bat --reduced-motion`: no shaking or sliding, only simple fades.
 
 ---
 
-## 4. Make your own world (command line)
+## 4. Make your own world
 
-The game window doesn't have the world Creator yet (it's the next part to be built). For now you make worlds in the terminal, and then play them in the window.
+The game window doesn't have the world Creator yet (it's the next part to be built). For now it runs in a text window.
 
-**Before you start**, the AI must be running. In a terminal, start it with the same model and settings as your launcher file:
-
-```
-"C:\AI\llama.cpp\llama-server.exe" -m "C:/AI/models/ministral-3/mistralai_Ministral-3-8B-Instruct-2512-IQ4_XS.gguf" -ngl 99 -c 6144 -np 1 -fa on --jinja --host 127.0.0.1 --port 8080
-```
-
-Leave it running. Then, in a **second** terminal:
+**Double-click `creator.bat`** (or the "AI Dungeon Master Creator" shortcut). From a shell, Git Bash or WSL, run `./creator.sh` in the project folder instead. It starts the AI by itself and shows a menu:
 
 ```
-cd ai-dungeon-master
-.venv\Scripts\activate
-set ADM_MODELS_DIR=C:/AI/models
-cd poc
+  1  A new world, from a few questions (no preparation needed)
+  2  A world from my own notes (a folder of text or Markdown pages)
+  3  Change the look of a world I already made
 ```
 
-(That's for Command Prompt. In PowerShell, use `$env:ADM_MODELS_DIR = "C:/AI/models"` instead of the `set` line.)
+Type the number and press **Enter**, then answer the questions:
+- **1, from a few questions.** Give the world a short name. The Creator asks about the genre, the hero and the place, then writes a small world for you.
+- **2, from your own notes.** First, make a folder with one text or Markdown page per place, person, faction or legend. Link pages like `[the old mill](old-mill.md)` or `[[The Old Mill]]`, and put anything the player must not see under a heading called `## Secrets`. Then paste the folder's path. The Creator reads everything, asks about what's missing (when the story starts, where the hero begins), and fills the gaps you allow it to. It never changes your folder: it works on a copy.
+- **3, change the look.** It lists your worlds. Type one's name, then pick a new style, colours, or a special look for one character.
 
-**Then choose one of these:**
+At the end it says **Done** and shows the new world's name, for example `my-world-3f9a`. **Double-click `play.bat`:** your world is on the start screen.
 
-**A. Start from nothing.** The Creator asks you a few questions (genre, the hero, the place) and writes a small world for you:
-```
-python create_session.py --new --name my-first-world
-```
-
-**B. Start from your own world notes.** Make a folder of text or Markdown pages: one page per place, person, faction or legend. Link them like `[the old mill](old-mill.md)` or `[[The Old Mill]]`. Then:
-```
-python create_session.py --wiki C:/path/to/my/notes --name my-world
-```
-The Creator reads everything, asks you about what's missing (when the story starts, where the hero begins), and fills the gaps you allow it to. It never changes your folder: it works on a copy. A page section called `## Secrets` stays hidden from the player.
-
-**C. Change only the look of a world you already made** (its colours, its style, or a special look for one character):
-```
-python create_session.py --style my-world-3f9a
-```
-
-**At the end, the Creator prints the world's id**, for example `my-first-world-3f9a`. Open the game window (section 3): your world is on the start screen. Or go straight in:
-```
-... --config=C:/Users/you/Documents/adm-launcher.json --world=my-first-world-3f9a
-```
-
-> Close `llama-server` before opening the game window: the game starts its own.
->
-> Want to make your own visual style by hand? See [game/themes/README.md](game/themes/README.md).
+> To design a visual style by hand, see [game/themes/README.md](game/themes/README.md).
 
 ---
 
-## 5. Play in the terminal instead (optional)
+## 5. When something goes wrong
 
-The original text-only version still works. With `llama-server` running (section 4):
-
-```
-python play.py --world my-first-world-3f9a    # a new game in a world
-python play.py --resume last                  # continue the last game
-python play.py --sessions                     # list worlds and saved games
-```
-
-Type what you do and press Enter. `/dm` questions work here too.
-
----
-
-## 6. When something goes wrong
+The `.bat` windows stay open when something fails, so you can read the message. Most messages say what to do.
 
 | What you see | What to do |
 |---|---|
-| "No --config=<launcher.json> given." | Add `--config=` with the full path to your launcher file (section 3). |
-| It stays on "Starting the language model..." | Check the `llama_server` and `-m` paths in your launcher file. Make sure no other `llama-server` is already running (Task Manager). |
-| "The game service stopped unexpectedly" | Read `data/logs/service.log`. Usually a wrong `ADM_MODELS_DIR`, or the service needs rebuilding (section 2, step 2). |
-| The story has no voice | The Kokoro files are missing from `kokoro/` in your models folder, or voices are off in Settings. |
+| The setup didn't finish | Run `play.bat` again: it picks up where it stopped. |
+| "game does not exist", or Godot opens its project list | You ran Godot by hand from another folder. Use `play.bat` instead: it always finds the game. |
+| Setup says "Python is not installed" | Install Python 3.12 from python.org with **"Add python.exe to PATH"** ticked (or install uv), close the window, and run `play.bat` again. |
+| Setup fails while "Installing the game service's packages" | Usually no internet, or an antivirus blocking the download. Run `play.bat` again. |
+| It stays on "Starting the language model..." | Another `llama-server` may already be running: close it in Task Manager. Also check the models folder (section 1) and run `play.bat --setup`. |
+| "The game service stopped unexpectedly" | Read `data\logs\service.log`. Usually a file is missing from the models folder. |
+| The story has no voice | The `kokoro` folder is missing from your models folder, or voices are off in Settings. |
 | It's very slow | Another program may be using the graphics card. Close other games and AI tools. |
+| `creator.sh` says the project is inside WSL's own disk | Move the project to a Windows drive, for example `/mnt/c/Users/you/ai-dungeon-master`. |
+| `play.bat` in WSL does nothing | Run it from Windows (double-click), or with `cmd.exe /c play.bat` from the project folder. |
 
-Logs are in `data/logs/` (`service.log`, `llama-server.log`).
+Logs are in `data\logs\`: `service.log`, and `llama-server.log` (or `llama-server-creator.log` when the Creator is running).
+
+---
+
+## 6. For developers: the commands behind the scripts
+
+The launchers run the PowerShell scripts in `scripts\`. These are the steps they do for you:
+
+- **The setup** (`scripts\setup.ps1`). `play.bat` and `creator.bat` run it through `scripts\first-run.ps1` when this PC isn't set up yet, or with `--setup`. It:
+  - makes `.venv` (`uv venv --python 3.12`, or `py -3.12 -m venv`);
+  - installs `build\requirements-service.txt`;
+  - builds the service: `python -m PyInstaller build\service.spec --noconfirm --distpath build\dist --workpath build\work`;
+  - writes `launcher.json` (see `game\launcher.example.json`);
+  - offers the desktop shortcuts.
+
+  Run directly, `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -SkipBuild` only rewrites `launcher.json`.
+- **`play.bat`** (`scripts\play.ps1`) runs `Godot --path <project>\game -- --config=<project>\launcher.json`, plus anything you add after `play.bat`.
+- **`creator.bat`** (`scripts\creator.ps1`)
+  - sets the `env` values from `launcher.json`;
+  - starts `llama-server` with its `llama_args` (hidden), unless one is already running;
+  - runs `.venv\Scripts\python poc\create_session.py` with your choice;
+  - stops `llama-server` at the end.
+
+  Anything after `creator.bat` goes straight to `create_session.py`, for example `creator.bat --new --name my-world`. `creator.sh` runs the same script through `powershell.exe`.
+- **The original text-only game:** with `llama-server` running and the same `env`, run `python poc\play.py --world <id>`, `--resume last`, or `--sessions`.
 
 ---
 
