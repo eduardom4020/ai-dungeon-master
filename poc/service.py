@@ -21,6 +21,10 @@ Client -> service (JSON text frames):
                                                             (regen) + voice_done, or voice_unavailable
     {"type": "stop_voice"}                                  stop voicing the current turn
     {"type": "notes", "text": "..."}                        the player's notes, saved with the session
+    {"type": "create", "mode": "new"|"wiki"|"style", "name", "wiki", "world"}
+                                                            the world Creator (phase 7, creator_remote.py):
+                                                            then "creator" messages, answered with
+    {"type": "creator_answer", "id", "value"}               ... and {"type": "creator_cancel"}
     {"type": "settings", "voice", "suggestions", "music_adaptation"}  the player's settings (phase 5):
                                                             voice off = no speech is made (saves CPU)
     {"type": "bye"}
@@ -100,6 +104,7 @@ import speaker_style  # noqa: E402
 import theme_schema  # noqa: E402
 import knowledge  # noqa: E402
 import suggestions  # noqa: E402
+import creator_remote  # noqa: E402
 import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
@@ -653,6 +658,23 @@ def serve(port: int, token: str, voice_enabled: bool):
             world, ref = campaign.start_session(world_id)
             game.open(world, ref)
 
+        creator = {"io": None}  # the world Creator running now, if any
+
+        def create(msg):
+            io = creator_remote.RemoteInterviewer(game.send)
+            creator["io"] = io
+            try:
+                creator_remote.run(str(msg.get("mode", "new")), io, name=str(msg.get("name", "")),
+                                   wiki=str(msg.get("wiki", "")), world=str(msg.get("world", "")))
+            except creator_remote.Cancelled:
+                game.send({"type": "creator", "kind": "cancelled"})
+            except BaseException as e:  # noqa: BLE001 -- also SystemExit ("no usable outline")
+                import traceback
+                traceback.print_exc()
+                game.send({"type": "creator", "kind": "error", "text": f"{type(e).__name__}: {e}"})
+            finally:
+                creator["io"] = None
+
         def resume(ref):
             if ref == "last":
                 ref = campaign.LAST_SESSION.read_text(encoding="utf-8").strip()
@@ -676,6 +698,12 @@ def serve(port: int, token: str, voice_enabled: bool):
                 job(game.play, msg["text"])
             elif kind == "voice_message":
                 game.voice_message(int(msg["msg"]))
+            elif kind == "create":
+                job(create, msg)
+            elif kind == "creator_answer" and creator["io"] is not None:
+                creator["io"].answer(msg.get("id"), msg.get("value"))
+            elif kind == "creator_cancel" and creator["io"] is not None:
+                creator["io"].cancel()
             elif kind == "notes":
                 game.save_notes(msg.get("text", ""))
             elif kind == "settings":

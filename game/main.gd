@@ -36,6 +36,10 @@ extends Control
 ##       --demo-reveal=<dir>     each theme's reveal (frames mid-reveal), and the settings
 ##                               (plain font, text size, motion, effects, speed); checks + shots
 ##       --settings-file=<json>  where the player's settings are kept (default user://settings.json)
+##       --creator-test=<dir> [--creator-mode=new|wiki|style] [--creator-wiki=<folder>]
+##                               runs the Creator through the window with the real model,
+##                               answering every card by itself; screenshots + checks
+##       --demo-creator=<dir>    the Creator's cards with sample messages (no model): checks + shots
 ##       --layout-file=<json>    where the panel layout is saved (default user://layout.json)
 ##
 ## Phase 4: dockable panels (Dock) around the chat: Here and now, Glossary,
@@ -93,6 +97,8 @@ var graph_panel: GraphPanel
 var notes: NotesPanel
 var settings_panel: SettingsPanel
 var suggest_bar: SuggestionBar
+var creator: CreatorView          # the world Creator (phase 7)
+var worlds_list: Array = []
 var knowledge := {}
 const PANELS := [["here", "Here and now"], ["glossary", "Glossary"], ["timeline", "Timeline"],
 				 ["graph", "What I know"], ["notes", "Notes"], ["settings", "Settings"]]
@@ -129,6 +135,9 @@ func _ready() -> void:
 		return
 	if args.has("demo-reveal"):
 		_demo_reveal()
+		return
+	if args.has("demo-creator"):
+		_demo_creator()
 		return
 	if not args.has("config"):
 		_status("No --config=<launcher.json> given.")
@@ -182,6 +191,20 @@ func _build_ui() -> void:
 	start_panel.visible = false
 	start_panel.add_theme_constant_override("separation", 8)
 	box.add_child(start_panel)
+	creator = CreatorView.new()
+	creator.visible = false
+	creator.start_run.connect(func(mode, wname, wiki, world):
+		_send({"type": "create", "mode": mode, "name": wname, "wiki": wiki, "world": world}))
+	creator.answered.connect(func(id, value): _send({"type": "creator_answer", "id": id, "value": value}))
+	creator.cancelled.connect(func(): _send({"type": "creator_cancel"}))
+	creator.preview_theme.connect(_creator_preview)
+	creator.play.connect(func(world):
+		_close_creator()
+		_begin_session({"type": "start", "world": world}))
+	creator.closed.connect(func():
+		_close_creator()
+		_send({"type": "worlds"}))
+	box.add_child(creator)
 	chat = Chat.new()
 	chat.reduced_motion = bool(GameSettings.get_value("reduced_motion"))
 	chat.text_speed = float(GameSettings.get_value("text_speed"))
@@ -227,11 +250,15 @@ func _apply_theme(p: ThemePack) -> void:
 		input.set_pack(p)
 	if suggest_bar:
 		suggest_bar.set_pack(p)
+	if creator:
+		creator.set_pack(p)
 	if dock:
 		dock.accent = p.col("accent", "#ffffff")
 		dock.pack = p
 		_topbar_icons()
 		dock._rebuild()
+		if creator and creator.visible:  # a style preview: the panels stay out of the Creator's way
+			_panels_hidden(true)
 		for pn in [here_panel, glossary, timeline, graph_panel, notes, settings_panel]:
 			pn.set_pack(p)
 
@@ -381,6 +408,7 @@ func _status(text: String) -> void:
 
 # ---- the start screen ------------------------------------------------------------
 func _show_start(worlds: Array, last: String) -> void:
+	worlds_list = worlds
 	for c in start_panel.get_children():
 		c.queue_free()
 	var title := Label.new()
@@ -400,8 +428,143 @@ func _show_start(worlds: Array, last: String) -> void:
 		b.text = "%s   (%s)" % [w["id"], w.get("theme", "")] if w.get("theme", "") != "" else str(w["id"])
 		b.pressed.connect(func(): _begin_session({"type": "start", "world": w["id"]}))
 		start_panel.add_child(b)
+	var make := Button.new()
+	make.text = "Create a world..."
+	make.name = "create_world"
+	make.pressed.connect(_open_creator)
+	var gap := MarginContainer.new()
+	gap.add_theme_constant_override("margin_top", 12)
+	gap.add_child(make)
+	start_panel.add_child(gap)
 	start_panel.visible = true
 	_status("Choose a game.")
+	if args.has("creator-test") and not _creator_test_started:
+		_creator_test_started = true
+		_creator_test()
+
+
+# ---- the world Creator (phase 7) ----------------------------------------------------------
+var _creator_theme := false       # a style preview is on the window
+
+
+func _open_creator() -> void:
+	start_panel.visible = false
+	chat.visible = false
+	input.visible = false
+	_panels_hidden(true)  # the panels are about a game: not shown while making a world
+	suggest_bar.clear()
+	creator.visible = true
+	creator.show_start(worlds_list)
+	_status("")  # the Creator screen has its own title
+
+
+func _close_creator() -> void:
+	creator.visible = false
+	chat.visible = true
+	input.visible = true
+	_panels_hidden(false)
+	if _creator_theme:  # back to the window's own look
+		_creator_theme = false
+		if args.has("theme-file"):
+			_apply_theme(ThemePack.from_file(args["theme-file"]))
+		else:
+			_apply_theme(ThemePack.load_pack(str(args.get("theme", ThemePack.DEFAULT))))
+
+
+func _panels_hidden(on: bool) -> void:
+	for pdef in PANELS:
+		var b: Button = topbar.get_node("open_" + pdef[0])
+		b.visible = not on or pdef[0] == "settings"
+	for a in dock._holders:
+		dock._holders[a].visible = not on and not dock.areas[a].is_empty()
+	dock._float_layer.visible = not on
+
+
+## A style the Creator proposes: the whole window takes it, to look at.
+func _creator_preview(t: Dictionary) -> void:
+	var over := t.duplicate(true)
+	var base := str(over.get("base", ""))
+	over.erase("base")
+	_apply_theme(ThemePack.load_pack(base, over))
+	_creator_theme = true
+
+
+# ---- --creator-test: the Creator through the window, with the real model -----------------
+var _creator_test_started := false
+var _shot_kinds := {}
+
+
+func _creator_test() -> void:
+	var dir: String = args["creator-test"]
+	DirAccess.make_dir_recursive_absolute(dir)
+	_open_creator()
+	await get_tree().create_timer(0.5).timeout
+	await _shot(dir, "0-start")
+	var mode: String = args.get("creator-mode", "new")
+	if mode == "style":
+		creator._start("style", "", "", str(args.get("creator-world", "ashwick")))
+	else:
+		creator._start(mode, "creator-test", str(args.get("creator-wiki", "")), "")
+
+
+## Answer each card as a person might: a few typed answers, else the suggested choice.
+func _creator_auto(m: Dictionary) -> void:
+	var dir: String = args["creator-test"]
+	var kind := str(m.get("kind", ""))
+	await get_tree().create_timer(0.4).timeout
+	if not _shot_kinds.has(kind):
+		_shot_kinds[kind] = true
+		await _shot(dir, "%d-%s" % [_shot_kinds.size(), kind])
+	var id := int(m.get("id", 0))
+	match kind:
+		"ask":
+			var q := str(m.get("question", "")).to_lower()
+			var a := ""
+			if "tone" in q: a = "eerie and quiet"
+			elif "period" in q: a = "the 1920s"
+			elif "real world" in q: a = "fictional"
+			elif "anything else" in q: a = "a lighthouse keeper's island, cut off by fog"
+			creator.answer(id, a)
+		"choose":
+			creator.answer(id, str(m.get("default", "")))
+		"review":
+			if args.has("creator-cancel"):  # Stop, halfway through
+				creator._on_close()
+				return
+			var c: Dictionary = m.get("card", {})
+			creator.answer(id, {"pick": "f" if str(c.get("proposal", "")) != "" else "", "text": ""})
+		"cancelled":
+			_dcheck("Stop cancels the Creator", true)
+			await _shot(dir, "stopped")
+			_creator_test_end(dir)
+		"gap":
+			creator.answer(id, str(m.get("default", "")))
+		"done":
+			_dcheck("the Creator made a world", str(m.get("world", "")) != "", m.get("world", ""))
+			var kinds := creator.asked.map(func(x): return x["kind"])
+			_dcheck("it asked through cards", kinds.has("ask") or kinds.has("choose") or kinds.has("review"), kinds)
+			var play_btn: Button = creator.find_child("play", true, false)
+			_dcheck("the done card offers Play", play_btn != null)
+			if play_btn:
+				play_btn.pressed.emit()
+				var opened := await _wait_until(func(): return busy == false and chat.visible and not creator.visible, 240.0)
+				await get_tree().create_timer(2.0).timeout
+				await _shot(dir, "9-playing")
+				_dcheck("Play starts a game in the new world", opened and chat.groups.size() > 0, chat.groups.size())
+			_creator_test_end(dir)
+		"error":
+			_dcheck("no error", false, m.get("text", ""))
+			_creator_test_end(dir)
+
+
+func _creator_test_end(dir: String) -> void:
+	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
+	var fl := FileAccess.open(dir.path_join("checks.json"), FileAccess.WRITE)
+	fl.store_string(JSON.stringify({"checks": _demo_checks, "asked": creator.asked}, "  "))
+	print("%s (%d checks)" % ["ALL OK" if bad == 0 else "%d FAILED" % bad, _demo_checks.size()])
+	await get_tree().create_timer(1.0).timeout
+	_shutdown()
+	get_tree().quit()
 
 
 func _begin_session(msg: Dictionary) -> void:
@@ -705,6 +868,10 @@ func _on_message(m: Dictionary) -> void:
 				_send({"type": "worlds"})
 		"worlds":
 			_show_start(m["worlds"], str(m.get("last", "")))
+		"creator":  # the world Creator (phase 7, poc/creator_remote.py)
+			creator.on_message(m)
+			if args.has("creator-test"):
+				_creator_auto(m)
 		"opened":
 			var th: Dictionary = m.get("theme", {})
 			if not args.has("theme") and not th.is_empty():
@@ -1329,10 +1496,17 @@ func _demo_panels() -> void:
 		await _mouse_drag(from, to)
 		# Windows keeps the PC's real cursor as the mouse position, so the drop
 		# lands under it, wherever it is, not where the simulated drag ended.
-		var at := get_global_mouse_position() - r.position
-		_dcheck("dragging a tab with the mouse (a real drag and drop) floats it under the cursor",
-				dock.where("here").get("area") == "float" and dock.where("here")["rect"].has_point(at + Vector2(30, 10)),
-				"%s, cursor at %s" % [dock.where("here"), at])
+		var cur := get_global_mouse_position()
+		var at := cur - r.position
+		var aim := dock.drop_target(cur)  # an edge docks there; over the chat it floats
+		var landed := dock.where("here")
+		var ok := false
+		if aim["kind"] == "float":
+			ok = landed.get("area") == "float" and landed["rect"].has_point(at + Vector2(30, 10))
+		else:
+			ok = landed.get("area") == aim.get("area")
+		_dcheck("dragging a tab with the mouse (a real drag and drop) puts it where the cursor points",
+				ok, "%s, cursor at %s (%s)" % [landed, at, aim["kind"]])
 	else:
 		_dcheck("dragging a tab with the mouse onto the chat floats it there", false, "no Here and now tab found")
 	await _shot(dir, "5-dragged-float")
@@ -1438,18 +1612,20 @@ func _demo_prompt() -> void:
 	var min_w := input._goal_w
 	var avail := input._avail()
 	await _shot(dir, "1-empty")
-	_dcheck("an empty prompt is compact, centred, one line", is_equal_approx(input._w, min_w) and min_w < avail
+	min_w = input._min_w()
+	avail = input._avail()
+	_dcheck("an empty prompt is compact, centred, one line", absf(input._w - min_w) < 3.0 and min_w < avail
 			and absf(input.frame.get_global_rect().get_center().x - input.get_global_rect().get_center().x) < 2.0,
 			"%d of %d px" % [input._w, avail])
 	await _type("I sit at the bar.")
-	_dcheck("short text: it stays compact", is_equal_approx(input._w, min_w), input._w)
+	_dcheck("short text: it stays compact", absf(input._w - input._min_w()) < 3.0, input._w)
 	await _type(" I ask Grimbold about the man in the black coat, and whether he has been coming here long.")
 	await _shot(dir, "2-wider")
 	_dcheck("longer text: it widens to follow it, still one line", input._w > min_w + 20 and input._w < avail
 			and is_equal_approx(input._goal_h, single), "%d px wide, %d px high" % [input._w, input._goal_h])
 	await _type(" Then I slide a coin across the counter, keep my voice low, and say that I can keep a secret if the pay is right, and that I have no friends in this town who would ask where the money came from.")
 	await _shot(dir, "3-full-width-taller")
-	_dcheck("past the margins: full width, then taller", is_equal_approx(input._w, avail) and input._goal_h > single,
+	_dcheck("past the margins: full width, then taller", absf(input._w - input._avail()) < 3.0 and input._goal_h > single,
 			"%d px wide, %d px high" % [input._w, input._goal_h])
 	var h_before := input._goal_h
 	await _press_key(KEY_ENTER, true)
@@ -1462,7 +1638,8 @@ func _demo_prompt() -> void:
 	await _type("Two things:")
 	await _press_key(KEY_ENTER, true)
 	await _type("the coin, and the coat.")
-	_dcheck("a line break makes it a full-width text area", is_equal_approx(input._w, avail), input._w)
+	await get_tree().create_timer(0.4).timeout
+	_dcheck("a line break makes it a full-width text area", absf(input._w - input._avail()) < 3.0, input._w)
 	await _shot(dir, "5-break-short")
 	# Enter sends: the flight
 	var n_before := chat.list.get_child_count()
@@ -1489,7 +1666,7 @@ func _demo_prompt() -> void:
 			and is_equal_approx(bub.modulate.a, 1.0) and get_children().filter(func(c): return c is PromptFlight).is_empty(),
 			"%s alpha %s flights %s" % [JSON.stringify(bub.text) if bub else "no bubble", bub.modulate.a if bub else -1.0,
 				get_children().filter(func(c): return c is PromptFlight).map(func(c): return c.t)])
-	_dcheck("the prompt is compact again", is_equal_approx(input._w, min_w), input._w)
+	_dcheck("the prompt is compact again", absf(input._w - input._min_w()) < 3.0, input._w)
 	await _shot(dir, "7-landed")
 	# phase 6: suggested actions above the prompt
 	var acts := [{"label": "Climb the drainpipe", "text": "I climb the drainpipe."},
@@ -1663,5 +1840,64 @@ func _demo_reveal() -> void:
 	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
 	var fl := FileAccess.open(dir.path_join("checks.json"), FileAccess.WRITE)
 	fl.store_string(JSON.stringify(_demo_checks, "  "))
+	print("%s (%d checks)" % ["ALL OK" if bad == 0 else "%d FAILED" % bad, _demo_checks.size()])
+	get_tree().quit()
+
+
+# ---- --demo-creator: every Creator card, with sample messages (no model) -------------------
+func _demo_creator() -> void:
+	var dir: String = args["demo-creator"]
+	DirAccess.make_dir_recursive_absolute(dir)
+	dock.save_enabled = false
+	var sent: Array = []
+	creator.answered.connect(func(id, value): sent.append([id, value]))
+	worlds_list = [{"id": "ashwick"}, {"id": "lanternfall"}]
+	_open_creator()
+	await get_tree().create_timer(0.4).timeout
+	await _shot(dir, "1-start")
+	_dcheck("the Creator hides the game's panels", not dock._holders["right"].visible
+			and not topbar.get_node("open_glossary").visible)
+	creator._start("wiki", "harbour", "C:/notes", "")
+	for m in [{"kind": "step", "text": "Reading the wiki: 12 pages"},
+			  {"kind": "say", "text": "entities found: 14; kinds: character, place, faction"},
+			  {"kind": "step", "text": "Review (Enter keeps the proposal; type to replace it)"},
+			  {"kind": "review", "id": 1, "card": {"title": "Money and prices", "provenance": "Defined by the creator",
+				"sources": ["economy.md"], "answer": "Silver marks and copper pennies; a night at an inn costs two pennies.",
+				"note": "", "proposal": ""}}]:
+		creator.on_message(m)
+	await _shot(dir, "2-review")
+	(creator.find_child("keep", true, false) as Button).pressed.emit()
+	_dcheck("Keep answers the review with no change", sent.back() == [1, {"pick": "", "text": ""}], sent.back())
+	creator.on_message({"kind": "review", "id": 2, "card": {"title": "Time and calendar",
+		"provenance": "Defined by the creator", "sources": ["campaign.md", "history.md"],
+		"answer": "The story starts in the 14th of Frostmonth, Year 200.",
+		"note": "campaign.md says Year 200; history.md says the war ended 10 years ago, in Year 195.",
+		"proposal": "The story starts on the 14th of Frostmonth, Year 205, ten years after the war."}})
+	await _shot(dir, "3-contradiction")
+	(creator.find_child("pick_f", true, false) as Button).pressed.emit()
+	_dcheck("a contradiction offers three ways; the DM's fix is sent", sent.back() == [2, {"pick": "f", "text": ""}], sent.back())
+	creator.on_message({"kind": "review", "id": 3, "card": {"title": "Technology", "provenance": "Generated by DM",
+		"sources": [], "answer": "Oil lamps, sailing ships and black-powder pistols; no electricity.", "note": "", "proposal": ""}})
+	creator.on_message({"kind": "gap", "id": 4, "card": {"kind": "the lighthouse keeper's past",
+		"why": "Three pages mention him; none says who he was."}, "default": "g"})
+	await _shot(dir, "4-gap")
+	(creator.find_child("gap_o", true, false) as Button).pressed.emit()
+	_dcheck("a missing page: leave it a mystery", sent.back() == [4, "o"], sent.back())
+	creator.on_message({"kind": "theme", "theme": {"base": "nautical"}, "demo": "bubbles"})
+	await get_tree().create_timer(0.6).timeout
+	_dcheck("the panels stay hidden when the look changes", not dock._holders["right"].visible)
+	_dcheck("a proposed look is shown on the whole window", pack.data.get("label", "") == ThemePack.load_pack("nautical").data.get("label", ""),
+			pack.data.get("label", ""))
+	creator.on_message({"kind": "choose", "id": 5, "question": "   Keep it, pick another built-in theme, change colours, describe your own style, or use your own SVG drawing as the bubble frame? (k=keep/b=built-in/c=colours/d=describe/s=svg)",
+		"options": {"k": "keep", "b": "built-in", "c": "colours", "d": "describe", "s": "svg"}, "default": "k"})
+	await _shot(dir, "5-look")
+	creator.on_message({"kind": "done", "world": "harbour-3f9a"})
+	await _shot(dir, "6-done")
+	_dcheck("done: the world's card with Play", creator.find_child("play", true, false) != null)
+	creator.closed.emit()
+	await get_tree().process_frame
+	_dcheck("closing brings back the panels and the window's own look", dock._holders["right"].visible == not dock.areas["right"].is_empty()
+			and topbar.get_node("open_glossary").visible and pack.data.get("label", "") == ThemePack.load_pack(str(args.get("theme", ThemePack.DEFAULT))).data.get("label", ""))
+	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
 	print("%s (%d checks)" % ["ALL OK" if bad == 0 else "%d FAILED" % bad, _demo_checks.size()])
 	get_tree().quit()

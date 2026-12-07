@@ -175,6 +175,17 @@ def preview(theme: dict, demo: str = "bubbles") -> str:
     return str(shot) if shot.exists() else ""
 
 
+def _show(io, theme: dict, demo: str) -> None:
+    """Let the Creator see a style: in the game window, live (the remote
+    Interviewer's show_theme); in the terminal, a screenshot (ADM_GODOT)."""
+    if hasattr(io, "show_theme"):
+        io.show_theme(theme, demo)
+        return
+    shot = preview(theme, demo)
+    if shot:
+        io.say(f"   preview: {shot}")
+
+
 def _read_wiki_theme(wiki_dir: Path) -> dict:
     path = Path(wiki_dir) / "theme.json"
     try:
@@ -311,9 +322,7 @@ def _review(theme: dict, io, wiki_dir=None) -> dict:
         assets = ui_theme._inline_assets(clean, wiki_dir)
         if assets:
             shown["assets"] = {**clean.get("assets", {}), **assets}
-    shot = preview(shown)
-    if shot:
-        io.say(f"   preview: {shot}")
+    _show(io, shown, "bubbles")
     return clean
 
 
@@ -329,6 +338,8 @@ def _choose_look(camp, io, summary: str = "") -> dict:
     wiki_dir = Path(camp.wiki_dir)
     io.say("\n== The look of the game")
     r = ui_theme.resolve(camp)
+    if hasattr(io, "show_theme"):  # the game window shows the proposed look at once (no cost there)
+        io.show_theme({"base": r.get("name") or "", **(r.get("overrides") or {})}, "bubbles")
     if (wiki_dir / "theme.json").exists():
         io.say(f"   the wiki brings its own style: {r['label']} ({r['source']})")
     else:
@@ -476,9 +487,7 @@ def choose_characters(camp, io, summary: str = "") -> None:
         assets = ui_theme._inline_assets(shown, wiki_dir)
         if assets:
             shown["assets"] = {**shown.get("assets", {}), **assets}
-        shot = preview(shown, "speakers")
-        if shot:
-            io.say(f"   preview: {shot}")
+        _show(io, shown, "speakers")
         if io.choose("   Save this look?", {"s": "save", "a": "again"}, "s") == "s":
             current.setdefault(section, {})[name] = style
             (wiki_dir / "theme.json").write_text(json.dumps(current, indent=1, ensure_ascii=False), encoding="utf-8")

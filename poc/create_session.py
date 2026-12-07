@@ -73,6 +73,43 @@ class Interviewer:
                 return reply
         return default
 
+    # ---- the Creator's steps (milestone 1, phase 7): the game window shows
+    # each as a card (creator_remote.RemoteInterviewer); here, plain text.
+    def review(self, c: dict) -> None:
+        """One core entity: keep it, take the DM's fix for a contradiction,
+        leave it unexplained, or write your own. Changes c in place."""
+        self.say(f"\n[{c['title']}]  ({c['provenance']}{'; sources: ' + ', '.join(c['sources']) if c['sources'] else ''})")
+        self.say(f"   {c['answer']}")
+        if c.get("note"):
+            self.say(f"   ! {c['note']}")
+        pick = ""
+        if c.get("proposal"):
+            self.say(f"   DM's proposed fix: {c['proposal']}")
+            pick = self.choose("   Keep the wiki's version, use the DM's fix, or leave it unexplained?",
+                               {"k": "keep", "f": "use fix", "o": "unexplained"}, "f")
+        edited = self.ask("   Your version (Enter to keep):", "")
+        apply_review(c, pick, edited)
+
+    def gap(self, g: dict, default: str) -> str:
+        """A missing page: "g" generate it, "o" leave it a mystery, "s" skip."""
+        self.say(f"\n[Missing: {g['kind']}] {g['why']}")
+        return self.choose("   Generate a short page, leave it ominous, or skip?",
+                           {"g": "generate", "o": "ominous", "s": "skip"}, default)
+
+    def done(self, world_id: str) -> None:
+        self.say(f"\n   WORLD ID: {world_id}")
+        self.say(f"   play it:  python play.py --world {world_id}")
+
+
+def apply_review(c: dict, pick: str, edited: str) -> None:
+    """The Creator's answer on one core entity (Interviewer.review)."""
+    if pick == "f" and c.get("proposal"):
+        c.update(answer=c["proposal"], short=c.get("proposal_short", ""), provenance=sd.GENERATED)
+    elif pick == "o":
+        c["note"] = (c.get("note", "") + " Left unexplained on purpose.").strip()
+    if edited:
+        c.update(answer=edited, short=edited[:120], provenance=sd.CREATOR, sources=["creator"])
+
 
 def new_world_id(name: str) -> str:
     """A short, typeable id that never overwrites an earlier world."""
@@ -132,21 +169,7 @@ def develop(name: str, source_wiki: Path, io: Interviewer, quick: bool = False) 
     # ---- the Creator's review ------------------------------------------------
     io.say("\n== Review (Enter keeps the proposal; type to replace it)")
     for key, c in canon.items():
-        io.say(f"\n[{c['title']}]  ({c['provenance']}{'; sources: ' + ', '.join(c['sources']) if c['sources'] else ''})")
-        io.say(f"   {c['answer']}")
-        if c.get("note"):
-            io.say(f"   ! {c['note']}")
-        if c.get("proposal"):
-            io.say(f"   DM's proposed fix: {c['proposal']}")
-            pick = io.choose("   Keep the wiki's version, use the DM's fix, or leave it unexplained?",
-                             {"k": "keep", "f": "use fix", "o": "unexplained"}, "f")
-            if pick == "f":
-                c.update(answer=c["proposal"], short=c.get("proposal_short", ""), provenance=sd.GENERATED)
-            elif pick == "o":
-                c["note"] = (c["note"] + " Left unexplained on purpose.").strip()
-        edited = io.ask("   Your version (Enter to keep):", "")
-        if edited:
-            c.update(answer=edited, short=edited[:120], provenance=sd.CREATOR, sources=["creator"])
+        io.review(c)
 
     places = {s: e for s, e in entities.items() if e["type"] == "place"}
     start = _pick_start(canon["premise"], places, camp, entities)
@@ -163,9 +186,7 @@ def develop(name: str, source_wiki: Path, io: Interviewer, quick: bool = False) 
 
     ominous = []
     for g in gaps:
-        io.say(f"\n[Missing: {g['kind']}] {g['why']}")
-        pick = io.choose("   Generate a short page, leave it ominous, or skip?",
-                         {"g": "generate", "o": "ominous", "s": "skip"}, "g" if g["action"] == "generate" else "o")
+        pick = io.gap(g, "g" if g["action"] == "generate" else "o")
         if pick == "g":
             body = sd.gap_page(g, summary)
             slug = sd.slugify(g["kind"])
@@ -201,8 +222,7 @@ def develop(name: str, source_wiki: Path, io: Interviewer, quick: bool = False) 
 
 
 def say_world_id(io, world_id: str):
-    io.say(f"\n   WORLD ID: {world_id}")
-    io.say(f"   play it:  python play.py --world {world_id}")
+    io.done(world_id)
 
 
 def _pick_start(premise: dict, places: dict, camp, entities: dict = None) -> str:

@@ -622,7 +622,13 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
    - eval: no suggestions in 32 of 32 role-play runs, suggestions in 32 of 32 action runs, no outcomes among 93 suggestions.
 
    **Suggested actions:** the challenge flag in the router, the post-narration suggestion call, the settings switch. Eval: no suggestions on dialogue turns, and no suggestion is ever an outcome.
-7. **Creator in Godot:** the import, review, gaps and done screens.
+7. **Status (6 Dec 2026): built and tested.** See `creator-report-2026-12-06.md`:
+   - "Create a world..." on the start screen: a new world from four questions, a world from a notes folder, or a new look for a world;
+   - every question is a card: review cards with provenance badges, contradictions side by side, missing pages;
+   - live style previews, Stop at any point, and Play it now at the end;
+   - the same Creator code as the command line, through a remote Interviewer.
+
+   **Creator in Godot:** the import, review, gaps and done screens.
 8. **Sound library:** the sound plan, generation, preview, then the session top-up.
 9. **Live mix:** buses, interactive music, triggers, sound cues, focus state, delivery-driven accents.
    - **Narrator voice (beta):** Kokoro on onnxruntime, the one-sentence-ahead queue, reveal timing, the voice bus and settings, the pronunciation list in the Creator.

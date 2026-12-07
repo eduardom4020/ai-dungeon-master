@@ -11,8 +11,8 @@ You play in a game window (made with Godot):
 
 | Launcher | What it does |
 |---|---|
-| `play.bat` | **Play** in the game window. The first time, it sets things up (it asks where three things are) and can put two shortcuts on your desktop. |
-| `creator.bat`, or `./creator.sh` from a shell | **Make your own world** |
+| `play.bat` | **Play** in the game window, and **make your own worlds** there too (**Create a world...** on the start screen). The first time, it sets things up (it asks where three things are) and can put two shortcuts on your desktop. |
+| `creator.bat`, or `./creator.sh` from a shell | The same world Creator, in a text window instead |
 
 **Contents**
 - [1. What you need](#1-what-you-need)
@@ -118,22 +118,18 @@ Drag a panel by its title to move it: to the left, right or bottom edge, onto an
 
 ## 4. Make your own world
 
-The game window doesn't have the world Creator yet (it's the next part to be built). For now it runs in a text window.
+**In the game window:** open the game with `play.bat`, and click **Create a world...** at the bottom of the start screen. Type a name for the world if you like, then choose one of three:
+- **A new world, from a few questions.** No preparation needed. Answer four questions (the tone, the period, real or fictional world, anything else), or leave them empty to let the DM decide. The DM writes a small world in about a minute.
+- **A world from my own notes.** First, make a folder with one text or Markdown page per place, person, faction or legend. Link pages like `[the old mill](old-mill.md)` or `[[The Old Mill]]`, and put anything the player must not see under a heading called `## Secrets`. Then pick that folder.
+  - The Creator reads everything, then shows a card for each part of the world: the story, the calendar, money, technology and so on. Each card has a badge saying whose it is: **Yours** (from your notes), **Real world**, or **The DM's**. Keep it, or edit it.
+  - If two of your pages disagree, it shows both versions side by side: **Keep mine**, **Use the DM's fix**, or **Leave it unexplained**.
+  - For things your notes are missing, it asks: **Write it**, **Leave it a mystery**, or **Skip**.
+  - It never changes your folder: it works on a copy.
+- **Change the look of a world I already made.** Click the world, then keep its style, pick another, change its colours, describe your own, or give one character a look of their own.
 
-**Double-click `creator.bat`** (or the "AI Dungeon Master Creator" shortcut). From a shell, Git Bash or WSL, run `./creator.sh` in the project folder instead. It starts the AI by itself and shows a menu:
+While it works, the steps scroll by and each question appears as a card. When it proposes a style, **the whole window changes to show it**. At the end, click **Play it now**. **Stop** cancels at any point and keeps nothing of a world that wasn't finished.
 
-```
-  1  A new world, from a few questions (no preparation needed)
-  2  A world from my own notes (a folder of text or Markdown pages)
-  3  Change the look of a world I already made
-```
-
-Type the number and press **Enter**, then answer the questions:
-- **1, from a few questions.** Give the world a short name. The Creator asks about the genre, the hero and the place, then writes a small world for you.
-- **2, from your own notes.** First, make a folder with one text or Markdown page per place, person, faction or legend. Link pages like `[the old mill](old-mill.md)` or `[[The Old Mill]]`, and put anything the player must not see under a heading called `## Secrets`. Then paste the folder's path. The Creator reads everything, asks about what's missing (when the story starts, where the hero begins), and fills the gaps you allow it to. It never changes your folder: it works on a copy.
-- **3, change the look.** It lists your worlds. Type one's name, then pick a new style, colours, or a special look for one character.
-
-At the end it says **Done** and shows the new world's name, for example `my-world-3f9a`. **Double-click `play.bat`:** your world is on the start screen.
+**In a text window instead:** double-click `creator.bat` (or the "AI Dungeon Master Creator" shortcut), or run `./creator.sh` from Git Bash or WSL. A menu offers the same three choices, and you type the answers. At the end it shows the new world's name, for example `my-world-3f9a`, and the world is on the game's start screen.
 
 > To design a visual style by hand, see [game/themes/README.md](game/themes/README.md).
 
