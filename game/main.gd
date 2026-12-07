@@ -61,6 +61,7 @@ var ws := WebSocketPeer.new()
 var connected := false
 var next_connect_ms := 0
 var service_pid := 0
+var llm_pid := 0
 var busy := true                  # a turn (or the opening) is being played
 var current_turn := 0
 var history := 10
@@ -313,7 +314,8 @@ func _send_settings() -> void:
 	if connected:
 		_send({"type": "settings", "voice": bool(GameSettings.get_value("voice")),
 			   "suggestions": bool(GameSettings.get_value("suggestions")),
-			   "music_adaptation": bool(GameSettings.get_value("music_adaptation"))})
+			   "music_adaptation": bool(GameSettings.get_value("music_adaptation")),
+			   "session_sound": bool(GameSettings.get_value("session_sound"))})
 
 
 # ---- the panels (phase 4) --------------------------------------------------------
@@ -501,8 +503,8 @@ func _creator_test() -> void:
 	await get_tree().create_timer(0.5).timeout
 	await _shot(dir, "0-start")
 	var mode: String = args.get("creator-mode", "new")
-	if mode == "style":
-		creator._start("style", "", "", str(args.get("creator-world", "ashwick")))
+	if mode == "style" or mode == "sound":
+		creator._start(mode, "", "", str(args.get("creator-world", "ashwick")))
 	else:
 		creator._start(mode, "creator-test", str(args.get("creator-wiki", "")), "")
 
@@ -539,10 +541,91 @@ func _creator_auto(m: Dictionary) -> void:
 			_creator_test_end(dir)
 		"gap":
 			creator.answer(id, str(m.get("default", "")))
+		"sound":
+			if str(m.get("stage", "")) == "clip" and args.has("creator-cancel-sound") and int(m.get("done", 0)) >= 2:
+				creator._on_close()  # Stop, two clips in
+		"library":
+			var clips: Array = m.get("clips", [])
+			var made := clips.filter(func(c): return c.get("status") == "ok")
+			_dcheck("the library screen lists the planned clips", clips.size() >= 10, clips.size())
+			if not _shot_kinds.has("library-checked"):
+				_shot_kinds["library-checked"] = true
+				_dcheck("clips were made", made.size() > 0, "%d of %d" % [made.size(), clips.size()])
+				var played := await creator.preview(str(made[0]["id"])) if not made.is_empty() else false
+				_dcheck("a clip plays in the preview", played)
+				if args.has("creator-regen") and not made.is_empty():
+					creator.answer(id, {"regen": [str(made[0]["id"])]})
+					return
+			if args.has("creator-refs"):  # references, added from the library card's settings
+				var lcard: Control = creator._current
+				if not _shot_kinds.has("refs-asked"):
+					_shot_kinds["refs-asked"] = true
+					(lcard.find_child("music_settings", true, false) as Button).pressed.emit()
+					return
+				var listed: Array = m.get("references", [])
+				_dcheck("the references are kept with the world", listed.size() == 2, listed)
+				_dcheck("after the references, every piece is made", made.size() == clips.size(),
+						"%d of %d" % [made.size(), clips.size()])
+				await _shot(dir, "library-after-references")
+				(lcard.find_child("continue", true, false) as Button).pressed.emit()
+				return
+			if args.has("creator-settings"):  # the music settings, from the library card
+				var card: Control = creator._current
+				if not _shot_kinds.has("settings-asked"):
+					_shot_kinds["settings-asked"] = true
+					var sb: Button = card.find_child("music_settings", true, false)
+					_dcheck("the library card offers Music settings", sb != null)
+					if sb:
+						sb.pressed.emit()
+						return
+				else:
+					var with_takes := clips.filter(func(c): return c.get("takes", []).size() > 1)
+					_dcheck("after the new settings, music pieces come in 2 versions", with_takes.size() > 0, with_takes.size())
+					if not with_takes.is_empty():
+						var tb: Button = card.find_child("take_%s_2" % with_takes[0]["id"], true, false)
+						_dcheck("each version can be heard and picked", tb != null)
+						if tb:
+							tb.button_pressed = true
+							tb.pressed.emit()
+							await get_tree().create_timer(0.8).timeout
+						await _shot(dir, "library-versions")
+					var go: Button = card.find_child("continue", true, false)
+					go.pressed.emit()
+					return
+			creator.answer(id, {"done": true})
+		"music_settings":
+			var card: Control = creator._current
+			if args.has("creator-refs"):
+				var files: PackedStringArray = str(args["creator-refs"]).split(",")
+				_dcheck("the settings card offers references", card.find_child("add_reference", true, false) != null)
+				creator.clear_references()  # a fresh start: the world may keep some from an earlier run
+				creator.add_reference(files[0], "music", "inspired", "the slow foggy piano")
+				if files.size() > 1:
+					creator.add_reference(files[1], "sfx", "hint", "")
+				await get_tree().create_timer(0.3).timeout
+				var scroll: ScrollContainer = creator._scroll
+				scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+				await _shot(dir, "references-added")
+				(card.find_child("use_settings", true, false) as Button).pressed.emit()
+				return
+			var sl: HSlider = card.find_child("set_creativity", true, false)
+			var t2: Button = card.find_child("set_takes_2", true, false)
+			_dcheck("the music settings card shows sliders and choices", sl != null and t2 != null
+					and card.find_child("set_rhythm_waltz", true, false) != null)
+			if sl and t2:
+				sl.value = 0.85
+				(card.find_child("set_tone", true, false) as HSlider).value = 0.2
+				t2.button_pressed = true
+				t2.pressed.emit()
+				var inst: LineEdit = card.find_child("set_instruments", true, false)
+				inst.text = "add a solo cello"
+				inst.text_changed.emit(inst.text)
+				await _shot(dir, "music-settings-set")
+			(card.find_child("use_settings", true, false) as Button).pressed.emit()
 		"done":
 			_dcheck("the Creator made a world", str(m.get("world", "")) != "", m.get("world", ""))
 			var kinds := creator.asked.map(func(x): return x["kind"])
-			_dcheck("it asked through cards", kinds.has("ask") or kinds.has("choose") or kinds.has("review"), kinds)
+			_dcheck("it asked through cards", kinds.has("ask") or kinds.has("choose") or kinds.has("review") or kinds.has("library"), kinds)
 			var play_btn: Button = creator.find_child("play", true, false)
 			_dcheck("the done card offers Play", play_btn != null)
 			if play_btn:
@@ -768,15 +851,57 @@ func _set_env() -> void:
 func _start_llm() -> void:
 	_kill_leftovers()
 	_status("Starting the language model...")
-	var largs := PackedStringArray(cfg.get("llama_args", []))
-	largs.append_array(["--log-file", _log_dir().path_join("llama-server.log")])
-	var pid := OS.create_process(cfg["llama_server"], largs, false)
+	var pid := _spawn_llm()
 	if pid <= 0:
 		_status("Could not start llama-server (%s)." % cfg["llama_server"])
 		return
-	pids.append(pid)
-	_save_pids()
 	_check_health()
+
+
+func _spawn_llm() -> int:
+	var largs := PackedStringArray(cfg.get("llama_args", []))
+	largs.append_array(["--log-file", _log_dir().path_join("llama-server.log")])
+	var pid := OS.create_process(cfg["llama_server"], largs, false)
+	if pid > 0:
+		pids.append(pid)
+		_save_pids()
+		llm_pid = pid
+	return pid
+
+
+## The service asks to free the GPU for the audio models, then to take it back
+## (phase 8: one big model at a time on an 8 GB card). Godot owns the processes.
+func _llm_switch(m: Dictionary) -> void:
+	var ok := false
+	if str(m.get("action", "")) == "stop":
+		if llm_pid > 0 and OS.is_process_running(llm_pid):
+			OS.kill(llm_pid)
+			var t := 0.0
+			while OS.is_process_running(llm_pid) and t < 20.0:
+				await get_tree().create_timer(0.2).timeout
+				t += 0.2
+			await get_tree().create_timer(1.0).timeout  # the driver frees its memory
+		pids.erase(llm_pid)
+		_save_pids()
+		ok = llm_pid == 0 or not OS.is_process_running(llm_pid)
+		llm_pid = 0
+		_status("Making music and sounds (the story model is resting)...")
+	else:
+		if llm_pid == 0 or not OS.is_process_running(llm_pid):
+			_spawn_llm()
+		var probe := HTTPRequest.new()
+		add_child(probe)
+		var t0 := Time.get_ticks_msec()
+		while Time.get_ticks_msec() - t0 < 180000:
+			if probe.request(LLM_HEALTH) == OK:
+				var r: Array = await probe.request_completed
+				if int(r[1]) == 200:
+					ok = true
+					break
+			await get_tree().create_timer(0.5).timeout
+		probe.queue_free()
+		_status("Ready.")
+	_send({"type": "llm_done", "id": m.get("id"), "ok": ok})
 
 
 func _check_health() -> void:
@@ -868,6 +993,10 @@ func _on_message(m: Dictionary) -> void:
 				_send({"type": "worlds"})
 		"worlds":
 			_show_start(m["worlds"], str(m.get("last", "")))
+		"llm":  # free the GPU for the audio models, or take it back (phase 8)
+			_llm_switch(m)
+		"topup":  # the session's own sounds, before its first turn (phase 8)
+			_status(str(m.get("text", "")))
 		"creator":  # the world Creator (phase 7, poc/creator_remote.py)
 			creator.on_message(m)
 			if args.has("creator-test"):

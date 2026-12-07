@@ -36,6 +36,11 @@ var _scroll: ScrollContainer
 var _log: VBoxContainer
 var _current: Control = null   # the card waiting for an answer
 var _dialog: FileDialog
+var _progress: PanelContainer = null  # the sound library's progress card
+var _player: AudioStreamPlayer
+var _playing_id := ""
+var _streams := {}                     # clip id -> its file, for the previews
+const KIND_NAMES := {"music": "Music", "ambience": "Places (ambience)", "sfx": "Sounds", "stinger": "Stingers"}
 
 
 func _init() -> void:
@@ -112,6 +117,18 @@ func show_start(world_list: Array) -> void:
 		row.add_child(b)
 	styles.get_child(0).add_child(row)
 	_body.add_child(styles)
+	var sounds := _choice_card("Music and sounds for a world I already made",
+		"Makes the world's music, the sound of its places and its recurring sounds with the models on this PC. It takes a while; you can listen to each piece and make it again.", Callable())
+	var srow := HFlowContainer.new()
+	for w in worlds:
+		var b := Button.new()
+		b.text = str(w.get("id", ""))
+		b.focus_mode = Control.FOCUS_NONE
+		var id := str(w.get("id", ""))
+		b.pressed.connect(func(): _start("sound", "", "", id))
+		srow.add_child(b)
+	sounds.get_child(0).add_child(srow)
+	_body.add_child(sounds)
 
 
 func _pick_folder(name_edit: LineEdit) -> void:
@@ -158,6 +175,12 @@ func on_message(m: Dictionary) -> void:
 			_card_gap(m)
 		"theme":
 			_card_theme(m)
+		"sound":
+			_sound_progress(m)
+		"library":
+			_card_library(m)
+		"music_settings":
+			_card_music_settings(m)
 		"done":
 			_card_done(str(m.get("world", "")))
 		"error":
@@ -334,7 +357,9 @@ func _card_theme(m: Dictionary) -> void:
 
 func _card_done(world: String) -> void:
 	running = false
+	_stop_preview()
 	_close.text = "Close"
+	_close.disabled = false
 	var card := _card()
 	var box: VBoxContainer = card.get_child(0)
 	var t := _text("Your world is ready")
@@ -361,6 +386,7 @@ func _card_done(world: String) -> void:
 
 func _card_end(text: String, bad: bool) -> void:
 	running = false
+	_stop_preview()
 	_close.text = "Close"
 	var card := _card()
 	card.get_child(0).add_child(_text(text, false, bad))
@@ -380,8 +406,464 @@ func _on_close() -> void:
 	closed.emit()
 
 
+# ---- the sound library (phase 8) -------------------------------------------------------------
+## One card that follows the generation: a bar, the piece being made, the time left.
+func _sound_progress(m: Dictionary) -> void:
+	var stage := str(m.get("stage", ""))
+	if _progress == null or not is_instance_valid(_progress) or stage == "start":
+		_progress = _card()
+		_progress.name = "sound_progress"
+		var pbox: VBoxContainer = _progress.get_child(0)
+		var pbar := ProgressBar.new()
+		pbar.name = "bar"
+		pbar.custom_minimum_size = Vector2(0, 14)
+		pbar.show_percentage = false
+		pbox.add_child(pbar)
+		var pnow := _text("Getting ready...", false)
+		pnow.name = "now"
+		pbox.add_child(pnow)
+		var peta := _text("", true)
+		peta.name = "eta"
+		pbox.add_child(peta)
+		_progress.set_meta("t0", Time.get_ticks_msec())
+		_log.add_child(_progress)
+	var bar: ProgressBar = _progress.find_child("bar", true, false)
+	var now: Label = _progress.find_child("now", true, false)
+	var eta: Label = _progress.find_child("eta", true, false)
+	var done := int(m.get("done", 0))
+	var total := maxi(1, int(m.get("total", 1)))
+	bar.max_value = total
+	bar.value = done
+	match stage:
+		"start":
+			now.text = "%d pieces to make." % int(m.get("total", 0))
+		"loading":
+			now.text = "Loading the %s model..." % ("music" if str(m.get("worker", "")) == "music" else "sound")
+		"loaded":
+			now.text = "Model ready (%ss)." % str(m.get("s", ""))
+		"clip":
+			var rec: Dictionary = m.get("record", {})
+			now.text = "%d of %d: %s%s" % [done, total, str(rec.get("label", m.get("id", ""))).capitalize(),
+					"" if m.get("ok", false) else " (failed)"]
+		"skipped":
+			now.text = "%d of %d: skipped, %s" % [done, total, str(m.get("why", ""))]
+		"fatal":
+			now.text = "A model failed to start: %s" % str(m.get("error", ""))
+			now.add_theme_color_override("font_color", Color(0.85, 0.3, 0.25))
+		"done":
+			now.text = "Finished: %d pieces in %s." % [done, _mins(float(m.get("elapsed", 0)))]
+			eta.text = ""
+			return
+	var spent := (Time.get_ticks_msec() - int(_progress.get_meta("t0"))) / 1000.0
+	if done > 0 and done < total:
+		eta.text = "%s so far, about %s left" % [_mins(spent), _mins(spent / done * (total - done))]
+
+
+func _mins(sec: float) -> String:
+	return "%d s" % int(sec) if sec < 90 else "%d min" % int(round(sec / 60.0))
+
+
+## Every planned piece: listen, mark the ones to make again, or carry on.
+func _card_library(m: Dictionary) -> void:
+	var id := int(m["id"])
+	var card := _card()
+	card.name = "library"
+	var box: VBoxContainer = card.get_child(0)
+	var clips: Array = m.get("clips", [])
+	var made := clips.filter(func(c): return c.get("status") == "ok").size()
+	box.add_child(_text("The world's music and sounds: %d of %d made. Listen, and mark any to make again." % [made, clips.size()]))
+	var chosen := {}       # music piece -> the version picked (file name), sent with the answer
+	var current := {}      # piece -> the file ▶ plays
+	var style_row := HBoxContainer.new()
+	var style_l := _text("Music style: %s" % str(m.get("music_style", "")), true)
+	style_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	style_row.add_child(style_l)
+	var set_b := Button.new()
+	set_b.text = "Music settings..."
+	set_b.name = "music_settings"
+	set_b.tooltip_text = "Creativity, energy, tone, instruments...: the music is scored again and the pieces that change are made again."
+	set_b.focus_mode = Control.FOCUS_NONE
+	set_b.pressed.connect(func():
+		_stop_preview()
+		answer(id, {"settings": true, "choose": chosen}))
+	style_row.add_child(set_b)
+	box.add_child(style_row)
+	var marked := {}
+	var regen := Button.new()
+	var last_kind := ""
+	for c in clips:
+		var kind := str(c.get("kind", ""))
+		if kind != last_kind:
+			last_kind = kind
+			var h := _text(KIND_NAMES.get(kind, kind.capitalize()))
+			if pack:
+				h.add_theme_font_override("font", pack.fonts["title"])
+			box.add_child(h)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var cid := str(c.get("id", ""))
+		var path := str(c.get("file", ""))
+		current[cid] = path
+		var play := Button.new()
+		play.name = "play_" + cid
+		play.text = "▶"
+		play.tooltip_text = "Listen"
+		play.focus_mode = Control.FOCUS_NONE
+		play.disabled = path == ""
+		play.pressed.connect(func():
+			if _playing_id == cid:
+				_stop_preview()
+			else:
+				_play(cid, str(current[cid])))
+		row.add_child(play)
+		var name_l := _text(str(c.get("label", cid)).capitalize())
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_l.tooltip_text = str(c.get("prompt", ""))
+		name_l.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(name_l)
+		var takes: Array = c.get("takes", [])
+		if takes.size() > 1:  # versions to choose from: a click plays it and picks it
+			var vers := HBoxContainer.new()
+			vers.add_child(_text("Version", true))
+			var group := ButtonGroup.new()
+			for i in takes.size():
+				var tb := Button.new()
+				tb.text = str(i + 1)
+				tb.name = "take_%s_%d" % [cid, i + 1]
+				tb.toggle_mode = true
+				tb.button_group = group
+				tb.focus_mode = Control.FOCUS_NONE
+				tb.tooltip_text = "Listen to version %d and use it" % (i + 1)
+				tb.button_pressed = str(takes[i]).get_file() == path.get_file()
+				var tp := str(takes[i])
+				tb.pressed.connect(func():
+					current[cid] = tp
+					_streams[cid] = tp
+					chosen[cid] = tp.get_file()
+					_play(cid, tp))
+				vers.add_child(tb)
+			row.add_child(vers)
+		var st := str(c.get("status", "todo"))
+		if st != "ok":
+			row.add_child(_text("not made yet" if st == "todo" else "failed", true, st == "error"))
+		var again := CheckBox.new()
+		again.text = "Make again" if st == "ok" else "Make it"
+		again.focus_mode = Control.FOCUS_NONE
+		again.toggled.connect(func(on):
+			if on:
+				marked[cid] = true
+			else:
+				marked.erase(cid)
+			regen.disabled = marked.is_empty()
+			regen.text = ("Make the %d marked again" % marked.size()) if not marked.is_empty() else "Make the marked ones again")
+		row.add_child(again)
+		box.add_child(row)
+		if path != "":
+			_streams[cid] = path
+	var buttons := HBoxContainer.new()
+	regen.text = "Make the marked ones again"
+	regen.name = "regen"
+	regen.disabled = true
+	regen.focus_mode = Control.FOCUS_NONE
+	regen.pressed.connect(func():
+		_stop_preview()
+		answer(id, {"regen": marked.keys(), "choose": chosen}))
+	buttons.add_child(regen)
+	var go := Button.new()
+	go.text = "Continue"
+	go.name = "continue"
+	go.focus_mode = Control.FOCUS_NONE
+	go.pressed.connect(func():
+		_stop_preview()
+		answer(id, {"done": true, "choose": chosen}))
+	buttons.add_child(go)
+	box.add_child(buttons)
+	_show_card(card)
+
+
+## The music settings, in plain words: four sliders, a few choices, a wish list.
+## The service turns them into the Sound Designer's instructions and the music
+## model's tempo, key, metre, length and versions (poc/sound_plan.py).
+const SLIDERS := [
+	["creativity", "Creativity", "Safe and familiar", "Bold and surprising",
+		"How freely the Sound Designer picks instruments and ideas, and how loosely the sounds follow their description."],
+	["energy", "Energy", "Laid-back", "Driving", "The pace of the music: slower and gentler, or faster and more rhythmic."],
+	["tone", "Tone", "Dark", "Bright", "Minor keys and brooding colours, or major keys and warmth."],
+	["fullness", "Fullness", "A few instruments", "Full ensemble", "A sparse, intimate sound, or a rich, layered one."],
+]
+const CHOICES := [
+	["rhythm", "Rhythm", [["auto", "Let the music decide"], ["steady", "Steady (4 beats)"], ["waltz", "Waltz (3 beats)"], ["lilting", "Lilting (6/8)"]],
+		"The beat under the music."],
+	["length", "Length of each piece", [["short", "Short (20 s)"], ["medium", "Medium (30 s)"], ["long", "Long (60 s)"]],
+		"Longer pieces repeat less often, and take longer to make."],
+	["takes", "Versions to choose from", [[1, "1"], [2, "2"], [3, "3"]],
+		"Makes each music piece more than once, so you can pick your favourite in the list."],
+	["voices", "Voices", [["none", "None"], ["choir", "Wordless choir or humming"]],
+		"Music never has words; a choir can hum along."],
+]
+
+
+func _card_music_settings(m: Dictionary) -> void:
+	var id := int(m["id"])
+	var cur: Dictionary = m.get("settings", {}).duplicate()
+	var dflt: Dictionary = m.get("defaults", {})
+	var card := _card()
+	card.name = "music_settings_card"
+	var box: VBoxContainer = card.get_child(0)
+	var title := _text("Music settings")
+	if pack:
+		title.add_theme_font_override("font", pack.fonts["title"])
+	box.add_child(title)
+	box.add_child(_text("Shape the world's music. You can change these later from the music list; only the pieces that change are made again.", true))
+	var setters := []  # to put the defaults back
+	for s in SLIDERS:
+		var key: String = s[0]
+		box.add_child(_text(s[1]))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		var lo := _text(s[2], true)
+		lo.custom_minimum_size.x = 130
+		lo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(lo)
+		var sl := HSlider.new()
+		sl.name = "set_" + key
+		sl.min_value = 0.0
+		sl.max_value = 1.0
+		sl.step = 0.05
+		sl.value = float(cur.get(key, 0.5))
+		sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sl.focus_mode = Control.FOCUS_NONE
+		sl.value_changed.connect(func(v): cur[key] = v)
+		row.add_child(sl)
+		row.add_child(_text(s[3], true))
+		box.add_child(row)
+		var hint := _text(s[4], true)
+		hint.add_theme_font_size_override("font_size", maxi(10, (pack.size() if pack else 16) - 3))
+		box.add_child(hint)
+		setters.append(func(): sl.value = float(dflt.get(key, 0.5)))
+	for ch in CHOICES:
+		var key: String = ch[0]
+		box.add_child(_text(ch[1]))
+		var row := HFlowContainer.new()
+		var group := ButtonGroup.new()
+		var buttons := {}
+		for opt in ch[2]:
+			var b := Button.new()
+			b.text = opt[1]
+			b.name = "set_%s_%s" % [key, str(opt[0])]
+			b.toggle_mode = true
+			b.button_group = group
+			b.focus_mode = Control.FOCUS_NONE
+			b.button_pressed = str(cur.get(key, "")) == str(opt[0])
+			var val = opt[0]
+			b.pressed.connect(func(): cur[key] = val)
+			row.add_child(b)
+			buttons[str(opt[0])] = b
+		box.add_child(row)
+		var hint := _text(ch[3], true)
+		hint.add_theme_font_size_override("font_size", maxi(10, (pack.size() if pack else 16) - 3))
+		box.add_child(hint)
+		setters.append(func():
+			cur[key] = dflt.get(key)
+			if buttons.has(str(dflt.get(key))):
+				buttons[str(dflt.get(key))].button_pressed = true)
+	box.add_child(_text("Instruments you'd like"))
+	var inst := LineEdit.new()
+	inst.name = "set_instruments"
+	inst.text = str(cur.get("instruments", ""))
+	inst.placeholder_text = "for example: no synths, add a bagpipe and a harp"
+	inst.text_changed.connect(func(t): cur["instruments"] = t)
+	box.add_child(inst)
+	setters.append(func():
+		inst.text = ""
+		cur["instruments"] = "")
+	# ---- references: music and sounds the author likes, as inspiration (never copied)
+	var rt := _text("References")
+	if pack:
+		rt.add_theme_font_override("font", pack.fonts["title"])
+	box.add_child(rt)
+	var rhint := _text("Music or sounds you like (wav, ogg, mp3, flac). The Sound Designer takes their feel, never their notes: every piece made from a reference is checked against it, and anything too close is thrown away and made again. References stay here; they're never played in the game.", true)
+	rhint.add_theme_font_size_override("font_size", maxi(10, (pack.size() if pack else 16) - 3))
+	box.add_child(rhint)
+	var refs: Array = []
+	for r in m.get("references", []):
+		refs.append((r as Dictionary).duplicate())
+	cur["references"] = refs
+	var list := VBoxContainer.new()
+	list.name = "references"
+	box.add_child(list)
+	_ref_targets = m.get("targets", [])
+	_ref_list = list
+	_ref_items = refs
+	for r in refs:
+		_ref_row(r)
+	var add := Button.new()
+	add.text = "Add a reference..."
+	add.name = "add_reference"
+	add.focus_mode = Control.FOCUS_NONE
+	add.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	add.pressed.connect(_pick_references)
+	box.add_child(add)
+	var row := HBoxContainer.new()
+	var ok := Button.new()
+	ok.text = "Use these settings"
+	ok.name = "use_settings"
+	ok.focus_mode = Control.FOCUS_NONE
+	ok.pressed.connect(func(): answer(id, cur))
+	row.add_child(ok)
+	var reset := Button.new()
+	reset.text = "Back to the defaults"
+	reset.focus_mode = Control.FOCUS_NONE
+	reset.pressed.connect(func():
+		for f in setters:
+			f.call())
+	row.add_child(reset)
+	box.add_child(row)
+	_show_card(card)
+
+
+var _ref_targets: Array = []   # [[id, label], ...] what a reference can inspire
+var _ref_list: VBoxContainer   # the open settings card's reference rows
+var _ref_items: Array = []     # the rows' data, sent with the answer
+var _ref_dialog: FileDialog
+
+
+func _pick_references() -> void:
+	if _ref_dialog == null:
+		_ref_dialog = FileDialog.new()
+		_ref_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+		_ref_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_ref_dialog.use_native_dialog = true
+		_ref_dialog.title = "Music or sounds you like"
+		_ref_dialog.filters = PackedStringArray(["*.wav, *.ogg, *.mp3, *.flac ; Audio files"])
+		_ref_dialog.files_selected.connect(func(paths):
+			for p in paths:
+				add_reference(p))
+		add_child(_ref_dialog)
+	_ref_dialog.popup_centered_ratio(0.6)
+
+
+## Add a reference row for a file (also used by tests). Music-looking files
+## default to the whole score, others to all the sounds; the author can change it.
+func add_reference(path: String, target := "", strength := "hint", note := "") -> void:
+	if _ref_list == null or not is_instance_valid(_ref_list):
+		return
+	var r := {"path": path, "name": path.get_file(), "strength": strength, "note": note,
+			  "target": target if target != "" else "music"}
+	_ref_items.append(r)
+	_ref_row(r)
+
+
+## Remove every reference row (as if each ✕ were pressed; for tests).
+func clear_references() -> void:
+	_ref_items.clear()
+	if _ref_list and is_instance_valid(_ref_list):
+		for c in _ref_list.get_children():
+			c.queue_free()
+
+
+func _ref_row(r: Dictionary) -> void:
+	var panel := VBoxContainer.new()
+	panel.add_theme_constant_override("separation", 4)
+	var top := HBoxContainer.new()
+	var name_l := _text(str(r.get("name", "")))
+	name_l.autowrap_mode = TextServer.AUTOWRAP_OFF  # one line: a wrapping label collapses beside the list
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_l.custom_minimum_size.x = 160
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_l.tooltip_text = str(r.get("name", ""))
+	name_l.mouse_filter = Control.MOUSE_FILTER_PASS
+	top.add_child(name_l)
+	var ins := _text("inspires", true)
+	ins.autowrap_mode = TextServer.AUTOWRAP_OFF
+	ins.size_flags_horizontal = Control.SIZE_SHRINK_END
+	top.add_child(ins)
+	var tgt := OptionButton.new()
+	tgt.name = "ref_target"
+	tgt.focus_mode = Control.FOCUS_NONE
+	for i in _ref_targets.size():
+		tgt.add_item(str(_ref_targets[i][1]), i)
+		if str(_ref_targets[i][0]) == str(r.get("target", "")):
+			tgt.select(i)
+	tgt.item_selected.connect(func(i): r["target"] = str(_ref_targets[i][0]))
+	top.add_child(tgt)
+	var del := Button.new()
+	del.text = "✕"
+	del.tooltip_text = "Remove this reference"
+	del.focus_mode = Control.FOCUS_NONE
+	del.pressed.connect(func():
+		_ref_items.erase(r)
+		panel.queue_free())
+	top.add_child(del)
+	panel.add_child(top)
+	var bottom := HBoxContainer.new()
+	var group := ButtonGroup.new()
+	for opt in [["hint", "A light hint"], ["inspired", "Clearly inspired"]]:
+		var b := Button.new()
+		b.text = opt[1]
+		b.name = "ref_" + opt[0]
+		b.toggle_mode = true
+		b.button_group = group
+		b.focus_mode = Control.FOCUS_NONE
+		b.button_pressed = str(r.get("strength", "hint")) == opt[0]
+		b.tooltip_text = ("Only its feel, in words, guides the Sound Designer." if opt[0] == "hint" else
+			"Its feel guides the Sound Designer, and for music it also steers the music model's style. Never its notes.")
+		var val: String = opt[0]
+		b.pressed.connect(func(): r["strength"] = val)
+		bottom.add_child(b)
+	var note := LineEdit.new()
+	note.placeholder_text = "what you like in it (optional): the plucked strings, the slow build..."
+	note.text = str(r.get("note", ""))
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note.text_changed.connect(func(t): r["note"] = t)
+	bottom.add_child(note)
+	panel.add_child(bottom)
+	_ref_list.add_child(panel)
+
+
+func _play(cid: String, path: String) -> bool:
+	_stop_preview()
+	if _player == null:
+		_player = AudioStreamPlayer.new()
+		add_child(_player)
+		_player.finished.connect(func(): _playing_id = "")
+	var stream: AudioStream = null
+	match path.get_extension().to_lower():
+		"ogg":
+			stream = AudioStreamOggVorbis.load_from_file(path)
+		"wav":
+			stream = AudioStreamWAV.load_from_file(path)
+	if stream == null:
+		return false
+	_player.stream = stream
+	_player.play()
+	_playing_id = cid
+	return true
+
+
+## For tests: play a clip of the library card by id; true if it is playing.
+func preview(cid: String) -> bool:
+	if not _streams.has(cid):
+		return false
+	var ok := _play(cid, str(_streams[cid]))
+	await get_tree().create_timer(0.5).timeout
+	var playing := ok and _player.playing
+	_stop_preview()
+	return playing
+
+
+func _stop_preview() -> void:
+	if _player and _player.playing:
+		_player.stop()
+	_playing_id = ""
+
+
 # ---- small parts ---------------------------------------------------------------------------
 func _clear() -> void:
+	_stop_preview()
+	_progress = null
+	_streams.clear()
 	for c in _body.get_children():
 		_body.remove_child(c)
 		c.queue_free()
@@ -531,7 +1013,7 @@ func _plain_question(q: String) -> String:
 	if i > 0 and q.ends_with(")"):
 		q = q.substr(0, i)
 	q = q.strip_edges()
-	return q if q.ends_with("?") or q.ends_with(":") else q + "?"
+	return q if q.ends_with("?") or q.ends_with(":") or q.ends_with(".") else q + "?"
 
 
 func _scroll_down() -> void:

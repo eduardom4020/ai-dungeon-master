@@ -656,12 +656,37 @@ def serve(port: int, token: str, voice_enabled: bool):
 
         def start(world_id):
             world, ref = campaign.start_session(world_id)
+            topup(world_id, ref)
             game.open(world, ref)
 
         creator = {"io": None}  # the world Creator running now, if any
+        llm = creator_remote.LlmSwitch(game.send)  # asks the window to stop/start the story model
+
+        def topup(world_id, ref):
+            """The session's own sounds before its first turn (phase 8)."""
+            import audio_library
+            import sound_designer
+            wd = campaign.world_dir(world_id)
+            if not game.settings.get("session_sound", True) or not audio_library.topup_jobs(wd, "probe"):
+                return
+            status = lambda t: game.send({"type": "topup", "text": t})
+            status("The Sound Designer is writing this session's opening sound...")
+            jobs = audio_library.topup_jobs(wd, ref.split("/")[-1], sound_designer.session_hook(wd))
+            status("Making this session's opening sound...")
+            if not llm.stop():
+                return
+            try:
+                audio_library.generate(wd, jobs=jobs, progress=lambda e: e.get("stage") == "clip" and status(
+                    f"Making this session's sounds: {e['done']} of {e['total']}..."))
+            except Exception:  # noqa: BLE001 -- sounds are a bonus: never block the game
+                import traceback
+                traceback.print_exc()
+            finally:
+                if not llm.start():
+                    game.send({"type": "error", "message": "The story model didn't come back. Restart the game."})
 
         def create(msg):
-            io = creator_remote.RemoteInterviewer(game.send)
+            io = creator_remote.RemoteInterviewer(game.send, llm)
             creator["io"] = io
             try:
                 creator_remote.run(str(msg.get("mode", "new")), io, name=str(msg.get("name", "")),
@@ -704,10 +729,13 @@ def serve(port: int, token: str, voice_enabled: bool):
                 creator["io"].answer(msg.get("id"), msg.get("value"))
             elif kind == "creator_cancel" and creator["io"] is not None:
                 creator["io"].cancel()
+            elif kind == "llm_done":
+                llm.answer(msg.get("id"), msg.get("ok"))
             elif kind == "notes":
                 game.save_notes(msg.get("text", ""))
             elif kind == "settings":
-                game.settings.update({k: msg[k] for k in ("voice", "suggestions", "music_adaptation") if k in msg})
+                game.settings.update({k: msg[k] for k in ("voice", "suggestions", "music_adaptation", "session_sound")
+                                      if k in msg})
                 game.speech.muted = not bool(game.settings.get("voice", True))
             elif kind == "stop_voice":
                 game.speech.stop()

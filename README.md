@@ -63,6 +63,14 @@ C:\AI\models\
 
 All three come from [Hugging Face](https://huggingface.co). Search for "Ministral-3-8B-Instruct-2512 GGUF", "all-MiniLM-L6-v2" and "Kokoro-82M ONNX". The game also runs without the voice: the story is then silent.
 
+**Music and sounds (optional).** Each world can have its own music, the sound of its places and its recurring sounds, made on your PC by two more AI models: ACE-Step (music) and MOSS-SoundEffect (sounds). They need about **35 GB more disk**. After the first time (section 2), install them with one command in the project folder; it downloads about 20 GB, so it takes a while:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\setup-audio.ps1
+```
+
+It puts them next to your models folder (for example `C:\AI\ace-step`) and tells the game where they are. Without them, everything else works; worlds just have no music of their own.
+
 ---
 
 ## 2. The first time
@@ -126,6 +134,26 @@ Drag a panel by its title to move it: to the left, right or bottom edge, onto an
   - For things your notes are missing, it asks: **Write it**, **Leave it a mystery**, or **Skip**.
   - It never changes your folder: it works on a copy.
 - **Change the look of a world I already made.** Click the world, then keep its style, pick another, change its colours, describe your own, or give one character a look of their own.
+- **Music and sounds for a world I already made.** Click the world (needs the music and sound models, section 1).
+
+**Music and sounds.** When a world is made, the **Sound Designer** (an AI agent of its own, like the characters) plans its sound: the style of its music, a piece for each mood (calm, tense, danger, mystery, sorrow, triumph), the background sound of each kind of place by day and night, and its recurring sounds (doors, footsteps, its vehicles, the weather...). Then it makes them, about 40 pieces in **about 15 minutes** on an RTX 4060, with a progress bar. The story model rests meanwhile, to make room on the graphics card. Before it starts, a **Music settings** card lets you shape the music without knowing anything about AI:
+- **Creativity** (safe and familiar, or bold and surprising);
+- **Energy** (laid-back, or driving);
+- **Tone** (dark, or bright);
+- **Fullness** (a few instruments, or a full ensemble);
+- **Rhythm** (let the music decide, steady, waltz or lilting);
+- the **length** of each piece;
+- how many **versions** of each music piece to choose from;
+- **voices** (none, or a wordless choir);
+- the **instruments you'd like**, in your own words ("no synths, add a bagpipe").
+
+**References.** On the same card you can add **music or sounds you like** (wav, ogg, mp3 or flac) and say what each one should inspire:
+- the whole score, one piece, the stingers, the places' ambience, all the sounds, or one sound;
+- either as **a light hint** or **clearly inspired**, with a note on what you like in it.
+
+The world's music and sounds then take their feel (instruments, texture, pace), **never their notes**. Every piece made from a reference is checked against it, and anything too close is thrown away and made again. References stay in the Creator: they're never played in the game.
+
+At the end, a list lets you **listen to each piece (▶)**, pick your favourite **version**, tick the ones you don't like and **make them again**. **Music settings...** on that list changes the settings later; only the pieces that change are made again. **Stop** keeps what's already made; the rest can be made later from the start screen. Each new session then gets an opening sound of its own, made in about a minute before the first turn (Settings can turn this off).
 
 While it works, the steps scroll by and each question appears as a card. When it proposes a style, **the whole window changes to show it**. At the end, click **Play it now**. **Stop** cancels at any point and keeps nothing of a world that wasn't finished.
 

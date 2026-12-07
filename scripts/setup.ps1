@@ -115,6 +115,26 @@ if (-not (Test-Path (Join-Path $Models "kokoro"))) { Say "Note: no kokoro folder
 if (-not (Test-Path (Join-Path $Models "embed"))) { Say "Note: no embed folder in ${Models}: the game needs it to read the world's pages." "Yellow" }
 
 function Fwd($p) { return ($p -replace '\\', '/') }
+
+# The audio models (optional, phase 8): ACE-Step for music, MOSS-SoundEffect for
+# sounds. scripts\setup-audio.ps1 installs them next to the models folder.
+$audioRoot = Split-Path -Parent $Models
+$audio = [ordered]@{}
+$ace = Join-Path $audioRoot "ace-step"
+if ($old -and $old.env -and $old.env.ADM_MUSIC_DIR) { $ace = $old.env.ADM_MUSIC_DIR }
+if ((Test-Path (Join-Path $ace ".venv\Scripts\python.exe")) -and (Test-Path (Join-Path $ace "checkpoints\acestep-v15-turbo"))) {
+    $audio.ADM_MUSIC_PYTHON = (Fwd (Join-Path $ace ".venv\Scripts\python.exe"))
+    $audio.ADM_MUSIC_DIR = (Fwd $ace)
+}
+$mossPy = Join-Path $audioRoot "moss-sfx-venv\Scripts\python.exe"
+$mossModel = Join-Path $Models "moss-sfx-v2"
+if ($old -and $old.env -and $old.env.ADM_SFX_PYTHON) { $mossPy = $old.env.ADM_SFX_PYTHON; $mossModel = $old.env.ADM_SFX_MODEL }
+if ((Test-Path $mossPy) -and (Test-Path (Join-Path $mossModel "model_index.json"))) {
+    $audio.ADM_SFX_PYTHON = (Fwd $mossPy)
+    $audio.ADM_SFX_MODEL = (Fwd $mossModel)
+}
+if ($audio.Count -lt 4) { Say "Note: the music and sound models aren't installed, so worlds play without their own music. To add them: scripts\setup-audio.ps1" "Yellow" }
+
 $cfg = [ordered]@{
     godot        = (Fwd $Godot)
     llama_server = (Fwd $LlamaServer)
@@ -129,6 +149,7 @@ $cfg = [ordered]@{
     }
     port         = 47811
 }
+foreach ($k in $audio.Keys) { $cfg.env[$k] = $audio[$k] }
 $json = $cfg | ConvertTo-Json -Depth 5
 [System.IO.File]::WriteAllText($launcher, $json, (New-Object System.Text.UTF8Encoding $false))  # no BOM: Godot reads it
 Say "Saved: $launcher" "Green"

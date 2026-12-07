@@ -22,6 +22,9 @@ for pkg in ("spacy", "en_core_web_sm", "thinc", "spacy-legacy", "spacy-loggers",
 # The built-in themes (their JSON only): the DM's stylist borrows their bubble
 # shapes for characters it gives a look of their own (poc/speaker_style.py).
 datas += [("../game/themes/*.json", "themes")]
+# The audio workers (phase 8) are run by the audio models' own Pythons, not
+# imported: they ship as plain files next to the service.
+datas += [("../poc/audio/*.py", "audio")]
 
 a = Analysis(
     ["../poc/service.py"],
@@ -31,7 +34,8 @@ a = Analysis(
     hiddenimports=hiddenimports + ["voice", "embeddings", "vector_store", "campaign", "agents",
                                    "orchestrator", "world_state", "world_graph", "wikiformats",
                                    "speaker_style", "theme_schema", "knowledge", "suggestions",
-                                   "creator_remote", "create_session", "session_dev", "creator_style"],
+                                   "creator_remote", "create_session", "session_dev", "creator_style",
+                                   "sound_plan", "audio_library", "sound_designer"],
     excludes=["torch", "tensorflow", "chromadb", "sentence_transformers", "phonemizer",
               "espeakng_loader", "tkinter", "matplotlib", "IPython", "pytest"],
     noarchive=False,

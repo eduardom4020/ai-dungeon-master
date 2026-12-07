@@ -88,7 +88,7 @@ These are on the RTX 4060 8 GB laptop, measured as medians over a 50-turn playte
 - Full turn: 7.1 and 10.2 s. First audio: 0.6 s after the sentence.
 - Quality gate passed.
 - Every target is met except the sci-fi world's median first text (4.6 s vs 4 s); the decision is in the report.
-- Test 10 (the audio generation models) is still to run.
+- Test 10 (the audio generation models): **run on 7 Dec 2026**, see `sound-library-report-2026-12-07.md`. Both fit 8 GB one at a time; music 4–6 s and sounds 25 s per piece; no fallback needed.
 - **Decided (3 Dec 2026): accepted as good enough.** The remaining wait is a UI job: make the first seconds feel live (the player's bubble at once, a genre-styled "thinking" beat, sound) rather than make the system faster. The user will tune this after playing the milestone 1 build.
 
 **Exit rule:**
@@ -629,7 +629,15 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
    - the same Creator code as the command line, through a remote Interviewer.
 
    **Creator in Godot:** the import, review, gaps and done screens.
-8. **Sound library:** the sound plan, generation, preview, then the session top-up.
+8. **Status (7 Dec 2026): built and tested.** See `sound-library-report-2026-12-07.md`:
+   - ACE-Step 1.5 (music) and MOSS-SoundEffect v2 (sounds) both run on the RTX 4060 8 GB, one at a time, while the story model rests;
+   - a world's whole library (32 pieces) in about 13 minutes, 4.6 MB;
+   - the Sound Designer, an agent of its own like the NPCs: it designs each world's sound, scores its music in the world's own instruments, and writes each session's opening sound;
+   - a progress card, ▶ previews and "make again", Stop keeps what's made;
+   - a top-up before each new session (its opening stinger);
+   - `scripts/setup-audio.ps1` installs the models.
+
+   **Sound library:** the sound plan, generation, preview, then the session top-up.
 9. **Live mix:** buses, interactive music, triggers, sound cues, focus state, delivery-driven accents.
    - **Narrator voice (beta):** Kokoro on onnxruntime, the one-sentence-ahead queue, reveal timing, the voice bus and settings, the pronunciation list in the Creator.
    - Its speed and pipelining are settled in Phase 0.

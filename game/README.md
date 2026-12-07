@@ -63,6 +63,13 @@ Each theme has its own way of revealing text (`themes/README.md`, "How the text 
 - `--demo-creator=<dir>`: every card, with no model;
 - `--creator-test=<dir> --creator-mode=new|wiki|style [--creator-wiki=<folder>] [--creator-cancel]`: the real thing, answering each card by itself.
 
+**The sound library (phase 8).** The Sound Designer (`poc/sound_designer.py`, an agent of its own) plans it; the Creator's last step, and the start screen's "Music and sounds for a world I already made", plan and make the world's music and sounds. The window shows a progress card (`sound` messages), then the library card (`library`): a ▶ preview for each piece (OGG files loaded at runtime) and "Make again" ticks. Making them needs the whole GPU, so the service asks the window to stop llama-server and to start it again afterwards (`{"type": "llm", "action": "stop"|"start", "id"}`, answered with `llm_done`); Godot owns the processes. A new session's top-up (its opening sound) uses the same swap and shows as a status line (`topup`). Tests:
+- `--creator-test=<dir> --creator-mode=sound --creator-world=<id>`: the whole library with the real models, its checks, then Play (and the top-up);
+- `--creator-regen`: also makes one piece again from the library card;
+- `--creator-cancel-sound`: Stop, two pieces in;
+- `--creator-refs=<music file>,<sound file>`: adds two references from the library card (the music one "clearly inspired" for the whole score, the sound one "a light hint" for all sounds), then checks the library is made again;
+- `--creator-settings`: opens Music settings from the library card, changes them (creativity, tone, 2 versions, an instrument), then picks version 2 of a piece.
+
 **Suggested actions (phase 6).** After a turn in an action moment (a practical or tense task, or a stalled scene; never role play), up to three numbered cards float beside the empty prompt on a soft backdrop. They step aside while the player types, and come back when the prompt is empty (`suggestion_bar.gd`, `suggestion_card.gd`; the service's `suggestions` message, from `poc/suggestions.py`). A click puts the action in the prompt to send or edit. They clear when a turn is sent. Settings > Suggested actions turns them off.
 
 **The prompt.** The player types in a box that floats at the bottom centre of the chat (`prompt_box.gd`):

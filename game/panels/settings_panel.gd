@@ -41,6 +41,7 @@ func _build() -> void:
 		_slider(v[0] + " volume", v[1], 0.0, 1.0, 0.05, func(x): return "%d%%" % roundi(x * 100))
 	_switch("Music follows the story", "music_adaptation", "Used once the world's music is generated (a later phase).")
 	_section("Play")
+	_switch("A new opening sound for each session", "session_sound", "Before a new session starts, the world's sound model makes an opening sound just for it. About a minute of waiting; only for worlds with music and sounds.")
 	_switch("Suggested actions", "suggestions", "Three things to try when it's time to act, never while talking, persuading or planning. A click puts one in your prompt.")
 	var reset := Button.new()
 	reset.text = "Reset to defaults"
