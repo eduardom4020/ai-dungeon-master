@@ -59,7 +59,7 @@ def open_session(world, stream_cb=None) -> str:
 
 def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False,
              on_timing=None, on_thinking=None, on_note=None, on_npc_line=None,
-             on_npc_sentence=None):
+             on_npc_sentence=None, on_verdict=None):
     """on_timing(event:str, elapsed_s:float), called at key points in the turn
     (elapsed_s is measured from the start of this call):
       'verdict'     -- the Referee/Router's judgment + routing decision is
@@ -96,6 +96,13 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     def mark(event):
         if on_timing:
             on_timing(event, time.monotonic() - t0)
+
+    def judged(v):  # the verdict, before the narration (phase 9: its stinger plays as it starts)
+        if on_verdict:
+            try:
+                on_verdict(v)
+            except Exception:  # noqa: BLE001 -- sound is a bonus: never break a turn
+                pass
 
     player_input, is_meta = _strip_meta_prefix(player_input)
 
@@ -174,6 +181,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             "rationale": "heuristic: skipped verdict call, judged simple",
         }
         mark("verdict")
+        judged(verdict)
         if verbose:
             print(f"\n[router+referee] SKIPPED (heuristic: simple) {verdict}\n")
     else:
@@ -210,6 +218,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                                         f" | cleared: {why} ({verdict['player_assertion']!r})")
                 verdict["player_assertion"], verdict["not_true"] = "", ""
         mark("verdict")
+        judged(verdict)
         if verbose:
             tag = " (forced: /dm)" if is_meta else ""
             print(f"\n[router+referee]{tag} {verdict}\n")

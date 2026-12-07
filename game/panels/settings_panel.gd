@@ -37,9 +37,10 @@ func _build() -> void:
 	_switch("Reduced motion", "reduced_motion", "No shaking, weaving or flying: everything simply fades in.")
 	_section("Sound")
 	_switch("Voices", "voice", "The narrator and the characters read their lines aloud.")
-	for v in [["Master", "vol_master"], ["Voices", "vol_voice"], ["Music", "vol_music"], ["Effects", "vol_effects"]]:
+	for v in [["Master", "vol_master"], ["Voices", "vol_voice"], ["Music", "vol_music"], ["Ambience", "vol_ambience"], ["Effects", "vol_effects"]]:
 		_slider(v[0] + " volume", v[1], 0.0, 1.0, 0.05, func(x): return "%d%%" % roundi(x * 100))
-	_switch("Music follows the story", "music_adaptation", "Used once the world's music is generated (a later phase).")
+	_switch("Reduced audio", "reduced_audio", "No sudden sounds: no stingers, sound effects or swells; the music and the places' sound stay steady and soft.")
+	_switch("Music follows the story", "music_adaptation", "The music changes with the story's mood. Off: the world's theme plays throughout.")
 	_section("Play")
 	_switch("A new opening sound for each session", "session_sound", "Before a new session starts, the world's sound model makes an opening sound just for it. About a minute of waiting; only for worlds with music and sounds.")
 	_switch("Suggested actions", "suggestions", "Three things to try when it's time to act, never while talking, persuading or planning. A click puts one in your prompt.")

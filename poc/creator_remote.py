@@ -116,6 +116,13 @@ class RemoteInterviewer:
         value = self._wait(i)
         return value if isinstance(value, dict) else {"done": True}
 
+    def names(self, world_id: str, rows: list) -> dict:
+        """The pronunciation card: every name the voice needed help with."""
+        i = next(self._ids)
+        self._out("names", id=i, world=world_id, rows=rows)
+        value = self._wait(i)
+        return value if isinstance(value, dict) else {"done": True}
+
     def music_settings(self, settings: dict, references: list | None = None,
                        targets: list | None = None) -> tuple[dict, list]:
         """The music settings card: Creativity, Energy, Tone..., and the author's
@@ -225,6 +232,37 @@ def sound_step(world_id: str, io: RemoteInterviewer) -> None:
         _generate(wd, io, regen)
 
 
+def names_step(world_id: str, io: RemoteInterviewer, voice_on: bool) -> None:
+    """How the narrator says the world's names: a respelling for each name the
+    voice's dictionary doesn't know, to hear (▶) and fix."""
+    import campaign
+    import pronounce
+    io.say("== How the narrator says names")
+    if not voice_on:
+        io.say("The narrator's voice is off or not installed, so this step is skipped.")
+        return
+    wd = campaign.world_dir(world_id)
+    io.say("Finding the names the narrator wouldn't know how to say...")
+    lex = pronounce.build(wd, pronounce.ask_json_local)
+    while True:
+        rows = [{"word": w, "say": e.get("say", ""), "ok": bool(e.get("phonemes")),
+                 "owners": e.get("owners", [])[:3]} for w, e in sorted(lex.items())]
+        if not rows:
+            io.say("The narrator knows how to say every name in this world.")
+            return
+        value = io.names(world_id, rows)
+        edits = value.get("say") if isinstance(value.get("say"), dict) else {}
+        for w, say in edits.items():
+            if w in lex and str(say).strip() and str(say).strip() != lex[w].get("say"):
+                pronounce.set_say(wd, w, str(say).strip())
+        lex = pronounce.load(wd)
+        if value.get("done", True) or not edits:
+            missing = [w for w, e in lex.items() if not e.get("phonemes")]
+            if missing:
+                io.say("Still unknown to the narrator (it will skip them): " + ", ".join(missing))
+            return
+
+
 def _references(wd, io: RemoteInterviewer, current, wanted) -> list:
     """Import the references the author added, keep or drop the others."""
     import audio_library
@@ -254,7 +292,8 @@ def _generate(wd, io: RemoteInterviewer, only) -> None:
             io._out("error", text="The story model didn't come back. Close the game and start it again.")
 
 
-def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world: str = "") -> str:
+def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world: str = "",
+        voice_on: bool = False) -> str:
     """Make a world (mode "new" or "wiki"), or restyle one ("style").
     Returns the world id. A world left half-made by a cancel is removed."""
     import shutil
@@ -267,6 +306,13 @@ def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world:
     if mode == "style":
         camp = campaign.load(world)
         creator_style.choose_style(camp, io, camp.canon_text())
+        io.done(world)
+        return world
+    if mode == "names":
+        try:
+            names_step(world, io, voice_on)
+        except Cancelled:
+            io.say("Stopped. What was already set is kept.")
         io.done(world)
         return world
     if mode == "sound":
@@ -296,5 +342,11 @@ def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world:
         sound_step(world_id, io)
     except Cancelled:  # the world itself is finished and kept, with what's made of its library
         io.say("Stopped the music and sounds. The world is kept, with what was already made.")
+        io.done(world_id)
+        return world_id
+    try:
+        names_step(world_id, io, voice_on)
+    except Cancelled:
+        pass
     io.done(world_id)
     return world_id

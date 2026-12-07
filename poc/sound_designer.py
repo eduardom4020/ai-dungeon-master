@@ -44,6 +44,17 @@ Read the world and answer with exactly this JSON:
 - places: every place id given, mapped to one place_kind id.
 - things: up to 14 recurring sounds of this world (doors, footsteps on its surfaces, its vehicles, machines, weather, crowds, weapons, magic); sound: 6 to 14 words, physical ("a heavy iron door creaks open and slams"); seconds: 1 to 6."""
 
+CUES_SYSTEM = PERSONA + """
+The game plays the world's sounds when the story's narration describes them happening. A \
+narration describes a sound as a SOURCE doing a sound ACTION: "the doorframe groans", "boots \
+squelch", "water drips", "a horn blares". For each sound listed give:
+- "sources": 4 to 8 single nouns that make this sound in a story, the plainest everyday words \
+first (for a door: door, doorframe, hinge, gate, hatch; for dripping: water, drops, drip, tap; for \
+footsteps on stairs: footsteps, steps, boots, stairs); never body parts, never the place itself;
+- "actions": 4 to 10 single verbs of the sound itself, base form (for a door: slam, creak, groan, \
+bang, knock, squeak, rattle, clatter).
+Answer with exactly {"cues": {"<id>": {"sources": ["..."], "actions": ["..."]}, ...}}: every id listed."""
+
 SCORE_SYSTEM = PERSONA + """
 Now score the world's music. Its palette: {style}.
 Answer with exactly this JSON, every value one plain line of 8 to 20 words:
@@ -220,6 +231,47 @@ def inspire(plan: dict, ask=sound_designer) -> None:
             c["prompt"] = (prefix + new + tail) if new else c["base_prompt"]
 
 
+PLACE_SYSTEM = PERSONA + """
+The story is now at a place. Which of the world's kinds of place should its background sound be? Choose by what the place IS and where it is (a back room of a tavern belongs to the town; a den on a ridge to the ridge), not by single words in its name.
+Answer with exactly {"kind": "<one of the ids listed>"}."""
+
+
+def place_kind(plan: dict, name: str, about: str = "", ask=sound_designer) -> str:
+    """The kind of place (a plan's place_kinds id) for a place, or "" if no answer."""
+    kinds = plan.get("place_kinds") or []
+    if not kinds or not name:
+        return ""
+    lines = "\n".join(f"- {k['id']}: by day {k['day']}; by night {k['night']}" for k in kinds)
+    user = f"KINDS OF PLACE:\n{lines}\n\nTHE PLACE: {name}" + (
+        f"\nABOUT IT: {sound_plan._short(about, 300)}" if about else "")
+    raw = ask(PLACE_SYSTEM, user, 40, temperature=0.0)
+    got = sound_plan._slug(str(_find(raw, "kind") or "")) if isinstance(raw, dict) else ""
+    return got if got in {k["id"] for k in kinds} else ""
+
+
+def write_cues(plan: dict, ask=sound_designer) -> bool:
+    """Each sound's sources and sound actions, for the sounds that have none
+    (worlds planned before them). Returns True if the plan changed."""
+    todo = [c for c in plan.get("clips", []) if c["kind"] == "sfx" and not c.get("sources")]
+    if not todo:
+        return False
+    changed = False
+    for i in range(0, len(todo), 7):  # a few at a time: the answers stay whole
+        batch = todo[i:i + 7]
+        lines = "\n".join(f"- {c['id']}: {c.get('label', '')}: {c.get('base_prompt') or c['prompt']}" for c in batch)
+        raw = ask(CUES_SYSTEM, lines, 900, temperature=0.2)
+        got = _find(raw, "cues") if isinstance(raw, dict) else None
+        for c in batch:
+            cue = got.get(c["id"]) if isinstance(got, dict) else None
+            if isinstance(cue, dict) and isinstance(cue.get("sources"), list) and isinstance(cue.get("actions"), list):
+                # one word each: a phrase's head noun or verb ("bronze bell" -> "bell")
+                one_word = lambda xs: [w for w in ((re.findall(r"[a-z]+", str(x).lower()) or [""])[-1] for x in xs)
+                                       if len(w) > 2]
+                c["sources"], c["actions"] = one_word(cue["sources"])[:8], one_word(cue["actions"])[:10]
+                changed = True
+    return changed
+
+
 def plan_world(world_dir: Path, ask=sound_designer, settings: dict | None = None,
                references: list | None = None) -> dict:
     """Design and score a world: its whole sound plan, closed and valid."""
@@ -228,6 +280,7 @@ def plan_world(world_dir: Path, ask=sound_designer, settings: dict | None = None
     plan["references"] = list(references or [])
     _scored(world_dir, plan, ask)
     inspire(plan, ask)
+    write_cues(plan, ask)  # each sound's sources and actions, for the live mix's sound cues
     return plan
 
 

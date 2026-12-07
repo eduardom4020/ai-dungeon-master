@@ -638,7 +638,11 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
    - `scripts/setup-audio.ps1` installs the models.
 
    **Sound library:** the sound plan, generation, preview, then the session top-up.
-9. **Live mix:** buses, interactive music, triggers, sound cues, focus state, delivery-driven accents.
+9. **Status (7 Dec 2026): built and tested.** See `live-mix-report-2026-12-07.md`:
+   - the world's library plays during the game: music by mood (embeddings, with hysteresis), ambience by place and time, stingers on verdicts, sounds cued by the narration, whisper/shout accents, the focus state;
+   - the narrator says the world's names (a pronunciation list per world, with a Creator card), and the reveal follows the voice.
+
+   **Live mix:** buses, interactive music, triggers, sound cues, focus state, delivery-driven accents.
    - **Narrator voice (beta):** Kokoro on onnxruntime, the one-sentence-ahead queue, reveal timing, the voice bus and settings, the pronunciation list in the Creator.
    - Its speed and pipelining are settled in Phase 0.
 10. **Release gate:**

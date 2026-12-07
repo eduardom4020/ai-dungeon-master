@@ -81,6 +81,20 @@ class Voice:
         self.unknown_words = 0
         self.speak_text("Ready.")  # warm up the tagger and the model
 
+    def set_lexicon(self, words: dict) -> None:
+        """The world's pronunciations (pronounce.py): {name: phonemes}. Replaces
+        the previous world's; without them, names the dictionary doesn't know
+        are dropped from the speech."""
+        for g in self.g2p.values():
+            for w in getattr(self, "_added", set()):
+                g.lexicon.golds.pop(w, None)
+        self._added = set()
+        for w, ph in (words or {}).items():
+            for key in {w, w.lower()}:
+                for g in self.g2p.values():
+                    g.lexicon.golds[key] = ph
+                self._added.add(key)
+
     def _style(self, voice: str):
         if voice not in self.voices:
             self.voices[voice] = np.fromfile(self.dir / "voices" / f"{voice}.bin", dtype=np.float32).reshape(-1, 1, 256)

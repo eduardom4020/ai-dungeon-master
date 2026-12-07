@@ -86,6 +86,10 @@ var chat: Chat
 var start_panel: VBoxContainer
 var input: PromptBox
 var player: AudioStreamPlayer
+var audio: AudioMix               # the live mix: music, ambience, effects (phase 9)
+var task_moment := false          # suggestions are out for this turn: typing puts the music in focus
+var pending_name := {}            # a name's audio header for the Creator's ▶ (its PCM comes next)
+var last_turn_text := ""          # resent once if the service was still busy with the last turn
 var http: HTTPRequest
 
 # phase 4: the panels
@@ -136,6 +140,9 @@ func _ready() -> void:
 		return
 	if args.has("demo-reveal"):
 		_demo_reveal()
+		return
+	if args.has("demo-mix"):
+		_demo_mix()
 		return
 	if args.has("demo-creator"):
 		_demo_creator()
@@ -198,6 +205,8 @@ func _build_ui() -> void:
 		_send({"type": "create", "mode": mode, "name": wname, "wiki": wiki, "world": world}))
 	creator.answered.connect(func(id, value): _send({"type": "creator_answer", "id": id, "value": value}))
 	creator.cancelled.connect(func(): _send({"type": "creator_cancel"}))
+	creator.say_name.connect(func(world, word, say):
+		_send({"type": "say_name", "world": world, "word": word, "say": say}))
 	creator.preview_theme.connect(_creator_preview)
 	creator.play.connect(func(world):
 		_close_creator()
@@ -223,8 +232,13 @@ func _build_ui() -> void:
 	suggest_bar.anchor = func() -> Rect2: return input.box_rect()
 	suggest_bar.room_right = func() -> float: return chat.get_global_rect().end.x - 8.0
 	# typing: the cards step aside; an empty prompt brings them back
-	input.edit.text_changed.connect(func(): suggest_bar.set_typing(input.edit.text.strip_edges() != ""))
+	input.edit.text_changed.connect(func():
+		suggest_bar.set_typing(input.edit.text.strip_edges() != "")
+		audio.set_focus(task_moment and input.edit.text.strip_edges() != ""))
 	add_child(suggest_bar)
+	audio = AudioMix.new()
+	add_child(audio)
+	chat.bubble_started.connect(audio.on_bubble)
 	player = AudioStreamPlayer.new()
 	player.bus = "Voice"
 	player.finished.connect(_on_clip_finished)
@@ -279,7 +293,7 @@ func _load_settings() -> void:
 		GameSettings.data["reduced_motion"] = true
 	if args.has("text-speed"):
 		GameSettings.data["text_speed"] = float(args["text-speed"])
-	for bus in ["Voice", "Music", "Effects"]:
+	for bus in ["Voice", "Music", "Ambience", "Effects"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
 			var i := AudioServer.bus_count - 1
@@ -291,6 +305,9 @@ func _load_settings() -> void:
 func _apply_setting(key: String, _value = null) -> void:
 	var all := key == "*"
 	chat.text_speed = float(GameSettings.get_value("text_speed"))
+	chat.voice_pace = _pace if bool(GameSettings.get_value("voice")) else 0.0  # the reveal follows the voice
+	if audio:
+		audio.set_reduced(bool(GameSettings.get_value("reduced_audio")))
 	chat.reduced_motion = bool(GameSettings.get_value("reduced_motion"))
 	input.reduced_motion = chat.reduced_motion
 	if all or key in ["text_scale", "plain_font"]:
@@ -298,7 +315,8 @@ func _apply_setting(key: String, _value = null) -> void:
 		_apply_theme(pack)
 	if all or key in ["text_scale", "plain_font", "reduced_motion", "effects"]:
 		chat.refresh_all()
-	for pair in [["vol_master", "Master"], ["vol_voice", "Voice"], ["vol_music", "Music"], ["vol_effects", "Effects"]]:
+	for pair in [["vol_master", "Master"], ["vol_voice", "Voice"], ["vol_music", "Music"], ["vol_ambience", "Ambience"],
+				 ["vol_effects", "Effects"]]:
 		var i := AudioServer.get_bus_index(pair[1])
 		var v := float(GameSettings.get_value(pair[0]))
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
@@ -411,6 +429,8 @@ func _status(text: String) -> void:
 # ---- the start screen ------------------------------------------------------------
 func _show_start(worlds: Array, last: String) -> void:
 	worlds_list = worlds
+	if audio:
+		audio.stop_all()
 	for c in start_panel.get_children():
 		c.queue_free()
 	var title := Label.new()
@@ -503,7 +523,7 @@ func _creator_test() -> void:
 	await get_tree().create_timer(0.5).timeout
 	await _shot(dir, "0-start")
 	var mode: String = args.get("creator-mode", "new")
-	if mode == "style" or mode == "sound":
+	if mode == "style" or mode == "sound" or mode == "names":
 		creator._start(mode, "", "", str(args.get("creator-world", "ashwick")))
 	else:
 		creator._start(mode, "creator-test", str(args.get("creator-wiki", "")), "")
@@ -593,6 +613,31 @@ func _creator_auto(m: Dictionary) -> void:
 					go.pressed.emit()
 					return
 			creator.answer(id, {"done": true})
+		"names":  # how the narrator says names (phase 9)
+			var ncard: Control = creator._current
+			var rows: Array = m.get("rows", [])
+			if not _shot_kinds.has("names-checked"):
+				_shot_kinds["names-checked"] = true
+				_dcheck("the names card lists the names the voice didn't know", rows.size() > 0, rows.size())
+				var ok_rows := rows.filter(func(r): return bool(r.get("ok", false)))
+				_dcheck("most get a respelling the voice can say", ok_rows.size() * 2 >= rows.size(),
+						"%d of %d" % [ok_rows.size(), rows.size()])
+				if not ok_rows.is_empty():
+					var word := str(ok_rows[0]["word"])
+					(ncard.find_child("hear_" + word, true, false) as Button).pressed.emit()
+					var t0 := Time.get_ticks_msec()
+					while not creator.heard.has(word) and Time.get_ticks_msec() - t0 < 15000:
+						await get_tree().process_frame
+					_dcheck("▶ plays the name as the narrator says it", creator.heard.has(word), word)
+				var bad := rows.filter(func(r): return not bool(r.get("ok", false)))
+				if not bad.is_empty():  # the author fixes one
+					var le: LineEdit = ncard.find_child("say_" + str(bad[0]["word"]), true, false)
+					le.text = "bore* oh"
+					le.text_changed.emit(le.text)
+				await _shot(dir, "names")
+				(ncard.find_child("names_check" if not bad.is_empty() else "names_continue", true, false) as Button).pressed.emit()
+				return
+			(ncard.find_child("names_continue", true, false) as Button).pressed.emit()
 		"music_settings":
 			var card: Control = creator._current
 			if args.has("creator-refs"):
@@ -625,7 +670,7 @@ func _creator_auto(m: Dictionary) -> void:
 		"done":
 			_dcheck("the Creator made a world", str(m.get("world", "")) != "", m.get("world", ""))
 			var kinds := creator.asked.map(func(x): return x["kind"])
-			_dcheck("it asked through cards", kinds.has("ask") or kinds.has("choose") or kinds.has("review") or kinds.has("library"), kinds)
+			_dcheck("it asked through cards", kinds.has("ask") or kinds.has("choose") or kinds.has("review") or kinds.has("library") or kinds.has("names"), kinds)
 			var play_btn: Button = creator.find_child("play", true, false)
 			_dcheck("the done card offers Play", play_btn != null)
 			if play_btn:
@@ -993,6 +1038,9 @@ func _on_message(m: Dictionary) -> void:
 				_send({"type": "worlds"})
 		"worlds":
 			_show_start(m["worlds"], str(m.get("last", "")))
+		"mix":  # the live mix (phase 9, poc/sound_mix.py)
+			audio.apply(m)
+			turn_rec["mix"] = turn_rec.get("mix", []) + [m]
 		"llm":  # free the GPU for the audio models, or take it back (phase 8)
 			_llm_switch(m)
 		"topup":  # the session's own sounds, before its first turn (phase 8)
@@ -1034,11 +1082,17 @@ func _on_message(m: Dictionary) -> void:
 			var key := str(tag.get("delivery", "normal"))
 			turn_rec["deliveries"] = turn_rec.get("deliveries", {})
 			turn_rec["deliveries"][key] = int(turn_rec["deliveries"].get(key, 0)) + 1
-			chat.add_sentence(id, str(m["text"]), tag, bool(m.get("ooc", false)), false, m.get("links", []))
+			var meta := {"delivery": key}  # set before it can start revealing: its sounds play then
+			if not m.get("sfx", []).is_empty():  # the world's sounds this sentence names (phase 9)
+				meta["sfx"] = m["sfx"]
+				turn_rec["sfx"] = turn_rec.get("sfx", []) + m["sfx"]
+			chat.add_sentence(id, str(m["text"]), tag, bool(m.get("ooc", false)), false, m.get("links", []), meta)
 			if not m.get("links", []).is_empty():
 				turn_rec["links"] = turn_rec.get("links", []) + m["links"]
 		"suggestions":  # things the character could try now (phase 6)
 			turn_rec["suggestions"] = m.get("actions", [])
+			if int(m.get("turn", -1)) == current_turn and not m.get("actions", []).is_empty():
+				task_moment = true  # a task situation: typing now puts the music in focus
 			if int(m.get("turn", -1)) == current_turn and bool(GameSettings.get_value("suggestions")):
 				suggest_bar.reduced_motion = bool(GameSettings.get_value("reduced_motion"))
 				suggest_bar.typing = input.edit.text.strip_edges() != ""  # already typing: they wait, hidden
@@ -1060,6 +1114,11 @@ func _on_message(m: Dictionary) -> void:
 				{"speaker": m["speaker"], "key": m["key"], "reason": m.get("reason", ""), "restyled": restyled}]
 		"audio":
 			pending_audio = m
+		"name_audio":  # the Creator's ▶ on a name (phase 9)
+			if bool(m.get("ok", false)):
+				pending_name = m
+			else:
+				creator.name_problem(str(m.get("word", "")), str(m.get("why", "")))
 		"voice_done":
 			_on_voice_done(int(m["msg"]))
 		"voice_unavailable":
@@ -1074,12 +1133,36 @@ func _on_message(m: Dictionary) -> void:
 			input.grab_input_focus()
 			_turn_finished(m)
 		"error":
+			if str(m.get("message", "")).begins_with("busy") and last_turn_text != "":
+				# the service was finishing the last turn's work: send this move again, once it can take it
+				await get_tree().create_timer(0.6).timeout
+				_send({"type": "turn", "text": last_turn_text})
+				return
 			chat.add_note("Error: %s" % m["message"])
 			busy = false
 			_turn_finished(m)
 
 
+## The narrator's real speaking rate (seconds per character), from the clips
+## that arrive: the text reveals at the same pace, so they finish together.
+var _pace := 0.0
+
+
+func _learn_pace(text: String, secs: float) -> void:
+	if text.length() < 12 or secs <= 0.2:
+		return
+	var spc := secs / text.length()
+	_pace = spc if _pace == 0.0 else lerpf(_pace, spc, 0.3)
+	chat.voice_pace = _pace if bool(GameSettings.get_value("voice")) else 0.0
+	turn_rec["voice_pace"] = snappedf(chat.voice_pace, 0.0001)
+
+
 func _on_pcm(pcm: PackedByteArray) -> void:
+	if not pending_name.is_empty():
+		var n := pending_name
+		pending_name = {}
+		creator.play_pcm(str(n.get("word", "")), pcm, int(n.get("rate", 24000)))
+		return
 	if pending_audio.is_empty():
 		return
 	var a := pending_audio
@@ -1099,6 +1182,7 @@ func _on_pcm(pcm: PackedByteArray) -> void:
 	clip.stereo = false
 	clip.data = pcm
 	m["clips"].append(clip)
+	_learn_pace(str(a.get("text", "")), pcm.size() / 2.0 / 24000.0)
 	if m["turn"] == current_turn:
 		_mark("first_audio_received")
 	if id == active and waiting_for_clip and not paused:
@@ -1137,6 +1221,8 @@ func _on_submit(text: String) -> void:
 
 
 func _send_turn(text: String, from := Rect2(), from_radius := 22.0) -> void:
+	task_moment = false
+	audio.set_focus(false)  # the action is sent: the music comes out of focus with the verdict
 	busy = true
 	_stop_playback(true)        # the player moved on: fade the narration out
 	queue.clear()
@@ -1152,6 +1238,7 @@ func _send_turn(text: String, from := Rect2(), from_radius := 22.0) -> void:
 		_fly(text, from, from_radius, b)
 	turn_rec = {"input": text}
 	t_sent = Time.get_ticks_usec()
+	last_turn_text = text
 	_send({"type": "turn", "text": text})
 
 
@@ -1865,6 +1952,114 @@ const REVEAL_LINE := "The fog comes up the cerro like a slow tide, swallowing th
 func _reveal_bubble(id: int, text: String, tag := {"delivery": "normal"}, links := []) -> Bubble:
 	chat.start_message(id, "DM", false)
 	return chat.add_sentence(id, text, tag, false, false, links)
+
+
+## --demo-mix=<dir> --mix-audio=<a world's audio folder>: the live mix with no
+## model (phase 9): what the service would send, played through AudioMix.
+func _demo_mix() -> void:
+	var dir: String = args["demo-mix"]
+	var A: String = args.get("mix-audio", "")
+	DirAccess.make_dir_recursive_absolute(dir)
+	AudioServer.set_bus_mute(0, true)  # really plays, silently
+	dock.save_enabled = false
+	dock.from_dict({"areas": {}})
+	_apply_theme(ThemePack.load_pack("noir"))
+	var amb := ""
+	var sfx := ""
+	for n in DirAccess.get_files_at(A):
+		if amb == "" and n.begins_with("amb-") and n.ends_with("-day.ogg"):
+			amb = A.path_join(n)
+		if sfx == "" and n.begins_with("sfx-") and n.ends_with(".ogg"):
+			sfx = A.path_join(n)
+	# 1. the opening: music and ambience fade in
+	audio.apply({"music": A.path_join("music-calm.ogg"), "ambience": amb, "mood": "calm"})
+	await get_tree().create_timer(3.2).timeout
+	_dcheck("the music fades in and loops", audio.music_a.playing and audio.music_a.volume_db > -1.0
+			and (audio.music_a.stream as AudioStreamOggVorbis).loop, audio.music_a.volume_db)
+	_dcheck("the place's ambience plays on its own bus", audio.amb_a.playing and audio.amb_a.bus == "Ambience")
+	# 2. a mood change: a crossfade, then the old piece stops
+	var old := audio.music_a
+	audio.apply({"music": A.path_join("music-tense.ogg"), "mood": "tense"})
+	await get_tree().create_timer(1.0).timeout
+	_dcheck("a mood change crossfades (both play for a moment)", old.playing and audio.music_a.playing and old != audio.music_a)
+	await get_tree().create_timer(2.5).timeout
+	_dcheck("then only the new piece plays", not old.playing and audio.music_a.playing
+			and audio.music_path.ends_with("music-tense.ogg"))
+	# 3. a stinger ducks the music, which comes back
+	audio.apply({"sting": A.path_join("sting-reveal.ogg")})
+	await get_tree().create_timer(0.5).timeout
+	var ducked := audio.music_gain()
+	_dcheck("a stinger plays and ducks the music", audio.sting.playing and ducked < -6.0, ducked)
+	var t0 := Time.get_ticks_msec()
+	while audio.music_gain() < -0.5 and Time.get_ticks_msec() - t0 < 9000:
+		await get_tree().process_frame
+	_dcheck("after the stinger the music comes back", audio.music_gain() > -0.5, audio.music_gain())
+	# 4. a sentence's sound waits for that sentence to appear
+	chat.clear()
+	chat.start_message(1, "DM", false)
+	var started := {}
+	chat.bubble_started.connect(func(b): started[b] = Time.get_ticks_msec())
+	chat.add_sentence(1, "The fog rolls in slowly over the harbour, thick and grey, swallowing the lamps one by one.",
+					  {"delivery": "normal"}, false)
+	var b2 := chat.add_sentence(1, "Somewhere below, a door slams shut.", {"delivery": "normal"}, false, false, [],
+								{"sfx": [sfx]})
+	await get_tree().create_timer(0.3).timeout
+	var early := audio.log.filter(func(e): return e.has("sfx")).size()
+	_dcheck("the sound doesn't play while an earlier sentence is still appearing", early == 0 and not started.has(b2))
+	var t1 := Time.get_ticks_msec()
+	while not started.has(b2) and Time.get_ticks_msec() - t1 < 20000:
+		await get_tree().process_frame
+	await get_tree().process_frame
+	var played := audio.log.filter(func(e): return e.has("sfx"))
+	_dcheck("it plays as its own sentence starts", played.size() == 1
+			and absi(int(played[0]["t"]) - int(started.get(b2, 0))) < 200, played)
+	# 5. a whispered line dips the music
+	chat.reveal_all()
+	chat.add_sentence(1, "\"Keep your voice down,\" she whispers.", {"delivery": "whisper"}, false, false, [],
+					  {"delivery": "whisper"})
+	await get_tree().create_timer(0.8).timeout
+	_dcheck("a whisper dips the music", audio.music_gain() < -4.0, audio.music_gain())
+	chat.reveal_all()
+	await get_tree().create_timer(6.0).timeout
+	# 6. the focus state: muffled and quieter while typing in a task situation
+	audio.set_focus(true)
+	await get_tree().create_timer(1.0).timeout
+	var mi := AudioServer.get_bus_index("Music")
+	var lp_on := AudioServer.is_bus_effect_enabled(mi, AudioServer.get_bus_effect_count(mi) - 1)
+	_dcheck("focus: the music is muffled and quieter", lp_on and absf(audio.music_gain() - AudioMix.FOCUS_DB) < 0.6,
+			audio.music_gain())
+	audio.set_focus(false)
+	await get_tree().create_timer(1.0).timeout
+	lp_on = AudioServer.is_bus_effect_enabled(mi, AudioServer.get_bus_effect_count(mi) - 1)
+	_dcheck("sending the action ends the focus", not lp_on and absf(audio.music_gain()) < 0.6, audio.music_gain())
+	# 7. the Ambience slider drives its bus
+	GameSettings.data["vol_ambience"] = 0.25
+	_apply_setting("vol_ambience")
+	var ai := AudioServer.get_bus_index("Ambience")
+	_dcheck("the Ambience volume setting drives its bus", absf(AudioServer.get_bus_volume_db(ai) - linear_to_db(0.25)) < 0.1)
+	GameSettings.data["vol_ambience"] = GameSettings.DEFAULTS["vol_ambience"]
+	# 8. reduced audio: no stinger, no sound, no dip; the compressor on
+	GameSettings.data["reduced_audio"] = true
+	_apply_setting("reduced_audio")
+	audio.apply({"sting": A.path_join("sting-reveal.ogg")})
+	audio.play_sfx([sfx])
+	await get_tree().create_timer(0.5).timeout
+	_dcheck("reduced audio: no stinger, no sound effect", not audio.sting.playing
+			and audio.sfx_pool.all(func(p): return not p.playing))
+	_dcheck("reduced audio: the output compressor is on, the music softer",
+			AudioServer.is_bus_effect_enabled(0, AudioServer.get_bus_effect_count(0) - 1) and audio.music_a.volume_db < -2.0,
+			audio.music_a.volume_db)
+	GameSettings.data["reduced_audio"] = false
+	_apply_setting("reduced_audio")
+	# 9. silence: an empty piece fades the music out
+	audio.apply({"music": ""})
+	await get_tree().create_timer(3.0).timeout
+	_dcheck("an empty piece means silence", not audio.music_a.playing and not audio.music_b.playing)
+	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
+	var fl := FileAccess.open(dir.path_join("checks.json"), FileAccess.WRITE)
+	fl.store_string(JSON.stringify({"checks": _demo_checks, "log": audio.log}, "  "))
+	print("%s (%d checks)" % ["ALL OK" if bad == 0 else "%d FAILED" % bad, _demo_checks.size()])
+	get_tree().quit()
 
 
 func _demo_reveal() -> void:

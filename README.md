@@ -155,6 +155,10 @@ The world's music and sounds then take their feel (instruments, texture, pace), 
 
 At the end, a list lets you **listen to each piece (▶)**, pick your favourite **version**, tick the ones you don't like and **make them again**. **Music settings...** on that list changes the settings later; only the pieces that change are made again. **Stop** keeps what's already made; the rest can be made later from the start screen. Each new session then gets an opening sound of its own, made in about a minute before the first turn (Settings can turn this off).
 
+**While you play,** the world's music follows the mood of the story, each place has its own background sound (by day and by night), short musical stings mark setbacks and surprises, and some things the narration describes are heard (a door slamming, a distant horn). It stays sparse on purpose. Settings has a volume for each (Music, Ambience, Effects), "Music follows the story", and **Reduced audio** for anyone sensitive to sudden sounds (no stings, effects or swells; steady, softer music).
+
+**How the narrator says names.** The narrator's voice only knows English words, so the Creator gives it a respelling for each invented or foreign name ("Tomás" = "toe moss"). **Create a world... > How the narrator says a world's names** lists them: press ▶ to hear one, and change its respelling if it sounds wrong.
+
 While it works, the steps scroll by and each question appears as a card. When it proposes a style, **the whole window changes to show it**. At the end, click **Play it now**. **Stop** cancels at any point and keeps nothing of a world that wasn't finished.
 
 **In a text window instead:** double-click `creator.bat` (or the "AI Dungeon Master Creator" shortcut), or run `./creator.sh` from Git Bash or WSL. A menu offers the same three choices, and you type the answers. At the end it shows the new world's name, for example `my-world-3f9a`, and the world is on the game's start screen.

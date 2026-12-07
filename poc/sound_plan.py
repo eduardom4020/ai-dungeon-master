@@ -303,8 +303,9 @@ def clean_plan(raw: dict, places: dict, start_place: str = "", settings: dict | 
         kid = _slug(plain(kid))
         if pid in places and kid in ids:
             mapping[pid] = kid
-    for pid in places:  # a place the model skipped goes to the first kind
-        mapping.setdefault(pid, kinds[0]["id"])
+    guessed = [pid for pid in places if pid not in mapping]
+    for pid in guessed:  # a place the model skipped: the first kind for now, marked as a guess
+        mapping[pid] = kinds[0]["id"]  # (the live mix decides those by meaning: sound_mix.Mix.place_kind)
     sfx, seen = [], set()
     for t in (raw.get("things") or [])[:MAX_THINGS]:
         sound = plain(t.get("sound"), 160) if isinstance(t, dict) else ""
@@ -319,9 +320,12 @@ def clean_plan(raw: dict, places: dict, start_place: str = "", settings: dict | 
         except (TypeError, ValueError):
             secs = 3.0
         sfx.append({"id": f"sfx-{tid}", "kind": "sfx", "loop": False, "seconds": secs,
-                    "label": tid.replace("-", " "), "prompt": sound})
+                    "label": tid.replace("-", " "), "prompt": sound,
+                    # phrases that mean it happens in a narration (phase 9's sound cues)
+                    "cues": [plain(x, 40).lower() for x in t.get("cues", [])][:4]
+                    if isinstance(t.get("cues"), list) else []})
     return apply_score({"version": 1, "music_style": style, "place_kinds": kinds, "places": mapping,
-                        "start_kind": mapping.get(start_place, kinds[0]["id"]),
+                        "start_kind": mapping.get(start_place, kinds[0]["id"]), "places_guessed": guessed,
                         "settings": clean_settings(settings), "score": {},
                         "clips": _music(style) + amb + sfx + _stingers(style)})
 

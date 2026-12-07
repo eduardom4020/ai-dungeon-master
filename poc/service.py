@@ -296,6 +296,7 @@ class Game:
         self.klock = threading.Lock()
         self.msg_links = {}  # msg id -> entry ids already linked in it (first mention only)
         self.settings = {"voice": True, "suggestions": True, "music_adaptation": True}  # the player's (phase 5)
+        self.mix = None  # the live mix (phase 9, sound_mix.py): None for a world without a library
 
     # ---- sending (several threads send: the turn, the NPC pool, the voice)
     def send(self, msg: dict, binary: bytes = None):
@@ -338,9 +339,10 @@ class Game:
                 del self.messages[old]
         self.messages[self.cur_msg]["sentences"].append(text)
         links, label, entry, newly = self._know(speaker, text, self.cur_msg)
+        sfx = self.mix.sentence_sfx(text) if self.mix and speaker == "DM" and not self.ooc else []
         self.send({"type": "sentence", "turn": self.turn, "msg": self.cur_msg, "speaker": speaker, "text": text,
                    "tag": self.tagger.tag(text), "ooc": self.ooc, "style": self.style_key(speaker),
-                   "label": label, "entry": entry, "links": links})
+                   "label": label, "entry": entry, "links": links, "sfx": sfx})
         if newly:  # a link to something just learned must open its entry at once
             self.send_knowledge()
         self.speech.say(self.turn, self.cur_msg, speaker, text, voice_name)
@@ -458,6 +460,8 @@ class Game:
                     sent["links"] = knowledge.links(world, sent["text"], level, linked)
                 if item["speaker"] != "DM":
                     item["label"], item["entry"] = knowledge.speaker_label(world, item["speaker"])
+        self._open_mix(world, ref)
+        self._open_names(world)
         notes = self._notes_path()
         self.send({"type": "opened", "session": ref, "state": self._state(), "history": history, "theme": theme,
                    "notes": notes.read_text(encoding="utf-8") if notes and notes.exists() else ""})
@@ -472,6 +476,102 @@ class Game:
             self._style_new_characters()
 
     # ---- characters' own looks (speaker_style.py) --------------------------------
+    # ---- the live mix (phase 9)
+    def _open_mix(self, world, ref):
+        """The session's mix: the world's library, its cue phrases (written once by
+        the Sound Designer for worlds planned before phase 9), the opening sound."""
+        self.mix = None
+        try:
+            import sound_designer
+            import sound_mix
+            import sound_plan
+            wd = campaign.world_dir(world.campaign) if world.campaign else None
+            plan = sound_plan.load_plan(wd) if wd else None
+            if not plan:
+                return
+            if sound_designer.write_cues(plan):
+                sound_plan.save_plan(wd, plan)
+            self.mix = sound_mix.Mix(wd, ask=sound_designer.sound_designer)
+            if not self.mix.ready:
+                self.mix = None
+                return
+            self.mix.adapt = bool(self.settings.get("music_adaptation", True))
+            first = self.mix.opening(world, ref.split("/")[-1], fresh=not world.recent_history)
+            if first:
+                print(f"[mix] opening: {_short_mix(first)}", flush=True)
+                self.send({"type": "mix", **first})
+        except Exception:  # noqa: BLE001 -- sound is a bonus: never block a session
+            import traceback
+            traceback.print_exc()
+            self.mix = None
+
+    def _open_names(self, world):
+        """How the narrator says this world's names (pronounce.py): built once per
+        world (names new since then are added), then loaded into the voice."""
+        if not self.speech.voice or not world.campaign:
+            return
+        try:
+            import pronounce
+            wd = campaign.world_dir(world.campaign)
+            lex = pronounce.build(wd, pronounce.ask_json_local, world=world)  # on each name's owner
+            self.speech.voice.set_lexicon(pronounce.phonemes(lex))
+            print(f"[voice] {len(pronounce.phonemes(lex))} names it can say now", flush=True)
+        except Exception:  # noqa: BLE001 -- the voice still speaks, without them
+            import traceback
+            traceback.print_exc()
+
+    def say_name(self, world_id: str, word: str, say: str = ""):
+        """The Creator's ▶: one name as the narrator says it, with `say` if given."""
+        import pronounce
+        v = self.speech.voice
+        if not v:
+            self.send({"type": "name_audio", "word": word, "ok": False, "why": "the voice is off or not installed"})
+            return
+        ph = pronounce.from_say(say) if say else pronounce.phonemes(pronounce.load(campaign.world_dir(world_id))).get(word, "")
+        # (only the voice hears it: the spelling is never sent as text)
+        if not ph and not pronounce.known(word):
+            self.send({"type": "name_audio", "word": word, "ok": False,
+                       "why": "write it in ordinary English words: " + ", ".join(pronounce._bad(say)) + " isn't one"})
+            return
+        saved = {}
+        for g in v.g2p.values():
+            saved[id(g)] = g.lexicon.golds.get(word)
+            if ph:
+                g.lexicon.golds[word] = ph
+        try:
+            pcm = v.speak_text(word, self.speech_voice("DM"))
+        finally:
+            for g in v.g2p.values():
+                if saved[id(g)] is None:
+                    g.lexicon.golds.pop(word, None)
+                else:
+                    g.lexicon.golds[word] = saved[id(g)]
+        self.send({"type": "name_audio", "word": word, "ok": True, "rate": 24000, "samples": int(pcm.size)},
+                  pcm.tobytes())
+
+    def _mix_verdict(self, verdict, player_input):
+        """The verdict is in, the narration starts: its stinger, if any."""
+        if not self.mix:
+            return
+        sting = self.mix.on_verdict(verdict, challenge=bool(suggestions.TASK_WORDS.search(player_input)))
+        if sting:
+            print(f"[mix] turn {self.turn} verdict {verdict.get('outcome')}: sting {Path(sting).stem}", flush=True)
+            self.send({"type": "mix", "sting": sting})
+
+    def _mix_after(self, player_input, dm_text, verdict):
+        if not self.mix:
+            return
+        try:
+            self.mix.adapt = bool(self.settings.get("music_adaptation", True))
+            out = self.mix.after_turn(self.world, player_input, dm_text, verdict)
+            print(f"[mix] turn {self.turn} after: {_short_mix(out) or 'no change'} (mood {self.mix.mood}, "
+                  f"at {self.world.location!r})", flush=True)
+            if out:
+                self.send({"type": "mix", **out})
+        except Exception:  # noqa: BLE001
+            import traceback
+            traceback.print_exc()
+
     def _load_styles(self, theme: dict) -> dict:
         """The world's character and group styles, plus this session's (the
         DM's), merged into the theme sent to the client."""
@@ -503,6 +603,9 @@ class Game:
         """After the reply (one at a time with the model): the suggestions the
         player sees first, then the stylist's looks for new characters."""
         def run():
+            # Off the turn's own job: a quick next move must never meet "busy" (the
+            # next turn waits for this thread instead: _wait_stylist).
+            self._mix_after(player_input, dm_text, verdict)
             try:
                 self._suggest(player_input, dm_text, verdict)
             finally:
@@ -602,14 +705,19 @@ class Game:
         try:
             dm_text, verdict = orchestrator.run_turn(
                 self.world, text, stream_cb=split.feed, on_note=on_note, on_npc_line=on_npc_line,
-                on_npc_sentence=on_npc_sentence, on_timing=lambda ev, s: self.marks.setdefault(ev, round(s, 3)))
+                on_npc_sentence=on_npc_sentence, on_timing=lambda ev, s: self.marks.setdefault(ev, round(s, 3)),
+                on_verdict=lambda v: self._mix_verdict(v, text))
             split.finish()
         finally:
             self.ooc = False
         # suggesting: the suggestions call will run (the client's tests wait for it)
         suggesting = bool(self.settings.get("suggestions", True)) and suggestions.worth_asking(text, dm_text, verdict)
         self._done(dm_text, {"awaiting_player": bool(verdict.get("awaiting_player")), "suggesting": suggesting})
-        self._after_turn(text, dm_text, verdict)
+        self._after_turn(text, dm_text, verdict)  # (the mix's music and bed come first, in there)
+
+
+def _short_mix(m: dict) -> str:
+    return ", ".join(f"{k}={Path(v).stem if k != 'mood' and v else v}" for k, v in (m or {}).items())
 
 
 def _theme_name(world_id: str) -> str:
@@ -690,7 +798,8 @@ def serve(port: int, token: str, voice_enabled: bool):
             creator["io"] = io
             try:
                 creator_remote.run(str(msg.get("mode", "new")), io, name=str(msg.get("name", "")),
-                                   wiki=str(msg.get("wiki", "")), world=str(msg.get("world", "")))
+                                   wiki=str(msg.get("wiki", "")), world=str(msg.get("world", "")),
+                                   voice_on=bool(game.speech.voice))
             except creator_remote.Cancelled:
                 game.send({"type": "creator", "kind": "cancelled"})
             except BaseException as e:  # noqa: BLE001 -- also SystemExit ("no usable outline")
@@ -729,6 +838,8 @@ def serve(port: int, token: str, voice_enabled: bool):
                 creator["io"].answer(msg.get("id"), msg.get("value"))
             elif kind == "creator_cancel" and creator["io"] is not None:
                 creator["io"].cancel()
+            elif kind == "say_name":  # the Creator's ▶ on a name
+                game.say_name(str(msg.get("world", "")), str(msg.get("word", "")), str(msg.get("say", "")))
             elif kind == "llm_done":
                 llm.answer(msg.get("id"), msg.get("ok"))
             elif kind == "notes":

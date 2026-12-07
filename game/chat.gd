@@ -20,6 +20,8 @@ var hints := {}                  # glossary entry id -> one line, the links' too
 
 ## A glossary link or a speaker's name was clicked (phase 4).
 signal entry_clicked(entry: String)
+signal bubble_started(b: Bubble)
+var voice_pace := 0.0  ## seconds per character of the narrator's speech (0: voice off); main.gd measures it  ## a bubble starts revealing (its sounds play now: phase 9)
 
 
 func _ready() -> void:
@@ -156,8 +158,10 @@ func start_message(id: int, speaker: String, ooc: bool, style_key := "", label :
 
 
 ## A sentence: its bubble is created now and revealed in its turn.
-## instant: history (no animation).
-func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := false, links := []) -> Bubble:
+## instant: history (no animation). meta: set on the bubble before it can
+## start revealing (its sounds and delivery for the live mix, phase 9).
+func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := false, links := [],
+				  meta := {}) -> Bubble:
 	var g: Dictionary = groups[id]
 	var b := Bubble.new()
 	b.reduced_motion = reduced_motion
@@ -166,6 +170,8 @@ func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := 
 	b.hints = hints
 	b.links = links
 	b.setup(pack, text, tag, "narration" if g["speaker"] == "DM" else "npc", ooc)
+	for k in meta:
+		b.set_meta(k, meta[k])
 	b.link_clicked.connect(func(e): entry_clicked.emit(e))
 	if b.style == "sound":
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -252,6 +258,8 @@ func _next() -> void:
 		revealed_order.append(b)
 		max_concurrent = maxi(max_concurrent, _revealing_count())
 		b.revealed.connect(_on_revealed, CONNECT_ONE_SHOT)
+		bubble_started.emit(b)
+		b.voice_pace = voice_pace if b.kind in ["narration", "npc"] else 0.0  # only what the voice reads
 		b.reveal()
 		return
 

@@ -25,6 +25,7 @@ var speaker_style := {}          # the speaker's own look, if they have one (The
 var intensity := 0
 var reduced_motion := false
 var text_speed := 1.0
+var voice_pace := 0.0  # seconds per character while the voice reads it (0: the style's own pace; phase 9)
 var label: RichTextLabel
 var fx: RevealFX                 # how the text arrives: the theme's reveal (phase 5)
 var _links_styled := false       # links get their underline once the text is all there
@@ -233,6 +234,9 @@ func reveal() -> void:
 	var chars := label.get_total_character_count()
 	var cps: float = SPEED.get(style, 55.0) * maxf(text_speed, 0.1)
 	var seconds := clampf(chars / cps, 0.05, 8.0)
+	if voice_pace > 0.0 and style != "sound" and style != "document":  # paced to the narrator's voice
+		seconds = clampf(chars * voice_pace, 0.3, 20.0)
+		cps = chars / seconds
 	if style == "shout" and not reduced_motion and GameSettings.effect_strength() > 0.0:
 		_shake(0.45 * GameSettings.effect_strength())
 	# the letters' own fade (the effect's tail) finishes within the reveal

@@ -63,6 +63,12 @@ Each theme has its own way of revealing text (`themes/README.md`, "How the text 
 - `--demo-creator=<dir>`: every card, with no model;
 - `--creator-test=<dir> --creator-mode=new|wiki|style [--creator-wiki=<folder>] [--creator-cancel]`: the real thing, answering each card by itself.
 
+**The live mix (phase 9).** `audio_mix.gd` plays the world's library. The service decides what plays (`poc/sound_mix.py`) and sends a `mix` message (`music`, `ambience`, `sting`, `mood`; "" is silence) and, on a sentence, its `sfx`. Music and ambience crossfade between two players each, on the Music and Ambience buses. A stinger ducks the music. A sentence's sounds play when its bubble starts revealing (`chat.bubble_started`): `add_sentence` takes the bubble's metadata before it can start. A whispered line dips the music and a shouted one swells it. In a task situation (suggestions are out), typing puts the music in focus (muffled and quieter) until the turn is sent. Tests: `--demo-mix=<dir> --mix-audio=<a world's audio folder>`, 13 checks with no model.
+
+**The narrator voice beta (phase 9).**
+- The text reveal follows the voice: the narrator's speaking rate is measured from the clips that arrive (`_learn_pace`), and voiced bubbles reveal at that pace.
+- "How the narrator says a world's names" (a Creator card, `names`) lists the names the voice's dictionary doesn't know. Each has an editable respelling, and ▶ sends `say_name` and plays the `name_audio` that comes back. Test: `--creator-test=<dir> --creator-mode=names --creator-world=<id>`.
+
 **The sound library (phase 8).** The Sound Designer (`poc/sound_designer.py`, an agent of its own) plans it; the Creator's last step, and the start screen's "Music and sounds for a world I already made", plan and make the world's music and sounds. The window shows a progress card (`sound` messages), then the library card (`library`): a ▶ preview for each piece (OGG files loaded at runtime) and "Make again" ticks. Making them needs the whole GPU, so the service asks the window to stop llama-server and to start it again afterwards (`{"type": "llm", "action": "stop"|"start", "id"}`, answered with `llm_done`); Godot owns the processes. A new session's top-up (its opening sound) uses the same swap and shows as a status line (`topup`). Tests:
 - `--creator-test=<dir> --creator-mode=sound --creator-world=<id>`: the whole library with the real models, its checks, then Play (and the top-up);
 - `--creator-regen`: also makes one piece again from the library card;

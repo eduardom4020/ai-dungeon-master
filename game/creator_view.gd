@@ -18,6 +18,7 @@ signal cancelled
 signal play(world: String)
 signal preview_theme(theme: Dictionary)
 signal closed
+signal say_name(world: String, word: String, say: String)  ## the ▶ on a name (phase 9)
 
 const PROVENANCE := {
 	"Defined by the creator": ["Yours", "the wiki says so"],
@@ -129,6 +130,18 @@ func show_start(world_list: Array) -> void:
 		srow.add_child(b)
 	sounds.get_child(0).add_child(srow)
 	_body.add_child(sounds)
+	var voices := _choice_card("How the narrator says a world's names",
+		"The narrator's voice only knows English words: invented and foreign names get a respelling you can hear and fix.", Callable())
+	var vrow := HFlowContainer.new()
+	for w in worlds:
+		var b := Button.new()
+		b.text = str(w.get("id", ""))
+		b.focus_mode = Control.FOCUS_NONE
+		var id := str(w.get("id", ""))
+		b.pressed.connect(func(): _start("names", "", "", id))
+		vrow.add_child(b)
+	voices.get_child(0).add_child(vrow)
+	_body.add_child(voices)
 
 
 func _pick_folder(name_edit: LineEdit) -> void:
@@ -181,6 +194,8 @@ func on_message(m: Dictionary) -> void:
 			_card_library(m)
 		"music_settings":
 			_card_music_settings(m)
+		"names":
+			_card_names(m)
 		"done":
 			_card_done(str(m.get("world", "")))
 		"error":
@@ -721,6 +736,93 @@ func _card_music_settings(m: Dictionary) -> void:
 	row.add_child(reset)
 	box.add_child(row)
 	_show_card(card)
+
+
+## The names the narrator's dictionary doesn't know: a respelling in ordinary
+## English words (stressed syllable marked *), ▶ to hear it as the narrator will.
+func _card_names(m: Dictionary) -> void:
+	var id := int(m["id"])
+	var world := str(m.get("world", ""))
+	var card := _card()
+	card.name = "names_card"
+	var box: VBoxContainer = card.get_child(0)
+	box.add_child(_text("The narrator only knows English words. Each name below is said as its phonetic spelling on the right: ordinary English words, one per syllable, with * after the stressed one (\"toe moss*\" for Tomás). It is kept with whoever owns the name, and only the voice uses it: the story always shows the name as written. Press ▶ to hear it."))
+	var edits := {}
+	for r in m.get("rows", []):
+		var word := str(r.get("word", ""))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		var nl := _text(word)
+		nl.autowrap_mode = TextServer.AUTOWRAP_OFF
+		nl.custom_minimum_size.x = 150
+		var owners: Array = r.get("owners", [])
+		if not owners.is_empty():  # whose name it is: the spelling is kept with them
+			nl.tooltip_text = "The name of: " + ", ".join(owners)
+			nl.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(nl)
+		var say := LineEdit.new()
+		say.name = "say_" + word
+		say.text = str(r.get("say", ""))
+		say.placeholder_text = "ordinary English words, e.g. toe moss*"
+		say.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		say.text_changed.connect(func(t): edits[word] = t)
+		row.add_child(say)
+		var play := Button.new()
+		play.name = "hear_" + word
+		play.text = "▶"
+		play.tooltip_text = "Hear it as the narrator will say it"
+		play.focus_mode = Control.FOCUS_NONE
+		play.pressed.connect(func(): say_name.emit(world, word, say.text))
+		row.add_child(play)
+		var st := _text("" if bool(r.get("ok", false)) else "needs your help", true, not bool(r.get("ok", false)))
+		st.autowrap_mode = TextServer.AUTOWRAP_OFF
+		st.name = "status_" + word
+		row.add_child(st)
+		box.add_child(row)
+	var buttons := HBoxContainer.new()
+	var save := Button.new()
+	save.text = "Check my changes"
+	save.name = "names_check"
+	save.focus_mode = Control.FOCUS_NONE
+	save.pressed.connect(func(): answer(id, {"say": edits, "done": false}))
+	buttons.add_child(save)
+	var go := Button.new()
+	go.text = "Continue"
+	go.name = "names_continue"
+	go.focus_mode = Control.FOCUS_NONE
+	go.pressed.connect(func(): answer(id, {"say": edits, "done": true}))
+	buttons.add_child(go)
+	box.add_child(buttons)
+	_show_card(card)
+
+
+## A name's audio from the service: play it (16-bit mono PCM).
+func play_pcm(word: String, pcm: PackedByteArray, rate: int) -> void:
+	var clip := AudioStreamWAV.new()
+	clip.format = AudioStreamWAV.FORMAT_16_BITS
+	clip.mix_rate = rate
+	clip.stereo = false
+	clip.data = pcm
+	_stop_preview()
+	if _player == null:
+		_player = AudioStreamPlayer.new()
+		add_child(_player)
+		_player.finished.connect(func(): _playing_id = "")
+	_player.stream = clip
+	_player.play()
+	_playing_id = "name:" + word
+	heard.append(word)
+
+
+func name_problem(word: String, why: String) -> void:
+	if _current and is_instance_valid(_current):
+		var st: Label = _current.find_child("status_" + word, true, false)
+		if st:
+			st.text = why
+			st.add_theme_color_override("font_color", Color(0.85, 0.3, 0.25))
+
+
+var heard: Array = []  # for tests: the names played
 
 
 var _ref_targets: Array = []   # [[id, label], ...] what a reference can inspire
