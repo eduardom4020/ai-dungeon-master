@@ -84,6 +84,8 @@ var pack: ThemePack
 var backdrop: Backdrop
 var chat: Chat
 var start_panel: VBoxContainer
+var setup: SetupScreen            # the setup screen while a session starts (phase 10)
+var voice_held := false           # the opening's voice waits for Begin
 var input: PromptBox
 var player: AudioStreamPlayer
 var audio: AudioMix               # the live mix: music, ambience, effects (phase 9)
@@ -122,6 +124,9 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else "true"
 	_load_settings()
 	_build_ui()
+	setup = SetupScreen.new()  # last: on top of everything
+	add_child(setup)
+	setup.begun.connect(_on_begun)
 	_apply_setting("*")
 	if args.has("demo-themes"):
 		_demo_all_themes()
@@ -146,6 +151,9 @@ func _ready() -> void:
 		return
 	if args.has("demo-creator"):
 		_demo_creator()
+		return
+	if args.has("demo-setup"):
+		_demo_setup()
 		return
 	if not args.has("config"):
 		_status("No --config=<launcher.json> given.")
@@ -405,14 +413,14 @@ func _open_entry(id: String) -> void:
 func _status_place(state: Dictionary) -> void:
 	var here: Dictionary = knowledge.get("here", {})
 	var place := str(here.get("place", {}).get("name", "")) if not here.is_empty() else str(state.get("location", ""))
-	_status("%s | %s" % [place, state.get("clock", "")])
+	_status("%s | %s" % [place, state.get("clock", "")], false)
 
 
 func _on_knowledge(k: Dictionary) -> void:
 	knowledge = k
 	var here: Dictionary = k.get("here", {})
 	if not here.is_empty():
-		_status("%s | %s" % [here.get("place", {}).get("name", ""), here.get("clock", "")])
+		_status("%s | %s" % [here.get("place", {}).get("name", ""), here.get("clock", "")], false)
 	for pn in [here_panel, glossary, timeline, graph_panel]:
 		pn.set_knowledge(k)
 	var hints := {}
@@ -421,14 +429,17 @@ func _on_knowledge(k: Dictionary) -> void:
 	chat.update_knowledge(hints, k.get("labels", {}))
 
 
-func _status(text: String) -> void:
+func _status(text: String, progress := true) -> void:
 	status.text = text
+	if progress and setup and setup.visible:
+		setup.set_status(text)
 	print(text)
 
 
 # ---- the start screen ------------------------------------------------------------
 func _show_start(worlds: Array, last: String) -> void:
 	worlds_list = worlds
+	setup.visible = false
 	if audio:
 		audio.stop_all()
 	for c in start_panel.get_children():
@@ -685,6 +696,33 @@ func _creator_auto(m: Dictionary) -> void:
 			_creator_test_end(dir)
 
 
+## --demo-setup=<dir>: the setup screen with a sample world, waiting then ready (no model).
+func _demo_setup() -> void:
+	var dir: String = args["demo-setup"]
+	DirAccess.make_dir_recursive_absolute(dir)
+	setup.open()  # what _begin_session does, without a service
+	chat.held = true
+	voice_held = true
+	setup.show_card({"title": "Lanternfall", "tone": "Noir-fantasy steampunk: magical tech (glasslings) in a rain-soaked republic with medieval religion, corporate dystopia, and underground grit.",
+					 "place": "The Undercroft", "clock": "412th of King Aldric, 12th of Saint Ignatius (Iron-Month), dawn"})
+	_status("Making this session's sounds: 2 of 5...")
+	await get_tree().create_timer(1.0).timeout
+	get_viewport().get_texture().get_image().save_png(dir.path_join("setup-waiting.png"))
+	var begin: Button = setup.find_child("begin", true, false)
+	_dcheck("Begin is off while the session is set up", begin.disabled)
+	_dcheck("the progress is shown", (setup.find_child("setup_status", true, false) as Label).text.begins_with("Making this session's sounds"))
+	chat.add_note("The opening would be here.")
+	_dcheck("the story waits behind the screen", chat.held)
+	_setup_ready()
+	await get_tree().create_timer(0.5).timeout
+	get_viewport().get_texture().get_image().save_png(dir.path_join("setup-ready.png"))
+	_dcheck("Begin is on once the opening is there", not begin.disabled)
+	begin.pressed.emit()
+	await get_tree().create_timer(0.3).timeout
+	_dcheck("Begin closes the screen and the story reveals", not setup.visible and not chat.held and not voice_held)
+	_creator_test_end(dir)
+
+
 func _creator_test_end(dir: String) -> void:
 	var bad := _demo_checks.filter(func(c): return not c["pass"]).size()
 	var fl := FileAccess.open(dir.path_join("checks.json"), FileAccess.WRITE)
@@ -697,8 +735,33 @@ func _creator_test_end(dir: String) -> void:
 
 func _begin_session(msg: Dictionary) -> void:
 	start_panel.visible = false
+	setup.open(msg.get("type", "") == "resume")
+	chat.held = true      # the opening reveals and speaks once the player presses Begin
+	voice_held = true
 	_status("Loading...")
 	_send(msg)
+
+
+## The opening (or the resumed story) is there: the setup screen offers Begin.
+func _setup_ready(text := "Your story is ready.") -> void:
+	if not setup.visible or setup.ready_now:
+		return
+	setup.set_ready(text)
+	if args.has("autoplay"):  # tests: read the screen, then press Begin like a player
+		_check("setup screen: the world's card and how to play",
+			   setup.card.get("title", "") != "" and setup.find_child("how_to_play", true, false).get_child_count() >= 5,
+			   str(setup.card.get("title", "")))
+		await get_tree().create_timer(0.3).timeout
+		(setup.find_child("begin", true, false) as Button).pressed.emit()
+
+
+func _on_begun() -> void:
+	chat.release()
+	voice_held = false
+	_next_in_queue()
+	turn_rec["setup_begun"] = (Time.get_ticks_usec() - t_sent) / 1000000.0
+	if input.visible:
+		input.grab_focus()
 
 
 ## The last exchanges of a resumed session, shown at once (no animation, no voice).
@@ -830,7 +893,7 @@ func _finish_active() -> void:
 
 
 func _next_in_queue() -> void:
-	if active != -1 or not autoplay_on:
+	if active != -1 or not autoplay_on or voice_held:
 		return
 	while not queue.is_empty():
 		var id: int = queue.pop_front()
@@ -1045,6 +1108,8 @@ func _on_message(m: Dictionary) -> void:
 			_llm_switch(m)
 		"topup":  # the session's own sounds, before its first turn (phase 8)
 			_status(str(m.get("text", "")))
+		"setup":  # the world's card for the setup screen (phase 10)
+			setup.show_card(m)
 		"creator":  # the world Creator (phase 7, poc/creator_remote.py)
 			creator.on_message(m)
 			if args.has("creator-test"):
@@ -1060,6 +1125,7 @@ func _on_message(m: Dictionary) -> void:
 			if not m.get("history", []).is_empty():
 				busy = false  # a resumed session: the player's move
 				turn_rec["history_items"] = m["history"].size()
+				_setup_ready()
 				if args.has("autoplay"):
 					_turn_finished({})
 		"turn_start":
@@ -1067,9 +1133,11 @@ func _on_message(m: Dictionary) -> void:
 		"note":
 			_mark("first_text")
 			chat.add_note(str(m["text"]))
+			_setup_ready()
 		"sentence":
 			_mark("first_text")
 			_mark("first_dm_sentence" if m["speaker"] == "DM" else "first_npc_sentence")
+			_setup_ready()
 			var id := int(m["msg"])
 			if not messages.has(id):
 				_new_message(id, m["speaker"], bool(m.get("ooc", false)), str(m.get("style", "")),
@@ -1131,6 +1199,7 @@ func _on_message(m: Dictionary) -> void:
 			_status_place(m["state"])
 			busy = false
 			input.grab_input_focus()
+			_setup_ready()  # an opening with nothing to say
 			_turn_finished(m)
 		"error":
 			if str(m.get("message", "")).begins_with("busy") and last_turn_text != "":
@@ -1139,6 +1208,7 @@ func _on_message(m: Dictionary) -> void:
 				_send({"type": "turn", "text": last_turn_text})
 				return
 			chat.add_note("Error: %s" % m["message"])
+			_setup_ready("Something went wrong: %s" % m["message"])
 			busy = false
 			_turn_finished(m)
 
@@ -1225,6 +1295,8 @@ func _send_turn(text: String, from := Rect2(), from_radius := 22.0) -> void:
 	audio.set_focus(false)  # the action is sent: the music comes out of focus with the verdict
 	busy = true
 	_stop_playback(true)        # the player moved on: fade the narration out
+	chat.reveal_all()           # and show the rest of it at once: the reveal follows the voice
+								# (phase 9), and the new turn's text would wait behind it
 	queue.clear()
 	autoplay_on = true          # the new turn's messages play by themselves
 	for id in voiced:           # the service stops voicing the old turn
@@ -1274,7 +1346,7 @@ func _load_autoplay() -> void:
 		if line.strip_edges() == "":
 			continue
 		var r = JSON.parse_string(line)
-		if r is Dictionary and r.has("input") and str(r["input"]) != "":
+		if r is Dictionary and r.get("input") != null and str(r["input"]) != "":  # (a null input is the opening)
 			auto_inputs.append(str(r["input"]))
 	auto_inputs = auto_inputs.slice(0, int(args.get("turns", "10")))
 	auto_log = FileAccess.open(args.get("log", "user://autoplay.jsonl"), FileAccess.WRITE)
@@ -1416,8 +1488,11 @@ func _check_fade() -> void:
 # ---- --ui-test: the play-mode checks, every turn ----------------------------------
 func _ui_checks() -> void:
 	# Wait for the reveal to finish (the text keeps arriving while it reveals).
+	# Since phase 9 the reveal follows the voice (up to 20 s a bubble), so a
+	# long opening takes minutes: wait up to 20 s per sentence.
 	var waited := 0.0
-	while chat.is_busy() and waited < 60.0:
+	var limit := maxf(60.0, 20.0 * float(turn_rec.get("sentences", 0)))
+	while chat.is_busy() and waited < limit:
 		await get_tree().create_timer(0.1).timeout
 		waited += 0.1
 	var bubbles := 0
@@ -1835,11 +1910,11 @@ func _demo_prompt() -> void:
 			"%d of %d px" % [input._w, avail])
 	await _type("I sit at the bar.")
 	_dcheck("short text: it stays compact", absf(input._w - input._min_w()) < 3.0, input._w)
-	await _type(" I ask Grimbold about the man in the black coat, and whether he has been coming here long.")
+	await _type(" I ask Grimbold about the man in the black coat.")  # short enough for a narrow column
 	await _shot(dir, "2-wider")
 	_dcheck("longer text: it widens to follow it, still one line", input._w > min_w + 20 and input._w < avail
 			and is_equal_approx(input._goal_h, single), "%d px wide, %d px high" % [input._w, input._goal_h])
-	await _type(" Then I slide a coin across the counter, keep my voice low, and say that I can keep a secret if the pay is right, and that I have no friends in this town who would ask where the money came from.")
+	await _type(" Has he been coming here long? Then I slide a coin across the counter, keep my voice low, and say that I can keep a secret if the pay is right, and that I have no friends in this town who would ask where the money came from.")
 	await _shot(dir, "3-full-width-taller")
 	_dcheck("past the margins: full width, then taller", absf(input._w - input._avail()) < 3.0 and input._goal_h > single,
 			"%d px wide, %d px high" % [input._w, input._goal_h])

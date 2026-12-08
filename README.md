@@ -94,6 +94,8 @@ It saves your answers in `launcher.json` in the project folder. That file is onl
 - **Continue:** your last game, from where you stopped;
 - **New game:** one button per world. The project comes with three: **ashwick** (a cold border town, low fantasy), **lanternfall** and **quickplay**. Worlds you make yourself (section 4) appear here too.
 
+**While the game sets up,** a screen shows the world (its name, its tone, where and when you begin) and how to play. A new game in a world with its own music first makes a few sounds for this session, which takes about a minute; the screen says how far it is. When the story is ready, press **Begin** (or Enter): the opening waits for you.
+
 **How to play**
 - **Type what your character does** in the box at the bottom, and press **Enter**. For example: *I sit at the bar and ask the innkeeper about work.* **Shift + Enter** starts a new line.
 - Write what your character **tries**, not how it turns out. *"I climb the wall"* works. *"I climb the wall and the guards don't see me"* gets a gentle "that's not up to you", because the DM decides what happens.
@@ -174,6 +176,7 @@ The `.bat` windows stay open when something fails, so you can read the message. 
 | What you see | What to do |
 |---|---|
 | The setup didn't finish | Run `play.bat` again: it picks up where it stopped. |
+| "Godot couldn't prepare the game's files", or the window opens blank with "Parse Error" in it | Read `data\godot-import.log`. Check that launcher.json points at Godot **4.7.2**, then run `play.bat` again. |
 | "game does not exist", or Godot opens its project list | You ran Godot by hand from another folder. Use `play.bat` instead: it always finds the game. |
 | Setup says "Python is not installed" | Install Python 3.12 from python.org with **"Add python.exe to PATH"** ticked (or install uv), close the window, and run `play.bat` again. |
 | Setup fails while "Installing the game service's packages" | Usually no internet, or an antivirus blocking the download. Run `play.bat` again. |
@@ -214,6 +217,8 @@ The launchers run the PowerShell scripts in `scripts\`. These are the steps they
 
 ## More to read
 
+- [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt): the software, models and fonts the game uses, with their licences. `python scripts/notices/make_notices.py` writes it again from what is installed.
+- [docs/ai-disclosure.md](docs/ai-disclosure.md): what the AI makes, before release and while you play.
 - [docs/architecture.md](docs/architecture.md): a diagram of how the game window, the game service and the AI model work together.
 - [docs/project-overview.md](docs/project-overview.md): what this project is, how the AI agents work, how the model was chosen, and the older Docker version.
 - [docs/milestone-1-plan.md](docs/milestone-1-plan.md): the plan, and what's done.

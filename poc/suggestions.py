@@ -160,13 +160,21 @@ def suggest(world, player_input: str, dm_text: str, ask_json) -> dict:
     return {"task": task, "why": str(r.get("why", ""))[:120] if isinstance(r, dict) else "", "actions": actions}
 
 
-def ask_json_local(system: str, user: str, temperature: float = 0.4) -> dict:
-    """One JSON call to the game's model ({} on failure)."""
+def ask_json_local(system: str, user: str, temperature: float = 0.4, cancel=None) -> dict:
+    """One JSON call to the game's model ({} on failure). With `cancel` (a
+    threading.Event), the call streams and stops as soon as it's set: the
+    connection closes, which stops the model, so the player's next move
+    doesn't wait for suggestions nobody will see (phase 10)."""
     from agents import chat
     for _ in range(2):
+        if cancel is not None and cancel.is_set():
+            return {}
         try:
+            stream = {"stream": True, "on_token": lambda _p: cancel.is_set()} if cancel is not None else {}
             content, _ = chat([{"role": "system", "content": system}, {"role": "user", "content": user}],
-                              options={"temperature": temperature, "num_predict": 160}, json_format=True)
+                              options={"temperature": temperature, "num_predict": 160}, json_format=True, **stream)
+            if cancel is not None and cancel.is_set():
+                return {}
             data = json.loads(content)
             if isinstance(data, dict):
                 return data

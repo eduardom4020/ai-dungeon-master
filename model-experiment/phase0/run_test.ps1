@@ -36,7 +36,7 @@ while ($true) {
 }
 Write-Host ("server ready in {0:N1}s" -f ((Get-Date) - $t0).TotalSeconds)
 $env:ADM_LLM_BACKEND = "llamacpp"; $env:PYTHONIOENCODING = "utf-8"; $env:HF_HUB_OFFLINE = "1"
-$env:ADM_PERF = ""  # don't inherit the previous test's experiments in a queue
+$env:ADM_PERF = "none"  # the baseline: no experiments (a queue doesn't inherit the previous test's)
 foreach ($k in $GameEnv.Keys) { Set-Item "env:$k" $GameEnv[$k] }
 try {
     if ($Eval) {

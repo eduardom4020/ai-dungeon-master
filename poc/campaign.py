@@ -246,13 +246,16 @@ class Campaign:
         return self._client
 
     def wiki_collection(self):
-        """The wiki collection, (re)built if the pages changed."""
+        """The wiki collection, (re)built if the pages or the embedding model
+        changed. (Release gate: an index built by the Granite experiment on
+        3 Dec stayed in Ashwick, so every search matched nothing.)"""
         client = self._chroma()
         col = client.get_or_create_collection("wiki", metadata={"hnsw:space": "cosine"})
-        if (col.metadata or {}).get("wiki_hash") != self.wiki_hash:
+        meta = col.metadata or {}
+        if meta.get("wiki_hash") != self.wiki_hash or meta.get("embed_model") != embed_model():
             client.delete_collection("wiki")
-            col = client.create_collection("wiki", metadata={"hnsw:space": "cosine",
-                                                             "wiki_hash": self.wiki_hash})
+            col = client.create_collection("wiki", metadata={"hnsw:space": "cosine", "wiki_hash": self.wiki_hash,
+                                                             "embed_model": embed_model()})
             ids, docs, metas = zip(*self.chunks())
             col.add(ids=list(ids), documents=list(docs), metadatas=list(metas),
                     embeddings=embed(list(docs)))
@@ -260,7 +263,16 @@ class Campaign:
 
     def log_collection(self, session: str):
         name = "log-" + re.sub(r"[^a-zA-Z0-9._-]", "-", session)[:60].strip("-._") or "log-session"
-        return self._chroma().get_or_create_collection(name, metadata={"hnsw:space": "cosine"})
+        client = self._chroma()
+        col = client.get_or_create_collection(name, metadata={"hnsw:space": "cosine", "embed_model": embed_model()})
+        if (col.metadata or {}).get("embed_model") != embed_model():
+            # made by another embedding model: the same lines, embedded again
+            old = col.get(include=["documents", "metadatas"]) if col.count() else {"ids": []}
+            col = client.create_collection(name, metadata={"hnsw:space": "cosine", "embed_model": embed_model()})
+            if old["ids"]:
+                col.add(ids=old["ids"], documents=old["documents"], metadatas=old["metadatas"],
+                        embeddings=embed(old["documents"]))
+        return col
 
     def reset_log(self, session: str):
         try:
@@ -547,6 +559,13 @@ def start_session(world_id: str):
 
 
 _model = None
+
+
+def embed_model() -> str:
+    """The embedding model's name, kept with each index so one made by another
+    model is rebuilt instead of silently matching nothing."""
+    import embeddings
+    return embeddings.MODEL_NAME
 
 
 def embed(texts: list) -> list:

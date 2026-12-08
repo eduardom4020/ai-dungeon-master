@@ -35,7 +35,9 @@ _KAEL_NPCS = []
 # docs/performance-report-2026-12-02.md) are on by default; ADM_PERF=none
 # turns them all off, for comparisons.
 PERF_DEFAULT = "referee_cut,npc_stream,prompt_order"
-PERF = set(filter(None, os.environ.get("ADM_PERF", PERF_DEFAULT).split(","))) - {"none"}
+# An empty ADM_PERF means the defaults too (the release gate's first evals set
+# it to "" and so ran without all three, 7 Dec 2026); "none" turns them off.
+PERF = set(filter(None, (os.environ.get("ADM_PERF") or PERF_DEFAULT).split(","))) - {"none"}
 
 
 def set_player(world: "WorldState"):

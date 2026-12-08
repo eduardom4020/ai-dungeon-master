@@ -30,6 +30,7 @@ Client -> service (JSON text frames):
     {"type": "bye"}
 
 Service -> client, during a turn (or the opening), in this order per item:
+    {"type": "setup", "title", "tone", "place", "clock", "theme", "resumed"}  the setup screen's world card
     {"type": "turn_start", "turn": n}
     {"type": "note", "text"}                     out-of-character note (refused claim)
     {"type": "sentence", "msg", "speaker": "DM"|<NPC name>, "text", "turn", "tag", "ooc", "style"}
@@ -74,6 +75,7 @@ import hmac
 import json
 import os
 import queue
+import re
 import sys
 import threading
 import time
@@ -109,7 +111,7 @@ import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
 
-VERSION = "0.7.0-foundation"
+VERSION = "0.7.0"
 HISTORY = int(os.environ.get("ADM_VOICE_HISTORY", "10"))  # past messages that can be played again
 # The DM's stylist (speaker_style.py): on by default; at most this many
 # characters per session get a look of their own; the next turn waits at
@@ -291,6 +293,8 @@ class Game:
         self.theme_full = {}
         self.stylist_thread = None
         self.after_thread = None  # suggestions, then the stylist: after a turn, while the player reads
+        self.after_cancel = None  # set when the player moves on: the suggestions call stops
+        self.waited_before = 0.0  # how long the last move waited for the previous turn's after-work
         # phase 4: what the character knows (knowledge.py)
         self.camp = None
         self.klock = threading.Lock()
@@ -594,14 +598,22 @@ class Game:
                                        self.styles["speakers"], self.styles["groups"])
 
     def _wait_stylist(self):
+        """The model is busy with the last turn's after-work: the suggestions are
+        dropped (nobody will see them now), the stylist is waited for."""
+        t0 = time.monotonic()
+        if self.after_cancel is not None:
+            self.after_cancel.set()
         for t in (self.after_thread, self.stylist_thread):
             if t is not None and t.is_alive():
                 t.join(timeout=STYLIST_WAIT_S)
+        self.waited_before = round(time.monotonic() - t0, 3)
 
     # ---- suggested actions (phase 6, suggestions.py) -------------------------------
     def _after_turn(self, player_input, dm_text, verdict):
         """After the reply (one at a time with the model): the suggestions the
         player sees first, then the stylist's looks for new characters."""
+        self.after_cancel = threading.Event()  # set by the next move: drop the suggestions call
+
         def run():
             # Off the turn's own job: a quick next move must never meet "busy" (the
             # next turn waits for this thread instead: _wait_stylist).
@@ -618,7 +630,12 @@ class Game:
         if not self.settings.get("suggestions", True) or not suggestions.worth_asking(player_input, dm_text, verdict):
             return
         try:
-            r = suggestions.suggest(self.world, player_input, dm_text, suggestions.ask_json_local)
+            cancel = self.after_cancel
+            r = suggestions.suggest(self.world, player_input, dm_text,
+                                    lambda s, u, t=0.4: suggestions.ask_json_local(s, u, t, cancel=cancel))
+            if cancel.is_set():
+                print(f"[suggestions] turn {turn}: dropped, the player moved on", flush=True)
+                return
         except Exception as e:  # noqa: BLE001 -- suggestions never stop a game
             print(f"[suggestions failed: {type(e).__name__}: {e}]", flush=True)
             r = {"task": False, "why": "failed", "actions": []}
@@ -686,6 +703,7 @@ class Game:
     def play(self, text):
         self._wait_stylist()  # the stylist uses the model too: one at a time
         self._begin()
+        self.marks["waited_before"] = self.waited_before  # outside the turn's own clock
         self.ooc = text.strip().lower().startswith("/dm")
         split = SentenceSplitter(lambda s: self._sentence("DM", s, self.speech_voice("DM")))
         npc_streamed = set()
@@ -718,6 +736,37 @@ class Game:
 
 def _short_mix(m: dict) -> str:
     return ", ".join(f"{k}={Path(v).stem if k != 'mood' and v else v}" for k, v in (m or {}).items())
+
+
+def world_title(world_id: str) -> str:
+    """A world's name for the player: its id without the Creator's suffix
+    ("ledger-of-fog-765b" -> "Ledger of Fog")."""
+    words = re.sub(r"-[0-9a-f]{4}$", "", world_id).replace("_", "-").split("-")
+    small = {"of", "the", "and", "in", "on", "a", "an", "to", "at"}
+    return " ".join(w if (i and w in small) else w[:1].upper() + w[1:] for i, w in enumerate(words) if w)
+
+
+def setup_card(world, resumed: bool = False) -> dict:
+    """The setup screen's card (phase 10): what the player may know before the
+    first turn -- the world's name, its tone, where and when it starts. Not the
+    premise: that's the DM's, and can hold the plot's hooks."""
+    wid = world.campaign or ""
+    tone = ""
+    try:
+        c = json.loads((campaign.world_dir(wid) / "campaign.json").read_text(encoding="utf-8"))
+        nar = c.get("canon", {}).get("narrative", {})
+        tone = str(nar.get("short", "")).strip()
+        if tone and tone[-1] not in ".!?":  # cut short by the Creator: the profile's first sentence instead
+            first = re.split(r"(?<=[.!?])\s", str(nar.get("answer", "")).strip(), maxsplit=1)[0]
+            tone = first if 0 < len(first) <= 260 else re.sub(r"[\s,;:\-—]*\S*$", "", tone) + "..."
+    except Exception:  # noqa: BLE001 -- a wiki-only world: no canon yet
+        pass
+    try:
+        clock = world.clock_text()
+    except Exception:  # noqa: BLE001
+        clock = ""
+    return {"type": "setup", "world": wid, "title": world_title(wid), "tone": tone, "place": re.sub(r"[*_`#]+", "", world.location or "").strip(),
+            "clock": clock, "theme": _theme_name(wid) if wid else "", "resumed": resumed}
 
 
 def _theme_name(world_id: str) -> str:
@@ -764,6 +813,7 @@ def serve(port: int, token: str, voice_enabled: bool):
 
         def start(world_id):
             world, ref = campaign.start_session(world_id)
+            game.send(setup_card(world))  # the setup screen, while the session's sounds are made
             topup(world_id, ref)
             game.open(world, ref)
 
@@ -812,7 +862,9 @@ def serve(port: int, token: str, voice_enabled: bool):
         def resume(ref):
             if ref == "last":
                 ref = campaign.LAST_SESSION.read_text(encoding="utf-8").strip()
-            game.open(WorldState.load(campaign.session_path(ref)), ref)
+            world = WorldState.load(campaign.session_path(ref))
+            game.send(setup_card(world, resumed=True))
+            game.open(world, ref)
 
         for raw in conn:
             if not isinstance(raw, str):

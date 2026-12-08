@@ -13,7 +13,7 @@
 3. **AI-generated music and sound effects.** Music stems and sound effects come from local models.
 4. **A sound library generated before play.** It's made per world in the Creator and topped up per session before the first turn.
 5. **Engine sound mix during play.** Godot mixes the library live and adds sound only at specific moments.
-6. **Narrator voice (beta, off by default).** The DM's narration is read aloud, and NPC lines use a small set of preset voices (section 4a). Expressive voices per character come in a later milestone.
+6. **Narrator voice (beta; on by default, the user's decision of 7 Dec 2026).** The DM's narration is read aloud, and NPC lines use a small set of preset voices (section 4a). Expressive voices per character come in a later milestone.
 
 Not in scope (milestone 2): images, 2D animation, the graphics-setting tiers for art.
 
@@ -493,7 +493,7 @@ About **1–1.5 weeks**:
 | **Steamworks SDK** (redistributable DLL) | Talks to Steam | ✅ Valve's SDK terms, free for Steam games | Valve's terms |
 | **llama.cpp / ggml** (`llama-server`) | Runs the story model on the GPU (CUDA and Vulkan builds) | ✅ MIT (GitHub) | Licence text |
 | **Ministral 3 8B Instruct 2512** (official GGUF) | The story model: DM, NPCs, Referee, Creator | ✅ Apache 2.0 (HF, both the model and the official GGUF) | Licence text + attribution to Mistral AI |
-| all-MiniLM-L6-v2 (in use) | RAG search over the wiki and the event log, fast path, claim filter | ⚠️ Apache 2.0 weights; training data includes MS MARCO (non-commercial). Deferred to before the release gate | Licence text + attribution. Granite R2 (Apache 2.0, no MS MARCO) was tried and parked, see `embedding-swap-granite-2026-12-03.md` |
+| all-MiniLM-L6-v2 (in use) | RAG search over the wiki and the event log, fast path, claim filter | ⚠️ Apache 2.0 weights; training data includes MS MARCO (non-commercial). Kept for milestone 1 (user, 7 Dec 2026); decide before any commercial release | Licence text + attribution. Granite R2 (Apache 2.0, no MS MARCO) was tried and parked, see `embedding-swap-granite-2026-12-03.md` |
 | **ACE-Step 1.5** (code and weights) | Music: world themes, mood stems, leitmotifs | ✅ MIT (GitHub LICENSE + HF) | Licence text |
 | ↳ nano-vllm (bundled in ACE-Step) | ACE-Step's language-model step | ✅ MIT (its LICENSE file) | Licence text |
 | **MOSS-SoundEffect v2.0** | Sound effects and ambiences | ✅ Apache 2.0 (HF model + GitHub package) | Licence text |
@@ -550,7 +550,7 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
 | Steamworks SDK | Valve's SDK licence. It allows redistribution in Steam games. | ✅ |
 | llama.cpp / ggml (llama-server) | MIT | ✅ |
 | Ministral 3 8B Instruct 2512 | Apache 2.0 (official) | ✅ |
-| Embedding model (all-MiniLM-L6-v2 today) | Apache 2.0, but trained partly on non-commercial data (MS MARCO, GooAQ) | ⚠️ **Open, deferred to before the release gate** (user, 3 Dec 2026). Granite Embedding Small English R2 (Apache 2.0, no MS MARCO) was tried and parked: `embedding-swap-granite-2026-12-03.md`. |
+| Embedding model (all-MiniLM-L6-v2 today) | Apache 2.0, but trained partly on non-commercial data (MS MARCO, GooAQ) | ⚠️ **Open. Kept for milestone 1** (user, 7 Dec 2026, at the release gate); to settle before any commercial release. Granite Embedding Small English R2 (Apache 2.0, no MS MARCO) was tried and parked: `embedding-swap-granite-2026-12-03.md`. |
 | Python, CPython runtime | PSF | ✅ |
 | PyInstaller (freezing the service, **default**) | GPL 2 with the bootloader exception, which allows commercial apps | ✅ |
 | Nuitka (alternative) | **AGPL-3.0 with a runtime exception** (it changed from Apache 2.0). Nuitka says compiled programs aren't affected. | 🟡 Read the exception text before using it. |
@@ -645,7 +645,19 @@ These are costs of selling the game, not tool licences, but they shouldn't surpr
    **Live mix:** buses, interactive music, triggers, sound cues, focus state, delivery-driven accents.
    - **Narrator voice (beta):** Kokoro on onnxruntime, the one-sentence-ahead queue, reveal timing, the voice bus and settings, the pronunciation list in the Creator.
    - Its speed and pipelining are settled in Phase 0.
-10. **Release gate:**
+10. **Status (7 Dec 2026): passed on this PC, with open items.** See `release-gate-report-2026-12-07.md`:
+   - 50 turns in each of three worlds through the game window, with 0 errors;
+   - the eval suite at the foundation gate's level;
+   - a fresh clone installed and played, after fixing Godot's import step;
+   - `THIRD_PARTY_NOTICES.txt` and `ai-disclosure.md` written;
+   - a setup screen while a session starts.
+
+   Still open:
+   - the second PC (AMD, Vulkan), which needs the user;
+   - content guardrails before any Steam page;
+   - MiniLM's licence before a commercial release.
+
+   **Release gate:**
    - a 50-turn playtest per world through the Godot UI;
    - the eval suite green;
    - a clean install on a second PC (ideally an AMD card, Vulkan path);

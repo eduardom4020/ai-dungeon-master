@@ -15,6 +15,7 @@ var groups := {}          # msg id -> {box, body, buttons, bubbles: [Bubble], sp
 var queue: Array = []     # bubbles waiting to be revealed, in order
 var current: Bubble = null
 var revealed_order: Array = []   # for tests: the order bubbles started revealing
+var held := false                ## the setup screen is up (phase 10): bubbles wait to reveal
 var max_concurrent := 0          # for tests: never more than 1
 var hints := {}                  # glossary entry id -> one line, the links' tooltips
 
@@ -247,7 +248,7 @@ func restyle(speaker: String, style_key: String) -> int:
 
 
 func _next() -> void:
-	if current != null and not current.is_done:
+	if held or (current != null and not current.is_done):
 		return
 	current = null
 	while not queue.is_empty():
@@ -292,6 +293,12 @@ func reveal_all() -> void:
 	for b in waiting:
 		if is_instance_valid(b):
 			b.show_all()
+
+
+## The setup screen is gone: the held bubbles reveal now.
+func release() -> void:
+	held = false
+	_next()
 
 
 func is_busy() -> bool:
