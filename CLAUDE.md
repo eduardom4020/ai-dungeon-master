@@ -4,12 +4,64 @@ Working notes for AI agent sessions in this repo (Claude Code reads it; no game 
 
 ## Environment
 
-- Local LLMs run via Ollama, REST API at `http://localhost:11434/api/chat`. Check it's up with `ollama list` before assuming any script will work.
-- Picked model: `ministral-3:8b-instruct-2512-q4_K_M` (set as `DEFAULT_MODEL` in `poc/ollama_client.py`). If it's missing locally, `ollama pull ministral-3:8b-instruct-2512-q4_K_M`.
+- **Since milestone 1 the model runs in llama-server** (llama.cpp), not Ollama: Ministral 3 8B Instruct 2512, IQ4_XS GGUF, on `http://127.0.0.1:8080`. The game window starts it. For scripts and evals, start it with `launcher.json`'s `llama_server` + `llama_args`, or let `model-experiment/release/release_gate.ps1 -Eval` do it. Check it with `curl http://127.0.0.1:8080/health`.
+- The older Ollama path (`ADM_LLM_BACKEND=ollama`, model `ministral-3:8b-instruct-2512-q4_K_M`, `DEFAULT_MODEL` in `poc/ollama_client.py`) still works for the terminal scripts and the Docker image. Stop Ollama's model before running llama-server: the 8 GB card can't hold both.
 - Hardware this was tuned against: 8GB VRAM laptop GPU. Keep that in mind before suggesting bigger/unquantized models — they won't fit.
 - No paid APIs anywhere in this project. Don't introduce one without the user explicitly asking.
 
-## Running the PoC
+## Milestone 1: the game (v0.7.0, Dec 2026)
+
+The playable game is no longer `play.py` in a terminal. It's three programs (`docs/architecture.md`, with a diagram):
+1. the **Godot window** (`game/`);
+2. the **game service** (`poc/service.py`, frozen to `build/dist/service/service.exe`);
+3. **llama-server** (llama.cpp) with Ministral 3 8B IQ4_XS.
+
+Plus two **sound models** (ACE-Step 1.5, MOSS-SoundEffect v2) that only run while the Creator makes a world's library. The plan, and each phase's status, is in `docs/milestone-1-plan.md`, with one report per phase in `docs/` (the last: `release-gate-report-2026-12-07.md`). What comes next is `docs/milestone-2-plan.md`.
+
+**Running it**
+- Players: `play.bat` (and `creator.bat` for the terminal Creator). Both go through `scripts/first-run.ps1`, which:
+  - runs the setup (`scripts/setup.ps1`) the first time;
+  - re-imports the Godot project when a `.gd` file is newer than `game/.godot/global_script_class_cache.cfg`.
+- `launcher.json` (git-ignored, written by setup) holds this PC's paths and the `env` the service gets:
+  - `ADM_MODELS_DIR`, `ADM_DATA_DIR`, `ADM_SAMPLES_DIR`;
+  - the audio workers' `ADM_MUSIC_PYTHON`, `ADM_MUSIC_DIR`, `ADM_SFX_PYTHON`, `ADM_SFX_MODEL`.
+- **Rebuild the service after any change under `poc/`**, or the game runs the old code:
+  ```
+  .venv\Scripts\python -m PyInstaller build/service.spec --noconfirm --distpath build/dist --workpath build/work --log-level ERROR
+  ```
+  `.venv` is the service's own Python 3.12; misaki, spaCy and onnxruntime live there, so probes that use the voice (`probe_phonetic.py`) need that Python. The evals run with the system Python.
+- `ADM_LLM_BACKEND` defaults to `llamacpp` (`ADM_LLM_URL`, default `http://127.0.0.1:8080`). The Ollama path in `ollama_client.py` still works for the old scripts.
+- `ADM_PERF`: the Phase 0 speed settings `referee_cut,npc_stream,prompt_order` are on by default. **An empty value also means the defaults; `none` turns them off.** The release gate's first evals set it to "" and so measured a game nobody plays.
+
+**One big model on the GPU at a time (8 GB).**
+- When the service needs the sound models (the Creator's sound step, or a new session's top-up), it sends `{"type":"llm","action":"stop"}`.
+- The window owns llama-server: it stops it, answers `llm_done`, and later starts it again the same way.
+- Never run an eval, a playtest and the game at the same time.
+
+**Testing** (details in `game/README.md`; the release gate runs them all)
+- **No model needed:**
+  - the probes `probe_routing`, `probe_world_state`, `probe_campaign`, `probe_theme`, `probe_knowledge` and `probe_phonetic` (with `.venv`);
+  - the Godot demos, e.g. `Godot --path game -- --demo-setup=<dir>`, plus `--demo-mix=<dir> --mix-audio=<a world's audio folder>`, `--demo-creator`, `--demo-reveal`, `--demo-prompt=<dir> --theme=medieval`. Each prints `ALL OK (n checks)`.
+  - After adding a `class_name` script, run `Godot --headless --path game --import` once, or other scripts won't see it.
+- **The whole game, muted:** `model-experiment/release/release_gate.ps1`. It plays 50 turns per world through the window (`--autoplay`, plus `--ui-test` or `--voice-test`), saves each run's part of the service log, then runs the eval suite with `-Eval`. Summarise a run with `python poc/evals/godot_report.py <log.jsonl>`.
+- **A clean install:** clone into an empty folder, run `scripts/setup.ps1 -Godot ... -LlamaServer ... -Models ... -Shortcuts no`, then `model-experiment/release/clean_install_play.ps1 -Clone <folder>`.
+- **Autoplay input files** are JSONL with an `input` field. Give the opening no record at all: a `null` input is skipped now, but it used to be sent as the move "<null>".
+
+**Things that bit us (don't repeat)**
+- **Search indexes carry their embedding model** (`campaign.embed_model()`, stored on each index). A Granite index left over from the 3 Dec experiment made every Ashwick lore search score ~0.99 and return nothing, silently. If you swap the embedding model, the indexes now rebuild themselves; don't bypass that.
+- **The reveal follows the voice** (phase 9). Anything waiting for "the reveal to finish" must allow about 20 s per sentence. Sending a move calls `chat.reveal_all()`.
+- **A quick move used to wait for the previous turn's after-work:** suggestions, then the stylist, then the next turn. The suggestions call now streams and is cancelled when the player moves on (`service.after_cancel`). The wait shows as `waited_before` in each turn's timing.
+- **The setup screen holds the opening** (`chat.held`, `main.voice_held`) until Begin. Autoplay presses Begin by itself.
+- **The phonetic spellings** (`pronounce.py`; on entities.json pages or graph nodes) are for the voice only. `evals/probe_phonetic.py` checks that none reaches a prompt or the window.
+- **Python heredocs on Windows:** a `"\f"` or `"\g"` in a Python string turns into a control character or a warning. Edit docs that contain Windows paths with the Edit tool, or use raw strings.
+
+**Release housekeeping**
+- `python scripts/notices/make_notices.py` regenerates `THIRD_PARTY_NOTICES.txt` from the three Python environments and Godot. It fails if GPL code would ship. Run it after changing dependencies.
+- `docs/ai-disclosure.md` must stay true. Content guardrails are still missing (open, the user's decision); they're needed before a Steam page.
+- Tags are annotated `vMAJOR.MINOR.PATCH` (v0.7.0 = milestone 1). `poc/service.py` `VERSION` matches the tag.
+- The repo is public: scan every diff for personal paths or names before pushing.
+
+## Running the PoC (the terminal version)
 
 ```bash
 cd poc
@@ -240,7 +292,7 @@ Three classification approaches were tried for `looks_simple()`'s risk judgment;
 
 If asked to improve `looks_simple()` further: grow `_SIMPLE_EXAMPLES`/`_COMPLEX_EXAMPLES` in `agents.py` with more few-shot examples (especially of misclassified real phrasings) rather than reaching for a different technique first — accuracy is bottlenecked by example coverage (~45 examples currently), not by the mean-similarity technique itself.
 
-## Day 5: world building and world state (in progress, branch `day5-world-state`)
+## Day 5: world building and world state (merged into main)
 
 - **Things are state.**
   - The scene tracker also returns `objects`: up to 6 notable things the narration describes at Kael's location, as name (1-3 words, article dropped) + detail. No guessing, unlike `doing`/`situation`.
@@ -462,6 +514,6 @@ This is a "building in public" series — one markdown file per post, numbered (
 
 ## General conventions
 
-- No paid/cloud LLM APIs — everything stays local via Ollama.
+- No paid/cloud LLM APIs: everything stays local (llama.cpp; Ollama for the older paths).
 - Don't add gameplay mechanics (dice, stat blocks, inventories with numeric weight, etc.) — the design is deliberately mechanics-light, roleplay-first. If asked for "combat" or "rules," check whether that means narrative stakes (fits the vision) or numeric simulation (push back / clarify first).
 - Keep `model-experiment/` and `poc/` separate: the former is a frozen historical comparison used to justify a decision, the latter is the live implementation. Don't move code between them without a reason.

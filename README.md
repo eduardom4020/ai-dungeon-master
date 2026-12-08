@@ -5,6 +5,7 @@ A text role-playing game where an AI plays the Dungeon Master. It tells the stor
 You play in a game window (made with Godot):
 - the story arrives sentence by sentence, in bubbles, read aloud by a narrator;
 - the look changes with the world's genre;
+- each world can have its own music and sounds, which follow the story;
 - side panels show what your character knows.
 
 **In short:** install three free programs and download the model files (section 1). Then there are two launchers in the project folder:
@@ -80,9 +81,9 @@ It puts them next to your models folder (for example `C:\AI\ace-step`) and tells
    - **It builds the game's engine.** This takes 5 to 10 minutes and needs the internet. Wait until it moves on.
    - **It asks three questions:** where Godot is, where `llama-server.exe` is, and where your models folder is. To answer, find the file or folder in File Explorer, hold **Shift**, right-click it, choose **Copy as path**, then paste it into the window and press **Enter**.
    - **It offers two desktop shortcuts,** "AI Dungeon Master" and "AI Dungeon Master Creator". Press **Enter** to accept, or type `n`.
-3. When it says **All set**, the game window opens. From then on, `play.bat` (or the desktop shortcut) goes straight to the game.
+3. When it says **All set**, it prepares the game's files for Godot (a few seconds, only after an install or an update) and the game window opens. From then on, `play.bat` (or the desktop shortcut) goes straight to the game.
 
-It saves your answers in `launcher.json` in the project folder. That file is only for your PC and is never uploaded. If you move something later, or update the project, run `play.bat --setup`: it shows your previous answers, and Enter keeps them.
+It saves your answers in `launcher.json` in the project folder. That file is only for your PC and is never uploaded. If you move something later, or update the project (`git pull`, or a new zip), run `play.bat --setup`: it rebuilds the game's engine, shows your previous answers, and Enter keeps them.
 
 ---
 
@@ -203,6 +204,7 @@ The launchers run the PowerShell scripts in `scripts\`. These are the steps they
   - offers the desktop shortcuts.
 
   Run directly, `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 -SkipBuild` only rewrites `launcher.json`.
+- **Godot's import** (`scripts\first-run.ps1`, for both launchers): when `game\.godot\global_script_class_cache.cfg` is missing or a `.gd` file is newer, it runs `Godot --headless --path game --import` first (log: `data\godot-import.log`). Godot's list of the game's script classes lives in that cache, which isn't in git: without it the window can't load `main.gd`.
 - **`play.bat`** (`scripts\play.ps1`) runs `Godot --path <project>\game -- --config=<project>\launcher.json`, plus anything you add after `play.bat`.
 - **`creator.bat`** (`scripts\creator.ps1`)
   - sets the `env` values from `launcher.json`;
@@ -221,6 +223,7 @@ The launchers run the PowerShell scripts in `scripts\`. These are the steps they
 - [docs/ai-disclosure.md](docs/ai-disclosure.md): what the AI makes, before release and while you play.
 - [docs/architecture.md](docs/architecture.md): a diagram of how the game window, the game service and the AI model work together.
 - [docs/project-overview.md](docs/project-overview.md): what this project is, how the AI agents work, how the model was chosen, and the older Docker version.
-- [docs/milestone-1-plan.md](docs/milestone-1-plan.md): the plan, and what's done.
+- [docs/milestone-1-plan.md](docs/milestone-1-plan.md): the plan, and what's done. Each phase has its own report in `docs/`; the last is [the release gate](docs/release-gate-report-2026-12-07.md).
+- [docs/milestone-2-plan.md](docs/milestone-2-plan.md): what comes next.
 - [game/README.md](game/README.md): the game window, in detail (for developers).
 - [game/themes/README.md](game/themes/README.md): how to make your own visual style.

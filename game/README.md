@@ -1,11 +1,13 @@
-# The Godot client (milestone 1 foundation)
+# The Godot client (milestone 1, v0.7.0)
 
-A bare window that:
-- starts llama-server and the game service;
-- streams each turn sentence by sentence;
-- plays the narrator's voice (Kokoro) as it arrives.
+The game window. It:
+- starts llama-server and the game service, and stops them when it closes;
+- shows the start screen, the setup screen, and the world Creator's cards;
+- streams each turn sentence by sentence, in bubbles drawn by the world's theme;
+- plays the narrator's voice (Kokoro) as it arrives, and the world's music and sounds (the live mix);
+- docks the knowledge panels and shows suggested actions.
 
-The architecture is in `docs/milestone-1-plan.md`, section 1.
+The architecture, with a diagram, is in `docs/architecture.md`; the plan in `docs/milestone-1-plan.md`.
 
 ## What it needs
 
@@ -15,11 +17,13 @@ The architecture is in `docs/milestone-1-plan.md`, section 1.
 | llama.cpp `llama-server` | github.com/ggml-org/llama.cpp releases | CUDA build for NVIDIA, Vulkan build otherwise |
 | Models folder (`ADM_MODELS_DIR`) | see below | not in the repo |
 | The game service | `build/dist/service/service.exe` | built from `build/service.spec` (below); in development, `python poc/service.py` works too |
+| The sound models (optional) | `scripts/setup-audio.ps1` | ACE-Step 1.5 and MOSS-SoundEffect v2, each in its own Python environment; `launcher.json`'s `ADM_MUSIC_*` and `ADM_SFX_*` point at them |
 
 The models folder holds:
 - `ministral-3/<the GGUF>`: Ministral 3 8B, IQ4_XS or Q4_K_M;
 - `embed/all-MiniLM-L6-v2/{onnx/model.onnx, tokenizer.json}`;
-- `kokoro/{onnx/model_quantized.onnx, tokenizer.json, voices/*.bin}`.
+- `kokoro/{onnx/model_quantized.onnx, tokenizer.json, voices/*.bin}`;
+- `moss-sfx-v2/` (optional, the sound-effect model; ACE-Step goes beside the models folder).
 
 ## Build the service
 
@@ -31,8 +35,11 @@ python -m PyInstaller build/service.spec --noconfirm --distpath build/dist --wor
 
 ## Run
 
+Players use `play.bat`, which does all of this (the project README). By hand:
+
 1. Copy `launcher.example.json` to a local file outside the repo (it holds your machine's paths) and fill it in.
-2. Run:
+2. After a fresh clone, or after adding a script with a `class_name`, import the project once: `Godot_v4.7.2-stable_win64_console.exe --headless --path game --import`. Godot keeps the list of script classes in `game/.godot`, which isn't in git, and `main.gd` won't load without it.
+3. Run:
 
 ```
 Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<world id>
@@ -49,11 +56,13 @@ Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<w
 - **Motion and effects:** effects off, subtle or full (trembling, emotion colour, bold, reveal flourishes), and reduced motion (no shaking, weaving or flying: simple fades).
 - **Sound:**
   - voices on or off (the service then makes no speech at all);
-  - master, voice, music and effects volumes, on their own audio buses;
-  - "music follows the story".
+  - master, voice, music, ambience and effects volumes, on their own audio buses;
+  - "music follows the story" (off: the theme plays throughout);
+  - Reduced audio (no stingers, effects or swells; steady, softer music);
+  - a new opening sound for each session (the top-up before a new session's first turn).
 - **Play:** suggested actions.
 
-"Music follows the story" and suggested actions are saved and sent to the service now. They take effect in the phases that add music and suggestions.
+The voice, "music follows the story", the opening sound and suggested actions are sent to the service (`settings`), which acts on them.
 
 `--reduced-motion` and `--text-speed` still override the settings for one run. The demos start from the defaults and never save over the player's.
 

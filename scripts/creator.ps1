@@ -1,4 +1,4 @@
-# The world Creator, in the terminal (the game window doesn't have it yet).
+# The world Creator, in the terminal (the same Creator as "Create a world..." in the game window).
 # Run it with creator.bat in the project folder: a menu asks what to do.
 # It starts the AI by itself, runs the Creator, and stops the AI at the end.
 #   creator.bat                     the menu

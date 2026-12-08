@@ -21,12 +21,16 @@ Client -> service (JSON text frames):
                                                             (regen) + voice_done, or voice_unavailable
     {"type": "stop_voice"}                                  stop voicing the current turn
     {"type": "notes", "text": "..."}                        the player's notes, saved with the session
-    {"type": "create", "mode": "new"|"wiki"|"style", "name", "wiki", "world"}
+    {"type": "create", "mode": "new"|"wiki"|"style"|"sound"|"names", "name", "wiki", "world"}
                                                             the world Creator (phase 7, creator_remote.py):
                                                             then "creator" messages, answered with
     {"type": "creator_answer", "id", "value"}               ... and {"type": "creator_cancel"}
-    {"type": "settings", "voice", "suggestions", "music_adaptation"}  the player's settings (phase 5):
+    {"type": "settings", "voice", "suggestions", "music_adaptation", "session_sound"}
+                                                            the player's settings (phase 5):
                                                             voice off = no speech is made (saves CPU)
+    {"type": "llm_done", "id", "ok"}                        the window stopped/started llama-server
+                                                            (the answer to "llm", below)
+    {"type": "say_name", "world", "word", "say"}            the Creator's ▶ on a name -> name_audio
     {"type": "bye"}
 
 Service -> client, during a turn (or the opening), in this order per item:
@@ -64,8 +68,20 @@ Service -> client, during a turn (or the opening), in this order per item:
     {"type": "audio", "turn", "msg", "seq", "speaker", "text", "samples", "rate", "regen"}
         followed by ONE binary frame: int16 little-endian mono PCM
     {"type": "voice_done", "msg", "regen"}       all of that message's speech has been sent
+    {"type": "mix", "music", "ambience", "sting", "mood"}   the live mix (phase 9, sound_mix.py):
+        what to play now; "" is silence, a missing key leaves it as it is. A
+        sentence's own sounds come as its "sfx" list (file names).
     {"type": "turn_done", "turn", "text", "state": {...}, "timing": {...}}
     {"type": "error", "message"}
+
+Service -> client, outside turns:
+    {"type": "creator", "kind", ...}            the Creator's steps and cards (creator_remote.py)
+    {"type": "llm", "action": "stop"|"start", "id"}   free the GPU for the sound models, or
+        take it back (the window owns llama-server and answers llm_done)
+    {"type": "topup", "text"}                   progress of a new session's sound top-up
+    {"type": "name_audio", "word", "ok", "rate", "samples" | "why"}  then (if ok) ONE binary
+        frame: the name said by the narrator's voice (the spelling itself is never sent)
+    {"type": "voice_stopped", "turn"}           the answer to stop_voice
 A new turn stops voicing the previous one (the CPU goes to the new turn):
 a message cut off that way never gets voice_done; the client can ask for
 it again with voice_message, for the last ADM_VOICE_HISTORY messages (10).

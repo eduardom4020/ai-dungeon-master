@@ -244,7 +244,7 @@ Three descriptions, rendered (about 15 s each):
   - The service chose contemporary and medieval, and the whole UI followed.
   - Every UI check passed on all 10 records.
 
-## Not yet (still phase 5 in the plan)
+## Not yet
 
 - ~~**The theme's way of revealing text**~~: done in phase 5 (below).
 - ~~**The settings panel's "plain font" switch**~~: done in phase 5 (below).
@@ -262,6 +262,7 @@ Three descriptions, rendered (about 15 s each):
   - `fade` and `plain` as well.
 - The text is laid out whole from the start and each letter is animated in place. Bubbles no longer grow as their text arrives.
 - Links get their underline once the sentence is complete.
+- **Since phase 9, the reveal follows the voice:** a bubble the narrator reads reveals at the narrator's measured speaking pace (`chat.voice_pace`), so the text and the speech finish together. Sending a move shows the rest of the old reply at once. With the voice off, each theme's own pace applies.
 
 **Settings** (`game/game_settings.gd`, `game/panels/settings_panel.gd`). A floating panel from the top bar, saved per player:
 - **Reading:** text speed, text size (80–150%), plain font (Inter over every theme).

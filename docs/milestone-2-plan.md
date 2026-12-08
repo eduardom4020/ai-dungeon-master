@@ -1,7 +1,7 @@
 # Milestone 2: generated images and 2D animation, with graphics settings
 
 **Date:** 2 December 2026 · **Status:** draft for review
-**Builds on:** milestone 1 (Godot client, Python game service, llama-server, sound library).
+**Builds on:** milestone 1 (v0.7.0: Godot client, Python game service, llama-server, sound library; release gate passed 7 Dec 2026). Its open items are in section 0.
 
 ## Scope
 
@@ -9,6 +9,21 @@
 2. **"Animated comic" presentation** in Godot: still images brought to life with 2D engine tricks, no video models.
 3. **Graphics settings (Minimal / Medium / High)**, gated by the PC's graphics memory. The game explains what's disabled and why.
 4. **Research: LLM-made pixel art instead of an image model** (section 5).
+
+## 0. Carried over from milestone 1
+
+Milestone 1 passed its release gate on 7 December 2026 (v0.7.0, `release-gate-report-2026-12-07.md`). These were left open, and some belong before or alongside this milestone:
+
+| Item | Why it matters | Where it's written up |
+|---|---|---|
+| **A clean install on a second PC**, ideally an AMD card (llama.cpp's Vulkan build) | Only this PC (NVIDIA, CUDA) has run the game | release gate report, §5 |
+| **Content guardrails**: a rule in every agent's prompt, a check on the player's input and the narration, an eval scenario | Needed before any Steam page (Steam's live-generated AI disclosure). This milestone's image safety classifier (section 6, step 8) should share the same lines. | `ai-disclosure.md`, §3 |
+| **The embedding model's licence** (all-MiniLM-L6-v2 was trained partly on non-commercial data) | Before any commercial release; Granite R2 was tried and parked | `embedding-swap-granite-2026-12-03.md`; milestone 1 plan, section 5 |
+| **The voice's slow tail**: a third of turns start speaking more than 1 s after their text | Kokoro on the GPU is the likely fix, and it competes for the same memory as the image model | `foundation-report-2026-12-03.md` |
+| **Leitmotifs** for important characters | The sound library has none; a natural pair with their character art | `live-mix-report-2026-12-07.md` |
+| **The terminal Creator** doesn't make the sound library | The window does; the terminal Creator would need the same step | `sound-library-report-2026-12-07.md` |
+| **How often sounds are cued** in play (19 of 50 turns in Lanternfall's test) | Check it doesn't feel busy in real play | release gate report, §1 |
+| **Known story weak spots**: companions' recall ("where did I leave Tallow?"), an invented "old friend" occasionally accepted, the DM's drift over long sessions | Predate milestone 1 | `CLAUDE.md` ("TO DO -- Day 5") and the eval reports |
 
 ## 1. Graphics settings
 
