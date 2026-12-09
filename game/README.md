@@ -77,7 +77,17 @@ Each theme has its own way of revealing text (`themes/README.md`, "How the text 
 **The setup screen (phase 10).** `setup_screen.gd` covers the window from the moment a game is chosen. The service sends the world's card (`setup`: title, tone, starting place and time; never the premise, which is the DM's) before the session's sound top-up. The top-up's progress and the start-up lines show on it. When the opening's first sentence arrives (or a resumed session's history), **Begin** turns on. Until it's pressed, the chat holds its bubbles (`chat.held`) and the voice waits (`voice_held`), so nothing plays behind the screen. Sending a turn also shows the rest of the previous turn at once (`chat.reveal_all`): the reveal follows the voice, and the new text would otherwise wait behind it. Test: `--demo-setup=<dir>`, 5 checks and two screenshots, with no model. The autoplay presses Begin by itself and checks the card.
 
 **The narrator voice beta (phase 9).**
-- The text reveal follows the voice: the narrator's speaking rate is measured from the clips that arrive (`_learn_pace`), and voiced bubbles reveal at that pace.
+- The text reveal follows the voice (playtest fix, Dec 8). Each `audio` clip says which sentence of its message it reads and which part of it (`index`, `from`, `to`), and `main.gd` reports the playing clip's position to the chat every frame (`chat.voice_follow`).
+  - The bubble being read keeps 0.3 s ahead of the spoken word, and never more than 1.5 s ahead.
+  - If the voice gets ahead (a bubble hasn't started yet), everything before it shows at once.
+  - Without word from the voice for 2.5 s (paused, off, or no audio), the text goes on at the narrator's measured pace (`_learn_pace`).
+  - The old timed reveal added each letter's fade (about a second) to every sentence, and fell further behind the voice every time.
+- Who speaks (playtest fix, Dec 8): the service splits every sentence by speaker (`poc/speakers.py`).
+  - Narration is the DM's, under a "DM" name.
+  - Quoted speech goes to the character who says it, without the quotes, in their voice. In the DM's narration, that's the character it named last; an NPC's own line keeps its speech, and its actions go to the DM.
+  - A new message starts each time the speaker changes, so the story reads as alternating DM / character blocks.
+  - A lone dialogue tag ("he growls.") is dropped. A quote nobody can be named for stays in the narration.
+  - `python evals/probe_speakers.py` checks it.
 - "How the narrator says a world's names" (a Creator card, `names`) lists the names the voice's dictionary doesn't know. Each has an editable respelling, and ▶ sends `say_name` and plays the `name_audio` that comes back. Test: `--creator-test=<dir> --creator-mode=names --creator-world=<id>`.
 
 **The sound library (phase 8).** The Sound Designer (`poc/sound_designer.py`, an agent of its own) plans it; the Creator's last step, and the start screen's "Music and sounds for a world I already made", plan and make the world's music and sounds. The window shows a progress card (`sound` messages), then the library card (`library`): a ▶ preview for each piece (OGG files loaded at runtime) and "Make again" ticks. Making them needs the whole GPU, so the service asks the window to stop llama-server and to start it again afterwards (`{"type": "llm", "action": "stop"|"start", "id"}`, answered with `llm_done`); Godot owns the processes. A new session's top-up (its opening sound) uses the same swap and shows as a status line (`topup`). Tests:

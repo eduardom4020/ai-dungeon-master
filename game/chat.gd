@@ -130,7 +130,8 @@ func start_message(id: int, speaker: String, ooc: bool, style_key := "", label :
 	box.add_theme_constant_override("separation", 4)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
-	var shown := "DM (out of character)" if ooc else ("" if speaker == "DM" else (label if label != "" else speaker))
+	# the narration is named too: the story reads as alternating DM / character blocks (playtest Dec 8)
+	var shown := "DM (out of character)" if ooc else ("DM" if speaker == "DM" else (label if label != "" else speaker))
 	var ncol := Color(str(own["name"])) if own.has("name") else pack.name_color()
 	var name_label: Control = _name_link(shown, ncol, entry) if entry != "" and not ooc else _name_label(shown, ncol)
 	header.add_child(name_label)
@@ -261,8 +262,74 @@ func _next() -> void:
 		b.revealed.connect(_on_revealed, CONNECT_ONE_SHOT)
 		bubble_started.emit(b)
 		b.voice_pace = voice_pace if b.kind in ["narration", "npc"] else 0.0  # only what the voice reads
+		b.follow = b.voice_pace > 0.0
+		_bound(b)
 		b.reveal()
+		_bound(b)
 		return
+
+
+# ---- the text follows the voice (playtest Dec 8) ---------------------------------
+const LEAD_S := 0.3        ## the text runs this far ahead of the word being spoken
+const AHEAD_MAX_S := 1.5   ## and never further ahead than this
+const STALE_S := 2.5       ## no word from the voice for this long: the text goes on by itself
+var voice_at := {}         ## {msg, index, frac, t}: where the voice is reading (main.gd, every frame)
+
+
+## The voice is reading sentence `index` of message `msg`, `frac` of the way
+## through it. If the text is behind (that bubble hasn't started), everything
+## before it shows at once and that bubble starts now.
+func voice_follow(msg: int, index: int, frac: float) -> void:
+	voice_at = {"msg": msg, "index": index, "frac": frac, "t": Time.get_ticks_msec() / 1000.0}
+	if held or not groups.has(msg) or index >= groups[msg]["bubbles"].size():
+		return
+	var target: Bubble = groups[msg]["bubbles"][index]
+	if not is_instance_valid(target) or target.is_done or target.is_revealing:
+		return
+	var at := queue.find(target)
+	if at < 0:
+		return
+	var before := queue.slice(0, at)
+	queue = queue.slice(at)
+	for b in before:
+		if is_instance_valid(b):
+			b.show_all()
+	var cur := current
+	if cur and is_instance_valid(cur) and not cur.is_done:
+		cur.show_all()  # its `revealed` starts the next in the queue: the target
+	else:
+		_next()
+
+
+## The voice went quiet on purpose (paused, stopped, turned off): the text
+## goes on at its own pace.
+func voice_stopped() -> void:
+	voice_at = {}
+
+
+func _process(_delta: float) -> void:
+	if current != null and is_instance_valid(current) and current.is_revealing and current.follow:
+		_bound(current)
+
+
+func _bound(b: Bubble) -> void:
+	var lo := -1.0
+	var hi := INF
+	var now := Time.get_ticks_msec() / 1000.0
+	if not voice_at.is_empty() and now - float(voice_at["t"]) < STALE_S and b.voice_pace > 0.0:
+		var cps := 1.0 / b.voice_pace
+		var g: Dictionary = groups.get(int(voice_at["msg"]), {})
+		var reading: Bubble = null
+		if not g.is_empty() and int(voice_at["index"]) < g["bubbles"].size():
+			reading = g["bubbles"][int(voice_at["index"])]
+		if reading == b:
+			var at := float(voice_at["frac"]) * b._chars
+			lo = at + LEAD_S * cps
+			hi = at + AHEAD_MAX_S * cps
+		else:  # the voice is still on an earlier sentence: only a little of this one
+			hi = AHEAD_MAX_S * cps
+	b.voice_lo = lo
+	b.voice_hi = hi
 
 
 func _revealing_count() -> int:
@@ -298,6 +365,7 @@ func reveal_all() -> void:
 ## The setup screen is gone: the held bubbles reveal now.
 func release() -> void:
 	held = false
+	voice_at = {}
 	_next()
 
 

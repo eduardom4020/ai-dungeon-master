@@ -125,6 +125,7 @@ class WorldState:
         # After a refused claim: the rest of the player's line (their own action),
         # waiting for "yes" before it is played. "" = nothing pending.
         self.pending_action = pending_action
+        self.quiet_turns = 0  # turns in a row where nothing new happened (the DM's pacing, Dec 8)
         for p in places or []:
             self.move_to(p)
         if location:
@@ -452,6 +453,7 @@ class WorldState:
             "active_npc": self.active_npc,
             "recent_history": [list(t) for t in self.recent_history],
             "pending_action": self.pending_action,
+            "quiet_turns": self.quiet_turns,
             # Conversation state per NPC; their world values are in the graph.
             "npcs": {name: {"id": n.id, "thread": n.thread, "known_facts": n.known_facts}
                      for name, n in self.npcs.items()},
@@ -466,6 +468,7 @@ class WorldState:
                     recent_history=[tuple(x) for x in d.get("recent_history", [])],
                     pending_action=d.get("pending_action", ""), clock=d.get("clock"))
         world.graph = WorldGraph.from_dict(d["graph"])
+        world.quiet_turns = int(d.get("quiet_turns", 0))
         world.campaign = d.get("campaign", "")
         world.session = d.get("session", "")
         for name, data in d.get("npcs", {}).items():

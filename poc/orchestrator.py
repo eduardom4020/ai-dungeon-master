@@ -25,6 +25,9 @@ META_PREFIX = "/dm"  # explicit, deterministic escape hatch to talk to the DM
 # rest of the line with the claim filtered out.
 ASK_AFTER_REFUSED_CLAIM = True
 
+# The player line recorded when a /dm request moved the story on.
+MOVE_ON_INPUT = "(the player asks the DM to move the story on)"
+
 
 def _strip_meta_prefix(player_input: str) -> tuple[str, bool]:
     """Returns (cleaned_input, is_meta). Strips a leading "/dm" (any case,
@@ -59,7 +62,7 @@ def open_session(world, stream_cb=None) -> str:
 
 def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False,
              on_timing=None, on_thinking=None, on_note=None, on_npc_line=None,
-             on_npc_sentence=None, on_verdict=None):
+             on_npc_sentence=None, on_verdict=None, on_meta_answer=None):
     """on_timing(event:str, elapsed_s:float), called at key points in the turn
     (elapsed_s is measured from the start of this call):
       'verdict'     -- the Referee/Router's judgment + routing decision is
@@ -86,6 +89,10 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     agent replied this turn. The DM is told the player has already read this
     line and continues from it, so callers must show it. Also stored in
     verdict["npc_name"] / verdict["npc_line"] and in the story history.
+
+    on_meta_answer(text) -- a /dm line is answered out of character first
+    (agents.answer_ooc); if the player asked to move on, the story then
+    continues as a normal turn, streamed to stream_cb.
 
     After the narration, verdict["scene_update"] holds what the scene tracker
     changed (location, new NPCs) when it ran, else None.
@@ -136,6 +143,33 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             return "", {"player_assertion": "", "correction_note": note,
                         "awaiting_player": True, "rationale": "declined the pending action"}
 
+    # A /dm line (Dec 8): answered out of character, never narrated. If the
+    # player asked to go on ("I feel lost", "what happens next?"), the story
+    # then moves on by itself in a normal turn.
+    move_on = False
+    if is_meta:
+        ans = agents.answer_ooc(world, player_input)
+        if ans["needs_lore"]:
+            try:
+                lore = agents.worldbuild(world, player_input)
+                world.add_fact(lore)
+                ans = {**agents.answer_ooc(world, player_input, new_lore=lore), "needs_lore": False}
+            except Exception:  # noqa: BLE001 -- answer with what is known
+                pass
+        mark("verdict")
+        if on_meta_answer:
+            on_meta_answer(ans["answer"])
+        elif stream_cb:
+            stream_cb(ans["answer"] + "\n\n")
+        world.add_turn(player_input, ans["answer"], ooc=True)
+        if not ans["move_on"]:
+            mark("done")
+            return ans["answer"], {"player_assertion": "", "turn_type": "info_request", "ooc_answer": ans["answer"],
+                                   "rationale": "/dm: answered out of character"}
+        player_input, is_meta, move_on = MOVE_ON_INPUT, False, True
+    else:
+        player_input = agents.first_person(player_input, world)
+
     # The party (Day 4): companions the player leaves behind stop following
     # BEFORE any move this turn. Heading to a known place by name to talk to
     # someone who is there moves Kael first, so that NPC's agent answers.
@@ -169,7 +203,13 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     # A "/dm ..." turn always forces the full call -- it needs known_to_dm
     # (is this fact already established?), which only the real Referee/
     # Router can judge; the heuristic has no basis for that distinction.
-    if not is_meta and agents.looks_simple(player_input, world):
+    if move_on:
+        verdict = {"turn_type": "action", "known_to_dm": True, "addresses_npc": False, "scene_shift": True,
+                   "player_assertion": "", "outcome": "success", "twist": "",
+                   "rationale": "/dm: the player asked the story to move on"}
+        mark("verdict")
+        judged(verdict)
+    elif not is_meta and not agents.may_end_scene(player_input) and agents.looks_simple(player_input, world):
         addresses_npc_fast = agents.addresses_active_npc(player_input, world)
         verdict = {
             "turn_type": "dialogue" if addresses_npc_fast else "action",
@@ -222,6 +262,21 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         if verbose:
             tag = " (forced: /dm)" if is_meta else ""
             print(f"\n[router+referee]{tag} {verdict}\n")
+
+    # The story moves on by itself (playtest Dec 8): "ok, then what now?"
+    # hands it to the DM; "I'll sleep now" is carried through this turn.
+    if not verdict.get("player_assertion") and not is_meta:
+        if move_on or agents.asks_to_move_on(player_input):
+            verdict.update(move_on=True, scene_shift=True, turn_type="action", addresses_npc=False)
+        elif agents.goes_on(player_input):
+            verdict.update(follow_through=True, scene_shift=True)
+        # The DM reads when a scene is over without being asked (the user,
+        # Dec 8): the Referee's scene_over, or the player's own goodbye.
+        elif verdict.get("scene_over") or agents.wrapping_up(player_input):
+            verdict.update(scene_over=True, scene_shift=True)
+        # ...and when the story has gone quiet for too long.
+        elif world.quiet_turns >= agents.QUIET_LIMIT and verdict.get("turn_type") != "dialogue":
+            verdict["stalled"] = True
 
     # Refused claim: don't narrate at all. Say what did not happen and ask
     # whether the character still does the rest of the line. Nothing reaches
@@ -371,6 +426,16 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         verdict["scene_update"] = verdict["scene_update"] or {"moved_to": world.location, "added": []}
         verdict["scene_update"]["came_along"] = came
     verdict["party"] = [n.name for n in world.party()]
+    # Pacing (Dec 8): a turn where nothing new happened adds to the quiet
+    # count; a move, a new character, a twist, new lore or a scene cut resets
+    # it; a conversation turn leaves it alone.
+    upd = verdict.get("scene_update") or {}
+    if (upd.get("moved_to") or upd.get("added") or verdict.get("twist") or new_lore
+            or any(verdict.get(k) for k in ("move_on", "follow_through", "scene_over", "stalled"))):
+        world.quiet_turns = 0
+    elif not npc_line and verdict.get("turn_type") != "dialogue":
+        world.quiet_turns += 1
+    verdict["quiet_turns"] = world.quiet_turns
     if left_behind:
         verdict["left_behind"] = left_behind
     # The flagged claim only protects THIS turn's narration. The raw player

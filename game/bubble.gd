@@ -26,6 +26,13 @@ var intensity := 0
 var reduced_motion := false
 var text_speed := 1.0
 var voice_pace := 0.0  # seconds per character while the voice reads it (0: the style's own pace; phase 9)
+var follow := false    # the voice drives the reveal (Chat sets voice_lo/voice_hi each frame)
+var voice_lo := -1.0   # the text is at least here (characters): where the voice reads, plus a lead
+var voice_hi := INF    # and at most here: never far ahead of the voice
+const FOLLOW_FADE := 6.0  # letters this far past the reveal point are already fading in
+var _timed := 0.0
+var _cps := 15.0
+var _chars := 0
 var label: RichTextLabel
 var fx: RevealFX                 # how the text arrives: the theme's reveal (phase 5)
 var _links_styled := false       # links get their underline once the text is all there
@@ -195,13 +202,13 @@ func _linked(t: String) -> String:
 		var word := t.substr(s, e - s).replace("[", "[lb]")
 		if st["color"] != null:
 			word = "[color=#%s]%s[/color]" % [(st["color"] as Color).to_html(), word]
-		var hint := str(hints.get(str(lk["entry"]), t.substr(s, e - s))).replace("]", ")").replace("[", "(")
+		var hint := str(hints.get(str(lk["entry"]), t.substr(s, e - s))).replace("]", ")").replace("[", "(").replace("\"", "”")  # quoted below: an apostrophe ("two days' ride") broke the tag (playtest Dec 8)
 		match str(st["line"]):
 			"dotted":
-				word = "[hint=%s]%s[/hint]" % [hint, word]
+				word = "[hint=\"%s\"]%s[/hint]" % [hint, word]
 			"solid":
 				var lc: Color = st["color"] if st["color"] != null else _text_color()
-				word = "[hint=%s][u color=#%s]%s[/u][/hint]" % [hint, Color(lc, float(st["alpha"])).to_html(), word]
+				word = "[hint=\"%s\"][u color=#%s]%s[/u][/hint]" % [hint, Color(lc, float(st["alpha"])).to_html(), word]
 			_:
 				pass
 		out += "[url=%s]%s[/url]" % [str(lk["entry"]), word]
@@ -229,9 +236,23 @@ func _decorate(text_: String) -> String:
 
 
 ## Reveal the text at this style's pace; emits `revealed` when done.
+## follow: the narrator's voice reads this bubble, so the text keeps pace with
+## the clip actually playing (Chat sets the bounds every frame) instead of
+## its own clock. Playtest Dec 8: the timed reveal added the letters' fade
+## (~1 s) to every sentence and fell further behind the voice each time.
 func reveal() -> void:
 	is_revealing = true
 	var chars := label.get_total_character_count()
+	if follow and voice_pace > 0.0 and style != "sound" and style != "document":
+		_chars = chars
+		_cps = 1.0 / voice_pace
+		_timed = 0.0
+		voice_lo = -1.0
+		voice_hi = INF
+		if style == "shout" and not reduced_motion and GameSettings.effect_strength() > 0.0:
+			_shake(0.45 * GameSettings.effect_strength())
+		set_process(true)
+		return
 	var cps: float = SPEED.get(style, 55.0) * maxf(text_speed, 0.1)
 	var seconds := clampf(chars / cps, 0.05, 8.0)
 	if voice_pace > 0.0 and style != "sound" and style != "document":  # paced to the narrator's voice
@@ -246,8 +267,31 @@ func reveal() -> void:
 	_tween.tween_callback(_finish)
 
 
+## The follow reveal: its own clock at the voice's pace, kept within the
+## bounds the voice sets (voice_lo: where it is reading, plus a lead;
+## voice_hi: how far ahead the text may run). The newest letters are
+## already fading in at the point being spoken.
+func _process(delta: float) -> void:
+	if not follow or not is_revealing or is_done:  # a timed reveal runs on its tween
+		set_process(false)
+		return
+	_timed += _cps * delta
+	var p := _timed
+	if voice_hi < p:
+		p = voice_hi
+	if voice_lo > p:
+		p = voice_lo
+	_timed = p
+	if fx:
+		fx.progress = p + FOLLOW_FADE
+	if p >= _chars:
+		set_process(false)
+		_finish()
+
+
 ## Show it all now (the player clicked, or history).
 func show_all() -> void:
+	set_process(false)
 	if _tween and _tween.is_valid():
 		_tween.kill()
 	if fx:

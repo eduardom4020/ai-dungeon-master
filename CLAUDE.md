@@ -290,6 +290,58 @@ Three classification approaches were tried for `looks_simple()`'s risk judgment;
 
 **Meta/out-of-character questions use an explicit command, not classification.** A raw "does this contain a `?`" check was tried and rejected — it misfires on in-character dialogue like "I enter the tavern and ask: Is there someone here?", which is roleplay, not a player breaking the fourth wall. Instead, `orchestrator.META_PREFIX = "/dm"`: a turn starting with `/dm` (case-insensitive, optional `:` after) always forces the full Referee/Router call — needed for `known_to_dm`/auto-Worldbuilder routing, which only the LLM can judge — and the prefix is stripped before the text reaches any agent, so it reads naturally in the narration and history. Documented for the player in `play.py`'s `print_help()`.
 
+**Superseded on Dec 8 (playtest): a `/dm` line is answered out of character, never narrated.** Before, "/dm can Kael change his clothes?" went through the Referee and the narration, and came back as a paragraph of story in the out-of-character card. Now:
+- `agents.answer_ooc()` answers in 1-4 plain sentences (JSON: `answer`, `move_on`, `needs_lore`). It only says what the character could know, and never reveals undiscovered secrets.
+- `needs_lore` runs the Worldbuilder first, then answers again.
+- The answer goes to `run_turn(on_meta_answer=...)` and is stored as an `ooc` turn.
+- `move_on` (the player says the story stalled, they feel lost, or asks what happens next): the answer is a fixed "Fair point. Let's move the story on." (the model narrated the next scene inside the card otherwise). The story then continues by itself in a normal turn, with `orchestrator.MOVE_ON_INPUT` as the player line (hidden in history).
+
+**The story moves on by itself (Dec 8, playtest).** The narration stalled at the bar after the player said Kael would sleep, and the player had to ask "what now?".
+- **MOVE ON.** `agents.asks_to_move_on()` ("ok, then what now?", "continue", 8 words or fewer) sets `verdict["move_on"]`. Narration's MOVE ON block: the first sentence skips ahead in time or place, picks up what Kael meant to do, then something new needs a choice.
+- **FOLLOW THROUGH.** `agents.goes_on()` (going to bed, upstairs, to a room, leaving a place; unquoted only, plans for "tomorrow" don't count) sets `follow_through`. Narration then carries the move out this turn, after the NPC's reply.
+- **The tracker may move Kael.** Both also set `scene_shift`, so the tracker may move him.
+- **A room of its own is a move.** In `apply_scene_update` (`_own_room`), "<inn> -- Kael's room" counts as a move, so the people downstairs are no longer "present" (Grimbold's agent had answered Kael in his room). "Common room" doesn't.
+
+**The DM reads when a scene is over (the user, Dec 8): "what now?" should never be needed.**
+- **The Referee judges it.** Its JSON has `scene_over`: the character got what they came for, is saying goodbye, settling up or getting ready to rest, and nothing is still waiting on them. Narration's SCENE OVER block then closes the scene in a sentence and cuts to the next one: where Kael goes, or time passing to the next moment that matters.
+- **The fast path can't miss it.** `agents.may_end_scene()` (thanks, paying, "the last for today", deal, agreed) keeps such lines off the fast path, so the Referee always sees them. That replay line took the fast path and the scene idled; the Referee flags it 3/3. `agents.wrapping_up()` (good night, farewell, I'll be on my way) forces `scene_over` even without the Referee.
+- **A watchdog for quiet stretches.** `world.quiet_turns` (saved with the session) counts turns where nothing new happened: no move, no new character, no twist, no new lore, no scene cut. Conversation turns neither count nor reset it. At `agents.QUIET_LIMIT` (2), the next turn is `stalled`, and narration's KEEP IT MOVING block makes something happen that gives the player a fresh choice.
+- **Order of the pacing flags:** move_on > follow_through > scene_over > stalled. Only one applies.
+
+**Contemporary, easy language (the user, Dec 9: Ashwick read "very archaic").** The narrator writes plain modern English, with a period word only now and then. NPCs get more period expressions for personality, but stay easy to read.
+- **What changed nothing:** a system-prompt rule alone (DM_SYSTEM rule 11) changed nothing measurable with the 8B model (sentences got longer).
+- **What works:** like LENGTH, a block placed last. `agents.STYLE_BLOCK` is appended to the opening, the character intro and every turn, with a "write like this / not like this" example pair (generic, with no world's names). It says "no comparisons or metaphors": "at most one" read as permission.
+- **NPCs:** `NPC_STYLE_NOTE` rides on the player's line for that call only (not kept in the NPC's thread).
+- **Measured** on the same Ashwick scene, 2 runs:
+  - DM: 21.2 → 17.6 words per sentence, comparisons 1.0 → 0.4 per 100 words, normal turns 92 → 75 words.
+  - NPCs: comparisons 1.0 → 0.
+- **Evals:** deterministic checks unchanged. The judged `grounded` dipped (88% → 75%), but every complaint was about ordinary physical detail ("the door swing rattles thin glassware"), the 8B judge's noise.
+
+**A world's own language style overrides the plain one (the user, Dec 9).** If a world says explicitly how its story is written ("old-fashioned", "like a western", "hard-boiled prose"), the plain-English instructions are skipped for both the DM and the NPCs.
+- **Where it's read** (`agents.language_style(world)`, cached per world/session):
+  1. `language_style` in campaign.json or the index page's header;
+  2. a page or section headed like a style guide ("Writing style", "Narration style", "Style guide", "How this story is told"; not "Language" alone, which is lore);
+  3. sentences that talk about the writing, narration or dialogue style (`find_language_style`).
+- **What doesn't count:** a genre or tone alone ("a noir tone").
+- **What it replaces:**
+  - `style_block()` replaces STYLE_BLOCK in the opening, the intro and every turn;
+  - `dm_system_for()` swaps DM rule 11;
+  - `npc_reply` swaps the NPC rule, and `npc_style_note()` replaces NPC_STYLE_NOTE.
+- **Checked:**
+  - None of the existing worlds triggers it (Ashwick, Lanternfall, Quick play, Ledger of Fog, the sci-fi test).
+  - A "classic western" style gave "clinks an ale over for ya — that's ten bits, stranger".
+  - "Old-fashioned" gave past-tense period narration and "ye".
+  - Probe cases are in `evals/probe_routing.py`.
+
+**Two routing fixes found with it (Dec 9).**
+- `resolve_addressee`: when the player addresses someone who isn't here ("I ask Grimbold..." with Grimbold elsewhere), the one NPC present no longer answers in their place (Vexin did).
+- `apply_scene_update`: a move into a room of its own (`changes["own_room"]`) doesn't bring along people from the old place whom the tracker marked "present". Grimbold, heard "from below", had been put in Kael's room.
+
+**Third person is the player's own action (Dec 8).** `agents.first_person()` rewrites "Kael changes into his sleeping clothes" as "I change into my sleeping clothes" before the Referee: with no first-person word, the claim check refused it as an invented item.
+- Quotes stay untouched, and "his" stays when another character is named.
+- The Referee's PART 3 and the claim check now also say that ordinary travelling things (clothes, a purse, rations, a map) and everyday actions with them are the character's own actions.
+- Probe cases are in `evals/probe_routing.py` ("the story moves on").
+
 If asked to improve `looks_simple()` further: grow `_SIMPLE_EXAMPLES`/`_COMPLEX_EXAMPLES` in `agents.py` with more few-shot examples (especially of misclassified real phrasings) rather than reaching for a different technique first — accuracy is bottlenecked by example coverage (~45 examples currently), not by the mean-similarity technique itself.
 
 ## Day 5: world building and world state (merged into main)

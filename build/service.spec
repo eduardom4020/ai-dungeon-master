@@ -35,7 +35,7 @@ a = Analysis(
                                    "orchestrator", "world_state", "world_graph", "wikiformats",
                                    "speaker_style", "theme_schema", "knowledge", "suggestions",
                                    "creator_remote", "create_session", "session_dev", "creator_style",
-                                   "sound_plan", "audio_library", "sound_designer", "sound_mix", "pronounce"],
+                                   "sound_plan", "audio_library", "sound_designer", "sound_mix", "pronounce", "speakers"],
     excludes=["torch", "tensorflow", "chromadb", "sentence_transformers", "phonemizer",
               "espeakng_loader", "tkinter", "matplotlib", "IPython", "pytest"],
     noarchive=False,

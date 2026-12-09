@@ -143,6 +143,117 @@ _RULE9_CANON = """9. TONE: follow the WORLD CANON: its tone, its period and what
    WORLD CANON, the CAMPAIGN BACKGROUND or the ESTABLISHED FACTS include. \
    Things the canon leaves unexplained on purpose may stay mysterious. Most \
    turns need no ominous hint at all."""
+# The narration's language (the user, Dec 9: Ashwick read "very archaic").
+# A system-prompt rule alone (DM_SYSTEM rule 11) changed nothing measurable
+# with the 8B model; like LENGTH, it works placed last, with an example of
+# each style. Appended to the opening, the character intro and every turn.
+STYLE_BLOCK = (
+    "\n\nSTYLE (important): write in plain, contemporary English that is easy to read, like a modern "
+    "novel for a wide audience. Short sentences, under 15 words on average. Say what happens and what "
+    "can be seen or heard, in everyday words. No comparisons or metaphors ('like...', 'as if...', "
+    "'smooth as oil', 'a wound between two worlds'): say the thing itself. No strings of smells and "
+    "textures: one detail that matters beats three. No archaic words ('aye', 'ere', 'naught'). "
+    "Now and then, one word or expression of the period is fine.\n"
+    "Write like this: \"The innkeeper sets your mug down and wipes his hands on his apron. Behind you, "
+    "someone laughs too loudly. The man by the door hasn't touched his drink.\"\n"
+    "Not like this: \"The frothy ale steams faintly, condensation beading like morning dew on a "
+    "windowpane, as the taproom hushes like a held breath.\""
+)
+# A world that says how its story is written overrides the plain-language
+# style above (the user, Dec 9): "old-fashioned", "like a western", "hard-
+# boiled noir prose"... Only an explicit statement counts -- a genre or a tone
+# ("a noir tone") is not a writing style. Looked for in the campaign config
+# ("language_style"), the index page's header, sections titled like a style
+# guide, and sentences about the writing / narration / dialogue style.
+# Headings that are a style guide -- not "Language" alone (a page about the
+# world's languages is lore, not how the story is written).
+_STYLE_HEADING = re.compile(r"\b(?:writing(?:\s+style)?|prose(?:\s+style)?|narration(?:\s+style)?|narrative\s+"
+                            r"(?:voice|style)|language\s+style|dialogue\s+style|style\s+guide|tone\s+of\s+voice|"
+                            r"how\s+(?:the|this)\s+story\s+is\s+(?:told|written))\b", re.IGNORECASE)
+_STYLE_SENTENCE = re.compile(
+    r"\b(?:writing|prose|narration|narrative|narrator'?s?|language|dialogue|speech|storytelling|literary)\s+"
+    r"(?:style|voice|register)\b"
+    r"|\bstyle\s+of\s+(?:writing|narration|speech|the\s+(?:prose|narration|story|text|dialogue|telling))\b"
+    r"|\b(?:written|narrated|told)\s+(?:in|like|as)\b"
+    r"|\b(?:narrate|write|tell\s+the\s+story)\s+(?:it\s+)?(?:in|like|as)\b"
+    r"|\b(?:speak|speaks|talk|talks)\s+(?:in|with)\s+(?:an?\s+|the\s+)?[\w'-]+(?:\s+[\w'-]+)?\s+"
+    r"(?:dialect|accent|slang|english|register|style|manner)\b", re.IGNORECASE)
+
+
+def find_language_style(texts: list, headed: list = ()) -> str:
+    """The world's own language style from its texts, or "". headed: (heading,
+    body) pairs; a section whose heading is about writing/language counts
+    whole. Otherwise only sentences that explicitly talk about the writing,
+    narration or speech style."""
+    for heading, body in headed:
+        if _STYLE_HEADING.search(heading or "") and str(body).strip():
+            return re.sub(r"\s+", " ", str(body)).strip()[:400]
+    found = []
+    for t in texts:
+        for s in re.split(r"(?<=[.!?])\s+|\n+", str(t or "")):
+            s = s.strip(" -*#>")
+            if s and _STYLE_SENTENCE.search(s) and s not in found:
+                found.append(s)
+    return " ".join(found)[:400]
+
+
+_STYLE_CACHE = {}
+
+
+def language_style(world: "WorldState") -> str:
+    """This world's own language style, or "" (then the plain style applies)."""
+    key = (getattr(world, "campaign", ""), getattr(world, "session", ""))
+    if not key[0]:
+        return ""
+    if key not in _STYLE_CACHE:
+        style = ""
+        try:
+            import campaign
+            camp = campaign.load(world.campaign, world.session)
+            cfg = camp.config or {}
+            style = str(cfg.get("language_style") or "").strip()
+            if not style and camp.index is not None:
+                style = str(camp.index.meta.get("language_style") or camp.index.meta.get("style") or "").strip()
+            if not style:
+                canon = cfg.get("canon") or {}
+                texts = [str(c.get("answer") or "") for c in canon.values() if isinstance(c, dict)]
+                headed = []
+                for p in camp.pages.values():
+                    texts.append(p.text)
+                    headed += [(h, b) for h, b in p.sections]
+                    if _STYLE_HEADING.search(p.title or ""):  # a whole page that is the style guide
+                        headed.insert(0, (p.title, p.text))
+                style = find_language_style(texts, headed)
+        except Exception:  # noqa: BLE001 -- no style found means the plain one
+            style = ""
+        _STYLE_CACHE[key] = style
+    return _STYLE_CACHE[key]
+
+
+def style_block(world: "WorldState") -> str:
+    """STYLE_BLOCK, or the world's own style when it defines one."""
+    style = language_style(world)
+    if not style:
+        return STYLE_BLOCK
+    return ("\n\nSTYLE (this world's own -- it overrides any habit of plain, modern wording): "
+            f"{style}\nWrite all the narration in that style, from the first sentence to the last, "
+            "while keeping it clear enough to follow.")
+
+
+def npc_style_note(world: "WorldState") -> str:
+    style = language_style(world)
+    if not style:
+        return NPC_STYLE_NOTE
+    return ("\n\n(How to answer: in this world's own language style -- "
+            f"{style} -- the way your character would speak it, still easy to follow. "
+            "What you do: one short sentence.)")
+
+
+NPC_STYLE_NOTE = (
+    "\n\n(How to answer: plain, modern English anyone reads at once, with your own turns of phrase "
+    "and the odd saying of your trade and time. What you do: one short sentence, no comparisons "
+    "or metaphors.)"
+)
 _TONE_REMINDER = (" TONE: grounded and ordinary -- no magic or uncanny details unless "
                   "already established.")
 _TONE_REMINDER_CANON = (" TONE: as the WORLD CANON says -- nothing extraordinary that this "
@@ -188,7 +299,7 @@ def opening_narration(world: "WorldState", stream_cb=None) -> str:
             "GROUNDING: use only the names, places, groups, objects and events that the WORLD CANON, the "
             "CAMPAIGN BACKGROUND, the PREMISE AND OPENING or the WORLD CONTEXT contain. Do not invent new "
             "named things, organisations, labels, disasters or prophecies; describe with ordinary sensory "
-            "detail instead.")
+            "detail instead." + style_block(world))
     messages = [{"role": "system", "content": dm_system_for(world)}, {"role": "user", "content": user}]
     options = {**DM_OPTIONS, "temperature": 0.6}  # calmer than turn narration (0.85)
     if stream_cb:
@@ -222,7 +333,8 @@ def character_intro_narration(world: "WorldState", description: str, stream_cb=N
             f"THE PLAYER DESCRIBED THEIR CHARACTER: {description}\n\n"
             f"Bring {world.player_name} into the opening scene in 2-4 sentences: they are here now; show what "
             "they see and who is around, then hand the turn to them. Do not change or add to what the player "
-            "said about their character (no new powers, items or past). Plain text, under 110 words.")
+            "said about their character (no new powers, items or past). Plain text, under 110 words."
+            + style_block(world))
     messages = [{"role": "system", "content": dm_system_for(world)}, {"role": "user", "content": user}]
     if stream_cb:
         content, _ = chat(messages, options=DM_OPTIONS, stream=True,
@@ -233,11 +345,17 @@ def character_intro_narration(world: "WorldState", description: str, stream_cb=N
 
 
 def dm_system_for(world: "WorldState") -> str:
-    if not world_canon(world):
-        return DM_SYSTEM
-    start = DM_SYSTEM.index("9. TONE:")
-    end = DM_SYSTEM.index("10. Plain text only")
-    return DM_SYSTEM[:start] + _RULE9_CANON + "\n" + DM_SYSTEM[end:]
+    system = DM_SYSTEM
+    if world_canon(world):
+        start = system.index("9. TONE:")
+        end = system.index("10. Plain text only")
+        system = system[:start] + _RULE9_CANON + "\n" + system[end:]
+    style = language_style(world)
+    if style:  # the world's own language style replaces the plain-English rule 11
+        system = (system[:system.index("11. LANGUAGE:")]
+                  + "11. LANGUAGE: this world defines its own language style, and it overrides any "
+                    f"habit of plain, modern wording: {style}\n")
+    return system
 
 
 def dm_world_context(world: "WorldState") -> str:
@@ -363,6 +481,14 @@ addresses_npc will route it to the NPC agent regardless.
   ordinary continuation of the current scene, and almost always false \
   during dialogue or a simple back-and-forth exchange -- those should stay \
   tight, not scenic.
+- scene_over: true if, with this turn, the current scene has run its \
+  course: the character got what they came for (the deal is struck, the \
+  question answered, the room paid for), they are saying goodbye, thanking \
+  someone and turning away, settling up, or getting ready to rest, and \
+  nothing in the scene is still waiting on them. A good DM then closes the \
+  scene and cuts to the next one instead of letting it idle. False while a \
+  conversation, a negotiation, a fight or a search is still going on, or \
+  when the player just asked a question that is not answered yet.
 
 PART 2 -- JUDGE the action (same as always). Do not grant an action just \
 because it was declared confidently, dramatically, or as an assumed fact. \
@@ -407,8 +533,14 @@ character says out loud, including lies, bluffs, boasts and threats (\
 'I tell him: "I rode in with the captain of the border patrol"', '"The \
 guards are right behind me," I bluff'): the words are the player's to \
 choose, they do not become true by being said, and whether anyone \
-believes them is for the NPCs to decide. Exceptions, leave \
-player_assertion empty: (a) the DM's most recent narration in RECENT \
+believes them is for the NPCs to decide. Also NOT invented facts: the \
+player writing about their own character in the third person ("Kael opens \
+the door" is "I open the door"), and the ordinary things any traveller \
+carries and does with them -- spare or sleeping clothes, a purse with their \
+money, a bedroll, rations, a map or letter the story already gave them; \
+changing clothes, counting their money, eating, washing, resting, going to \
+sleep. Those are the character's own actions: judge them as actions. \
+Exceptions, leave player_assertion empty: (a) the DM's most recent narration in RECENT \
 HISTORY explicitly invited the player to decide that detail, or (b) it is \
 trivial scene dressing that cannot change the flow of events (e.g. picking \
 an empty seat in a tavern that already has tables). When unsure, ask: could \
@@ -423,6 +555,7 @@ Respond with ONLY a JSON object, no other text, matching exactly:
  "scene_shift": true | false,
  "outcome": "success" | "partial" | "complication" | "failure",
  "twist": "a bare mechanical note on WHAT changes, under 12 words, no dialogue, no quotes, no character voice -- e.g. 'a guard notices' or 'the rope frays' or 'he demands proof first', or empty string if none",
+ "scene_over": true | false,
  "rationale": "one short sentence of internal reasoning, never shown to the player"}
 """
 
@@ -494,6 +627,13 @@ action as more successful than the ruling allows, and never contradict it.
    ESTABLISHED FACTS. Most turns need no ominous hint at all.
 10. Plain text only: no asterisks, no markdown, no notes or asides to the \
    player in parentheses.
+11. LANGUAGE: narrate in clear, contemporary, easy-to-read English -- \
+   everyday words, mostly short sentences, the way a good modern novel \
+   reads. No archaic grammar or words (no "thee", "ye", "ere", "naught", \
+   "'tis", "aye", "whence") and no ornate, poetic prose: at most one \
+   comparison ("like...", "as if...") per turn. The setting shows through \
+   WHAT you describe, not through old-fashioned wording. Now and then -- \
+   not every turn -- one word or expression of the period adds flavour.
 """
 
 NPC_SYSTEM_TEMPLATE = """You are role-playing a single NPC named {name} in a \
@@ -524,6 +664,13 @@ Rules:
   of you. If the player claims something happened in the world (someone \
   arrived, an event occurred) or tells you what you feel or decide, you \
   have not perceived it: do not play along.
+- Talk in clear, contemporary, easy English that any player follows at \
+  once -- no archaic grammar ("thee", "ye", "'tis", "naught"). Your \
+  personality comes through in HOW you talk: your own turns of phrase, \
+  slang of your trade and time, a saying or a mild oath now and then -- \
+  more of them than the narrator uses, but never so many that a line is \
+  hard to read. What you DO is one short, plain sentence ("{name} leans on \
+  the bar."), not a description with comparisons.
 - Plain text only: spoken words in double quotes; actions in the third \
   person with your name ("{name} wipes the bar."), never "I" outside the \
   quotes. No asterisks and no other markdown.
@@ -962,6 +1109,14 @@ def resolve_addressee(player_input: str, world: WorldState):
     # character is here: that's who the player is talking to (in play,
     # Borla's agent never ran at his own smithy because Veyra, back in the
     # tavern, was still the active NPC).
+    # ...unless the player named someone who isn't here (Dec 9: "I ask
+    # Grimbold about the war" with Grimbold upstairs was answered by Vexin).
+    outside = _unquoted(player_input).lower()
+    cue_ends = [m.end() for m in _ADDRESS_CUE.finditer(outside)]
+    if any(0 <= p - e <= 12 for n in world.npcs.values()
+           if n.important and not world.is_present(n)
+           for p in _mention_positions(outside, n) for e in cue_ends):
+        return None
     if not world.is_present(world.npcs.get(world.active_npc)) and len(here) == 1:
         return here[0].name
     return None
@@ -1148,6 +1303,7 @@ def judge_action(world: WorldState, player_input: str) -> dict:
         assert verdict.get("turn_type") in {"info_request", "dialogue", "action"}
         verdict.setdefault("player_assertion", "")
         verdict.setdefault("not_true", "")
+        verdict["scene_over"] = verdict.get("scene_over") is True and not verdict["player_assertion"]
         if not verdict["player_assertion"]:
             verdict["not_true"] = ""
         if verdict["player_assertion"]:
@@ -1174,7 +1330,7 @@ def judge_action(world: WorldState, player_input: str) -> dict:
     return verdict
 
 
-_WORLD_CLAIM_SYSTEM = """You check ONE thing about a player's message in a tabletop roleplaying game. The player controls ONLY their own character: what that character attempts, says, thinks, or perceives with ordinary senses. A message is a WORLD CLAIM if it states, as already true, something outside that: the weather or surroundings changing, people or creatures arriving, acting, or reacting, events happening, objects appearing, or the character gaining a power, sense, immunity, or item. Attempts ("I try to listen", "I draw my sword") and plain commands ("Open the door.") are NOT world claims.
+_WORLD_CLAIM_SYSTEM = """You check ONE thing about a player's message in a tabletop roleplaying game. The player controls ONLY their own character: what that character attempts, says, thinks, or perceives with ordinary senses. A message is a WORLD CLAIM if it states, as already true, something outside that: the weather or surroundings changing, people or creatures arriving, acting, or reacting, events happening, objects appearing, or the character gaining a power, sense, immunity, or item. Attempts ("I try to listen", "I draw my sword") and plain commands ("Open the door.") are NOT world claims. Neither is the player writing about their own character in the third person ("Kael opens the door" means "I open the door"), or the character using the ordinary things any traveller carries: changing into sleeping clothes, counting their money, eating their rations, checking their map, going to sleep.
 
 Reply with exactly three lines and nothing else:
 CLAIM: YES or NO
@@ -1218,6 +1374,11 @@ WHAT: having a master key stolen last week
 NOT_TRUE: you do not have a master key
 
 Message: I take out my notebook and write down what she said.
+CLAIM: NO
+WHAT: none
+NOT_TRUE: none
+
+Message: Kael changes into his sleeping clothes and counts the money he has left.
 CLAIM: NO
 WHAT: none
 NOT_TRUE: none
@@ -1279,6 +1440,142 @@ def check_world_claim(player_input: str):
     if not_true.lower() == "none":
         not_true = ""
     return {"assertion": what, "not_true": not_true}
+
+
+_QUOTE_SPLIT = re.compile(r'("[^"]*"|“[^”]*”)')
+_CLAUSE_HEAD = r"(^\W*|[.!?;]\s+|,\s*(?:and|then|so)\s+|\s(?:and|then|so)\s+)"
+
+
+def first_person(player_input: str, world: WorldState = None) -> str:
+    """The player writing about their own character in the third person
+    ("Kael change to his sleeping clothes and look at his map") said the same
+    as "I ...". Playtest Dec 8: with no first-person word the line looked like
+    a statement about the world, and the claim check refused it as an
+    invented item. Only the unquoted parts change; "his"/"her" become "my"
+    only when no one else is named there."""
+    first = (PLAYER_NAME.split() or [""])[0]
+    if not first or not re.search(rf"\b{re.escape(first)}\b", _unquoted(player_input), re.IGNORECASE):
+        return player_input
+    name = re.escape(first)
+    others = [n.name.split()[0].lower() for n in (world.npcs.values() if world else []) if n.name]
+    out = []
+    for part in _QUOTE_SPLIT.split(player_input):
+        if part[:1] in ('"', "“"):
+            out.append(part)
+            continue
+        new = re.sub(rf"{_CLAUSE_HEAD}{name}'s\b", r"\1my", part, flags=re.IGNORECASE)
+        new, n = re.subn(rf"{_CLAUSE_HEAD}{name}\b", r"\1I", new, flags=re.IGNORECASE)
+        low = new.lower()
+        if n and not any(re.search(rf"\b{re.escape(o)}\b", low) for o in others):
+            # "...counts the money he has left": a left-over "he" read as
+            # talking to the NPC here, whose agent then answered (Dec 8)
+            new = re.sub(r"\b(?:his|her)\b", "my", new, flags=re.IGNORECASE)
+            new = re.sub(r"\b(?:he|she)\b", "I", new, flags=re.IGNORECASE)
+            new = re.sub(r"\bhim\b", "me", new, flags=re.IGNORECASE)
+        out.append(new)
+    return "".join(out)
+
+
+# "ok, then what now?" -- the player hands the story back to the DM
+# (playtest Dec 8: the DM described the bar again instead of moving on).
+_MOVE_ON = re.compile(
+    r"^\W*(?:(?:ok(?:ay)?|so|and|well|alright|right|then|now)\b[\s,.!]*)*"
+    r"(?:what\s+now|now\s+what|what\s+next|then\s+what|and\s+then|what\s+happens(?:\s+(?:now|next))?|"
+    r"continue|go\s+on|carry\s+on|move\s+on|keep\s+going|next)\b", re.IGNORECASE)
+
+
+def asks_to_move_on(player_input: str) -> bool:
+    return len(player_input.split()) <= 8 and bool(_MOVE_ON.search(player_input.strip()))
+
+
+# The character says what they do next, beyond this moment: going to their
+# room, to bed, leaving (playtest Dec 8: "I'll sleep now" got the key from
+# Grimbold, and the narration stayed at the bar).
+_GOES_ON = re.compile(
+    r"\b(?:sleep|go(?:ing)?\s+to\s+(?:bed|sleep)|to\s+(?:my|the|his|her)\s+room|upstairs|downstairs|"
+    r"turn\s+in|retire|call\s+it\s+a\s+night|rest\s+for\s+the\s+night|head(?:ing)?\s+(?:out|off|back|to|for)|"
+    r"(?:leave|leaving)\s+(?:now|(?:the|this)\s+(?:tavern|inn|room|town|city|village|building|place|house|"
+    r"bar|shop|market|square|camp|ship|station|office|hall|club))|"
+    r"walk\s+(?:out|away|to)|go(?:ing)?\s+(?:out|back|home|outside|inside|to)|set\s+off|"
+    r"wait\s+(?:until|till|for)\s+(?:morning|dawn|dusk|night|evening))\b", re.IGNORECASE)
+
+
+# The player closes the scene themselves: goodbyes, settling up (also in
+# what Kael says: "Good night, Grimbold."). For turns the Referee skips.
+_WRAPPING_UP = re.compile(
+    r"\b(?:good\s?night|goodbye|good-bye|farewell|bye|see\s+you|that'?s\s+all|that\s+will\s+be\s+all|"
+    r"take\s+my\s+leave|i'?ll\s+be\s+(?:going|off|on\s+my\s+way)|i'?m\s+off|settle\s+(?:up|the\s+bill)|"
+    r"call\s+it\s+a\s+(?:day|night))\b", re.IGNORECASE)
+
+
+def wrapping_up(player_input: str) -> bool:
+    return bool(_WRAPPING_UP.search(player_input))
+
+
+# Lines that MAY close a scene: the Referee must see them (its scene_over),
+# never the fast path. Dec 8: "thanks... Here's the payment for the beers and
+# for the room, appreciate the hospitality" took the fast path and the scene
+# idled at the bar; the Referee flags it scene_over 3/3.
+_MAY_END_SCENE = re.compile(
+    r"\b(?:thanks|thank\s+you|appreciate|here'?s\s+(?:the|your|my)\s+(?:payment|coin|money|silver|gold)|"
+    r"pay(?:s|ing)?\s+(?:for|him|her|them|the)|last\s+(?:one\s+)?for\s+(?:today|tonight)|"
+    r"enough\s+for\s+(?:today|tonight|now)|deal|it'?s\s+settled|agreed)\b", re.IGNORECASE)
+
+
+def may_end_scene(player_input: str) -> bool:
+    return wrapping_up(player_input) or bool(_MAY_END_SCENE.search(player_input))
+
+
+# Turns in a row with nothing new (no move, no new character, no twist, no
+# new lore) before the DM must make something happen. Conversation turns
+# neither count nor reset it.
+QUIET_LIMIT = 2
+
+
+def goes_on(player_input: str) -> bool:
+    said = _unquoted(player_input)  # what Kael says to someone is not what he does
+    return bool(_GOES_ON.search(said)) or bool(
+        re.search(r"\b(?:i'll|i\s+will|i'm\s+going\s+to)\s+(?:sleep|go|head|leave|rest)\b", said, re.IGNORECASE))
+
+
+_OOC_SYSTEM = """You are the Dungeon Master of a tabletop roleplaying game, talking to the PLAYER out of character, the way a game master speaks across the table. You are NOT narrating the story now.
+
+Answer the player's question or request plainly, in 1 to 4 short sentences, from the WORLD CONTEXT and RECENT HISTORY: a recap, what their character knows, who someone is, whether their character can do something, how the game works. Talk to the player as "you" (their character by name). No scene description, no atmosphere, no dialogue.
+
+- Their character can always TRY ordinary things: changing clothes, eating, sleeping, counting their money, checking their gear. If they ask whether they can, say yes and tell them to just say it in play.
+- Only say what their character has seen or heard in the story, or would commonly know. Never reveal secrets, hidden motives or plans the character hasn't discovered: say they haven't found that out yet.
+- Only say what the context establishes. If the question is about something in the world that the context doesn't cover, set needs_lore true and answer only what you know.
+- If the player asks you to continue, says the story stalled or they feel lost, or asks what happens next, set move_on true: answer in one short sentence that you'll pick the story up from there. The story then continues right after your answer.
+
+Respond with ONLY a JSON object:
+{"answer": "your out-of-character answer", "move_on": true | false, "needs_lore": true | false}"""
+
+
+def answer_ooc(world: WorldState, question: str, new_lore: str = "") -> dict:
+    """The DM's out-of-character answer to a /dm line. Before Dec 8 a /dm line
+    went through the normal narration, so "can Kael change his clothes?" came
+    back as a paragraph of story in the out-of-character card. Returns
+    {"answer", "move_on", "needs_lore"}; on any failure, a plain fallback."""
+    lore = f"\nNEWLY ESTABLISHED LORE: {new_lore}\n" if new_lore else ""
+    messages = [
+        {"role": "system", "content": _OOC_SYSTEM},
+        {"role": "user", "content": f"WORLD CONTEXT:\n{dm_world_context(world)}\n\n"
+                                    f"{campaign_block(world, question)}{lore}\n"
+                                    f"THE PLAYER ASKS YOU (out of character): {question}"},
+    ]
+    try:
+        content, _ = chat(messages, options=RULES_OPTIONS, json_format=True)
+        d = json.loads(content)
+        answer = re.sub(r"\s+", " ", str(d.get("answer", "")).replace("*", "")).strip()
+        if not answer:
+            raise ValueError("empty answer")
+        if d.get("move_on"):
+            # the model tends to narrate the next scene right here, in the
+            # out-of-character card: the story itself does that next
+            answer = "Fair point. Let's move the story on."
+        return {"answer": answer, "move_on": bool(d.get("move_on")), "needs_lore": bool(d.get("needs_lore"))}
+    except Exception:  # noqa: BLE001 -- never break a turn
+        return {"answer": "Fair point. Let's move the story on.", "move_on": True, "needs_lore": False}
 
 
 _CLAIM_STOPWORDS = {"that", "with", "about", "your", "character", "player", "kael",
@@ -1650,8 +1947,16 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str, on_sentence=None, a
                                   title=f"What {npc.name} knows about the world (true; say only what "
                                         f"{npc.name} would share)"),
     )
+    style = language_style(world)
+    if style:  # the world's own language style replaces the plain-English rule
+        system = re.sub(r"- Talk in clear, contemporary.*?comparisons\.\n",
+                        lambda _m: f"- Talk in this world's own language style: {style} -- the way {npc.name} "
+                                   "would speak it, with your own turns of phrase, still easy to follow.\n",
+                        system, count=1, flags=re.S)
+    # The style note rides on this line only (not kept in the thread): in the
+    # system prompt alone, the 8B model kept writing "voice light as a sigh".
     messages = [{"role": "system", "content": system}] + npc.thread + [
-        {"role": "user", "content": player_line}
+        {"role": "user", "content": player_line + npc_style_note(world)}
     ]
     if "npc_stream" in PERF:
         sim = _claim_similarity(assertion) if assertion else None
@@ -1734,6 +2039,8 @@ class NarrationFilter:
         return False
 
     def _sentence(self, raw: str):
+        # a markdown scene break ("---") before a time skip (Dec 8): not text
+        raw = re.sub(r"(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,}|—{2,})[ \t]*(?:\n|$)", "", raw)
         text = raw.strip()
         if not text:
             return
@@ -1880,6 +2187,51 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
                 "answer, or a clear refusal or a price, never only a look or "
                 "a silence."
             )
+    # Playtest Dec 8: the story stalled at the bar after the player said they
+    # were going to bed, and again after "ok, then what now?". The DM must
+    # carry the scene forward on its own, never wait for a hint.
+    who = (PLAYER_NAME.split() or ["the character"])[0]
+    if verdict.get("move_on") and not assertion:
+        length_block += (
+            f" MOVE ON: the player hands the story to you and wants it to go "
+            f"forward NOW. Your FIRST sentence skips ahead in time or place "
+            f"('The night passes...', 'By morning...', 'An hour later...'). "
+            f"Pick up from what {who} last meant to do in RECENT HISTORY: if "
+            "they were going to sleep, the night passes and they wake to the "
+            "next morning, or to something that disturbs the night; if they were "
+            "heading somewhere, they arrive. Then something NEW happens that "
+            "needs their choice: someone comes, news arrives, a lead from the "
+            "story appears. Do not describe the room, their belongings or "
+            "anything from the last turns again."
+        )
+    elif verdict.get("follow_through") and not assertion:
+        length_block += (
+            f" FOLLOW THROUGH: the player said what {who} does next (going "
+            "somewhere, to bed, leaving). After the reactions, narrate them "
+            "actually doing it this turn -- going there, arriving, what they "
+            "find; for sleep, the night passes in a sentence and they wake to "
+            "the next morning or to whatever disturbs them -- unless someone "
+            "here stops them. Don't leave them standing where they were."
+        )
+    elif verdict.get("scene_over") and not assertion:
+        length_block += (
+            " SCENE OVER: with this turn the scene has run its course, so this "
+            "narration must END it and START the next one. Structure: (1) one "
+            "sentence for the reaction to the player's line; (2) one sentence "
+            "that cuts forward and begins with the cut itself -- 'Later that "
+            "night...', 'Upstairs...', 'By morning...', 'An hour later...' -- "
+            f"taking {who} where they were heading, or, if nowhere, to the next "
+            "moment that matters; (3) the new situation, ending on something "
+            "that needs their choice. No food, fire, weather or room details "
+            "from the old scene."
+        )
+    elif verdict.get("stalled") and not assertion:
+        length_block += (
+            " KEEP IT MOVING: nothing new has happened for a few turns. Whatever "
+            f"{who} does, something new also happens in the world this turn -- "
+            "someone arrives or speaks up, a noise, news, a clue to one of the "
+            "story's threads -- and it gives the player a fresh choice."
+        )
     # Every turn: the player's own voice belongs to the player. The eval
     # harness (no_puppeting) caught the DM writing quoted lines for the
     # player's character -- worst on overreach / invented-fact turns, where
@@ -1891,7 +2243,7 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
         "danger'). The player already said what they say. Narrate only how "
         "the world and the NPCs respond: what can be seen, heard and smelled."
         + (_TONE_REMINDER_CANON if world_canon(world) else _TONE_REMINDER)
-        + " Plain text, no asterisks."
+        + " Plain text, no asterisks." + style_block(world)
     )
     if assertion:
         # Never show the DM the refused claim as the player's line: it tended
@@ -2018,6 +2370,17 @@ def _place_key(name: str) -> str:
     return " ".join(re.findall(r"[a-z]+", name.lower()))
 
 
+# A part of a place that is a room of its own: nobody from the main room is there.
+_OWN_ROOM = re.compile(r"\b(?:room|rooms|bedroom|chamber|chambers|quarters|upstairs|loft|attic|cellar|"
+                       r"basement|cell|office|study|vault|kitchen|stable|stables|backroom|garret)\b")
+
+
+def _own_room(suffix: str) -> bool:
+    """"<the inn> -- room upstairs" is a room of its own; "<the inn> -- common room" is where everyone is."""
+    return bool(_OWN_ROOM.search(suffix)) and not re.search(
+        r"\b(?:common|main|front|dining|public|great|tap)\s+(?:room|hall)\b", suffix)
+
+
 def player_may_move(player_input: str, verdict: dict) -> bool:
     """A location change is only accepted when the PLAYER's line has a
     movement word or the Referee flagged a scene change: in play, the tracker
@@ -2042,12 +2405,18 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
         cur = _place_key(world.location)
         new = _place_key(loc)
         # A spot nested inside the current place ("<current> -- pit's mouth")
-        # is not a move: it would strand the NPCs who are here.
-        if loc and new != cur and not new.startswith(cur):
+        # is not a move: it would strand the NPCs who are here. A room of its
+        # own is (playtest Dec 8: Kael went up to his room at the inn and
+        # Grimbold, still "present", answered him there).
+        if loc and new != cur and (not new.startswith(cur) or _own_room(new[len(cur):])):
             known = next((p for p in world.known_places() if _place_key(p) == new), "")
             loc = known or loc
             world.move_to(loc)
             changes["moved_to"] = loc
+            # Up to a room of one's own, nobody from downstairs comes along
+            # unless they're in the party (Dec 9: Grimbold, "heard from
+            # below", was put in Kael's room and answered him there).
+            changes["own_room"] = new.startswith(cur)
             # Placeholder for the log (Day 4 stopgap, see TO DO Day 5): what a
             # NEW place was like on arrival.
             situation = _short_placeholder(update.get("situation"))
@@ -2086,7 +2455,8 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
                 world.graph.node(world.npcs[name].id)["intro"] = doing
                 changes["doing"][name] = doing
         elif present and (npc.location == "" or
-                          (changes["moved_to"] and npc.location == old_location)):
+                          (changes["moved_to"] and npc.location == old_location
+                           and not changes.get("own_room"))):
             # Only someone with unknown whereabouts, or a companion who was
             # with Kael and came along, becomes present. An NPC known to be
             # somewhere else stays there: in play, "Borla's torchlight" in

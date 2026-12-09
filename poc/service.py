@@ -119,6 +119,7 @@ import campaign  # noqa: E402
 import delivery  # noqa: E402
 import ui_theme  # noqa: E402
 import speaker_style  # noqa: E402
+import speakers  # noqa: E402
 import theme_schema  # noqa: E402
 import knowledge  # noqa: E402
 import suggestions  # noqa: E402
@@ -177,7 +178,7 @@ def history_messages(world, last: int = 8) -> list:
         ooc = was_ooc or player.lower().startswith("/dm")
         if ooc and not player.lower().startswith("/dm"):
             player = "/dm " + player
-        if player and player != "(the session begins)":
+        if player and player not in ("(the session begins)", orchestrator.MOVE_ON_INPUT):
             out.append({"role": "player", "text": player})
         dm = ex["dm"]
         blocks = []
@@ -187,15 +188,26 @@ def history_messages(world, last: int = 8) -> list:
             blocks.append((name, line))
             dm = rest
         blocks.append(("DM", dm))
+        routed = []  # (speaker, sentence): who says what, as in live play (speakers.py)
         for speaker, text in blocks:
-            tagger = delivery.Tagger(speaker)
-            pieces = []
-            split = SentenceSplitter(pieces.append)  # the same splitting as live play ("Dr." isn't an end)
-            split.feed(text + " ")
-            split.finish()
-            sentences = [{"text": t.strip(), "tag": tagger.tag(t)} for t in pieces if t.strip()]
-            if sentences:
-                out.append({"role": "message", "speaker": speaker, "sentences": sentences, "ooc": ooc})
+            if ooc:
+                pieces = []
+                split = SentenceSplitter(pieces.append)  # the same splitting as live play ("Dr." isn't an end)
+                split.feed(text + " ")
+                split.finish()
+                routed += [(speaker, t.strip()) for t in pieces if t.strip()]
+            else:
+                routed += speakers.route_text(text, speaker, lambda: list(world.npcs.values()))
+        for speaker, text in routed:
+            if out and out[-1].get("role") == "message" and out[-1]["speaker"] == speaker:
+                msg = out[-1]
+            else:
+                msg = {"role": "message", "speaker": speaker, "sentences": [], "ooc": ooc,
+                       "_tagger": delivery.Tagger(speaker)}
+                out.append(msg)
+            msg["sentences"].append({"text": text, "tag": msg["_tagger"].tag(text)})
+    for m in out:
+        m.pop("_tagger", None)
     return out
 
 
@@ -251,9 +263,20 @@ class Speech:
         self.epoch += 1
         return was_on
 
-    def say(self, turn, msg, speaker, text, voice_name):
+    def say(self, turn, msg, speaker, text, voice_name, index=0):
         if self.voice and self.q is not None and not self.muted:
-            self.q.put(("say", turn, msg, speaker, text, voice_name))
+            self.q.put(("say", turn, msg, speaker, text, voice_name, index))
+
+    def _clauses(self, text, voice_name):
+        """(clause, pcm, start, end): where each clause sits in the sentence,
+        as fractions of it, so the window reveals the text as it's spoken."""
+        pos, n = 0, max(len(text), 1)
+        for clause, pcm in self.voice.speak(text, voice=voice_name):
+            at = text.find(clause.strip()[:12], pos)
+            at = pos if at < 0 else at
+            end = min(n, at + len(clause.strip()))
+            yield clause, pcm, at / n, (n if end >= n - 2 else end) / n
+            pos = end
 
     def close(self, msg):
         """No more sentences for this message: voice_done once it is spoken."""
@@ -268,12 +291,12 @@ class Speech:
             if item[0] == "close":
                 self.send_done(item[1], False)
                 continue
-            _, turn, msg, speaker, text, voice_name = item
-            for clause, pcm in self.voice.speak(text, voice=voice_name):
+            _, turn, msg, speaker, text, voice_name, index = item
+            for clause, pcm, a, b in self._clauses(text, voice_name):
                 if epoch != self.epoch:
                     return
                 self.seq += 1
-                self.send_audio(turn, msg, self.seq, speaker, clause, pcm, False)
+                self.send_audio(turn, msg, self.seq, speaker, clause, pcm, False, (index, a, b))
 
     def regen(self, turn, msg, speaker, sentences, voice_name):
         """Voice a whole past message again, on its own thread, one at a
@@ -283,10 +306,10 @@ class Speech:
 
         def run():
             with self.regen_lock:
-                for text in sentences:
-                    for clause, pcm in self.voice.speak(text, voice=voice_name):
+                for index, text in enumerate(sentences):
+                    for clause, pcm, a, b in self._clauses(text, voice_name):
                         self.seq += 1
-                        self.send_audio(turn, msg, self.seq, speaker, clause, pcm, True)
+                        self.send_audio(turn, msg, self.seq, speaker, clause, pcm, True, (index, a, b))
                 self.send_done(msg, True)
         threading.Thread(target=run, daemon=True).start()
         return True
@@ -328,11 +351,12 @@ class Game:
     def _mark(self, name):
         self.marks.setdefault(name, round(time.monotonic() - self.t0, 3))
 
-    def _send_audio(self, turn, msg, seq, speaker, text, pcm, regen):
+    def _send_audio(self, turn, msg, seq, speaker, text, pcm, regen, span=(0, 0.0, 1.0)):
         if turn == self.turn and not regen:
             self._mark("first_audio")
         self.send({"type": "audio", "turn": turn, "msg": msg, "seq": seq, "speaker": speaker, "text": text,
-                   "samples": int(pcm.size), "rate": 24000, "regen": regen}, pcm.tobytes())
+                   "samples": int(pcm.size), "rate": 24000, "regen": regen,
+                   "index": span[0], "from": round(span[1], 4), "to": round(span[2], 4)}, pcm.tobytes())
 
     def _send_voice_done(self, msg, regen):
         self.send({"type": "voice_done", "msg": msg, "regen": regen})
@@ -365,7 +389,26 @@ class Game:
                    "label": label, "entry": entry, "links": links, "sfx": sfx})
         if newly:  # a link to something just learned must open its entry at once
             self.send_knowledge()
-        self.speech.say(self.turn, self.cur_msg, speaker, text, voice_name)
+        self.speech.say(self.turn, self.cur_msg, speaker, text, voice_name,
+                        len(self.messages[self.cur_msg]["sentences"]) - 1)
+
+    def _route(self, default="DM"):
+        """A sentence handler for one stream (the DM's, or an NPC's line):
+        narration to the DM, quoted speech to whoever says it (speakers.py).
+        Out of character, everything stays the DM's."""
+        r = speakers.SpeechRouter(lambda sp, t: self._sentence(sp, t, self.speech_voice(sp)), default,
+                                  lambda: list(self.world.npcs.values()) if self.world else [])
+        if default == "DM" and self.world is not None:
+            active = self.world.npcs.get(self.world.active_npc)
+            if active and self.world.is_present(active):
+                r.last_named = active.name
+
+        def feed(sentence):
+            if self.ooc:
+                self._sentence(default, sentence, self.speech_voice(default))
+            else:
+                r.feed(sentence)
+        return feed
 
     # ---- what the character knows (knowledge.py) --------------------------------
     def _know(self, speaker, text, msg):
@@ -489,7 +532,7 @@ class Game:
         self.styled = set(self.world.npcs)  # characters already here aren't new
         if not world.recent_history:  # a new session: the DM opens it
             self._begin()
-            split = SentenceSplitter(lambda s: self._sentence("DM", s, self.speech_voice("DM")))
+            split = SentenceSplitter(self._route("DM"))
             text = orchestrator.open_session(world, stream_cb=split.feed)
             split.finish()
             self._done(text)
@@ -721,16 +764,23 @@ class Game:
         self._begin()
         self.marks["waited_before"] = self.waited_before  # outside the turn's own clock
         self.ooc = text.strip().lower().startswith("/dm")
-        split = SentenceSplitter(lambda s: self._sentence("DM", s, self.speech_voice("DM")))
-        npc_streamed = set()
+        split = SentenceSplitter(self._route("DM"))
+        npc_streamed, npc_routes = set(), {}
 
         def on_npc_sentence(name, s):
             npc_streamed.add(name)
-            self._sentence(name, s, self.speech_voice(name))
+            npc_routes.setdefault(name, self._route(name))(s)
 
         def on_npc_line(name, line):  # only when the line wasn't streamed (ADM_PERF=none)
             if name not in npc_streamed:
-                SentenceSplitter(lambda s: self._sentence(name, s, self.speech_voice(name))).f.feed(line + " ")
+                SentenceSplitter(self._route(name)).f.feed(line + " ")
+
+        def on_meta_answer(answer):  # /dm: the out-of-character answer, then maybe the story goes on
+            sp = SentenceSplitter(lambda s: self._sentence("DM", s, self.speech_voice("DM")))
+            sp.feed(answer + " ")
+            sp.finish()
+            self._close_message()
+            self.ooc = False
 
         def on_note(note):
             self._mark("first_text")
@@ -740,7 +790,7 @@ class Game:
             dm_text, verdict = orchestrator.run_turn(
                 self.world, text, stream_cb=split.feed, on_note=on_note, on_npc_line=on_npc_line,
                 on_npc_sentence=on_npc_sentence, on_timing=lambda ev, s: self.marks.setdefault(ev, round(s, 3)),
-                on_verdict=lambda v: self._mix_verdict(v, text))
+                on_verdict=lambda v: self._mix_verdict(v, text), on_meta_answer=on_meta_answer)
             split.finish()
         finally:
             self.ooc = False

@@ -791,13 +791,14 @@ func _new_message(id: int, speaker: String, ooc := false, style_key := "", label
 	buttons.add_child(play)
 	buttons.add_child(replay)
 	messages[id] = {"play": play, "replay": replay, "buttons": buttons, "sentences": 0,
-					"clips": [], "done": false, "regen": false, "cut": false, "turn": current_turn}
+					"clips": [], "spans": [], "done": false, "regen": false, "cut": false, "turn": current_turn}
 	voiced.append(id)
 	while voiced.size() > history:  # older messages lose their audio and buttons
 		var old: int = voiced.pop_front()
 		if old == active:
 			_stop_playback(false)
 		messages[old]["clips"] = []
+		messages[old]["spans"] = []
 		messages[old]["buttons"].queue_free()
 	if autoplay_on:
 		queue.append(id)
@@ -829,6 +830,7 @@ func _on_play_pressed(id: int) -> void:
 		if paused:
 			autoplay_on = false  # the player stopped it: no more autoplay this turn
 			queue.clear()
+			chat.voice_stopped()
 		elif waiting_for_clip:
 			_play_clip()
 	elif m["done"]:
@@ -905,6 +907,7 @@ func _next_in_queue() -> void:
 func _stop_playback(fade_out: bool) -> void:
 	var id := active
 	active = -1
+	chat.voice_stopped()
 	waiting_for_clip = false
 	paused = false
 	if fade_out and player.playing:
@@ -1063,6 +1066,7 @@ func _shutdown() -> void:
 
 # ---- the connection -------------------------------------------------------------
 func _process(_delta: float) -> void:
+	_follow_voice()
 	if ws.get_ready_state() == WebSocketPeer.STATE_CLOSED and not connected and token != "":
 		if service_pid and not OS.is_process_running(service_pid):
 			_status("The game service stopped unexpectedly. See %s" % _log_dir().path_join("service.log"))
@@ -1213,6 +1217,23 @@ func _on_message(m: Dictionary) -> void:
 			_turn_finished(m)
 
 
+## Where the voice is reading, for the text to keep up with it (playtest Dec
+## 8): the clip playing, its sentence, and how far into it. Messages the
+## voice reads again (Replay) are already on screen.
+func _follow_voice() -> void:
+	if active == -1 or paused or not player.playing or not messages.has(active):
+		return
+	var m: Dictionary = messages[active]
+	if m["turn"] != current_turn or active_clip >= m["spans"].size() or player.stream == null:
+		return
+	var sp: Array = m["spans"][active_clip]
+	if int(sp[0]) < 0:
+		return
+	var length := player.stream.get_length()
+	var f := clampf(player.get_playback_position() / length, 0.0, 1.0) if length > 0.0 else 0.0
+	chat.voice_follow(active, int(sp[0]), lerpf(float(sp[1]), float(sp[2]), f))
+
+
 ## The narrator's real speaking rate (seconds per character), from the clips
 ## that arrive: the text reveals at the same pace, so they finish together.
 var _pace := 0.0
@@ -1246,12 +1267,15 @@ func _on_pcm(pcm: PackedByteArray) -> void:
 	if a.get("regen", false) and not m.get("regen_started", false):
 		m["regen_started"] = true
 		m["clips"] = []  # voiced again from the start
+		m["spans"] = []
 	var clip := AudioStreamWAV.new()
 	clip.format = AudioStreamWAV.FORMAT_16_BITS
 	clip.mix_rate = 24000
 	clip.stereo = false
 	clip.data = pcm
 	m["clips"].append(clip)
+	# which sentence (bubble) this clip reads, and which part of it: the text follows it
+	m["spans"].append([int(a.get("index", -1)), float(a.get("from", 0.0)), float(a.get("to", 1.0))])
 	_learn_pace(str(a.get("text", "")), pcm.size() / 2.0 / 24000.0)
 	if m["turn"] == current_turn:
 		_mark("first_audio_received")
@@ -2024,6 +2048,75 @@ func _demo_prompt() -> void:
 const REVEAL_LINE := "The fog comes up the cerro like a slow tide, swallowing the stairs one by one, and somewhere below a door slams."
 
 
+## The text follows the voice (playtest Dec 8), with a simulated voice: the
+## voice reads two messages at its own pace (slower than the text's clock at
+## first, then faster), then goes quiet.
+func _demo_voice_follow() -> void:
+	chat.clear()
+	var pace := 0.07  # seconds per character, about Kokoro's narrator
+	chat.voice_pace = pace
+	var lines := [[40, "DM", "Grimbold Ironfist wipes the bar with a rag and scowls at the ring on your hand."],
+				  [40, "DM", "He leans in, voice dropping to a growl."],
+				  [41, "Grimbold Ironfist", "You're not just passing through, are you?"],
+				  [41, "Grimbold Ironfist", "Folks with your kind of gold get sniffed at till they're gone."],
+				  [42, "DM", "The mug thuds down with a clink before he can finish."]]
+	var seen := {}
+	var bubbles := []
+	for l in lines:
+		if not seen.has(l[0]):
+			seen[l[0]] = true
+			chat.start_message(l[0], l[1], false)
+		bubbles.append(chat.add_sentence(l[0], l[2], {"delivery": "normal"}, false))
+	var behind := 0.0   # the worst the text fell behind the voice (characters)
+	var ahead := 0.0    # the furthest it ran ahead
+	var idx := {40: 0, 41: 0, 42: 0}
+	for i in 4:
+		var b: Bubble = bubbles[i]
+		var msg: int = lines[i][0]
+		var speed := 1.25 if i < 2 else 0.7  # the voice slower than the text's clock, then faster
+		var dur: float = b.label.get_total_character_count() * pace * speed
+		var t0 := Time.get_ticks_msec() / 1000.0
+		while true:
+			var f := clampf((Time.get_ticks_msec() / 1000.0 - t0) / dur, 0.0, 1.0)
+			chat.voice_follow(msg, idx[msg], f)
+			await get_tree().process_frame
+			if b.is_revealing or b.is_done:
+				var shown := float(b._chars) if b.is_done else b._timed
+				behind = maxf(behind, f * b._chars - shown)
+				ahead = maxf(ahead, shown - f * b._chars)
+			if f >= 1.0:
+				break
+		idx[msg] += 1
+	_dcheck("voice: the text never falls behind the voice", behind <= 1.0, "%.1f characters" % behind)
+	_dcheck("voice: ...and never runs far ahead of it", ahead <= 1.6 / pace + 1.0, "%.1f characters" % ahead)
+	_dcheck("voice: each sentence is all there when its voice ends", bubbles.slice(0, 4).all(func(x): return x.is_done))
+	# the voice goes quiet (paused, or no audio): the last sentence finishes by itself
+	var t1 := Time.get_ticks_msec()
+	var last: Bubble = bubbles[4]
+	while not last.is_done and Time.get_ticks_msec() - t1 < 12000:
+		await get_tree().process_frame
+	_dcheck("voice: quiet, the text goes on by itself", last.is_done, "%.1f s" % ((Time.get_ticks_msec() - t1) / 1000.0))
+	# the voice jumps ahead (the text was held): everything before it shows at once
+	chat.clear()
+	chat.start_message(50, "DM", false)
+	var a1 := chat.add_sentence(50, "The fire crackles in the hearth.", {"delivery": "normal"}, false)
+	var a2 := chat.add_sentence(50, "Grimbold doesn't smile.", {"delivery": "normal"}, false)
+	chat.start_message(51, "Grimbold Ironfist", false)
+	var a3 := chat.add_sentence(51, "First time in Ashwick?", {"delivery": "normal"}, false)
+	await get_tree().process_frame
+	chat.voice_follow(51, 0, 0.3)
+	await get_tree().process_frame
+	_dcheck("voice: ahead of the text, the sentences before it show at once and its own starts",
+			a1.is_done and a2.is_done and (a3.is_revealing or a3.is_done))
+	await _shot(args["demo-reveal"], "4-speakers")
+	_dcheck("the narration is named DM, the character by name",
+			str(chat.groups[50]["name_label"].text) == "DM" and str(chat.groups[51]["name_label"].text) == "Grimbold Ironfist",
+			"%s / %s" % [chat.groups[50]["name_label"].text, chat.groups[51]["name_label"].text])
+	chat.voice_stopped()
+	chat.voice_pace = 0.0
+	chat.reveal_all()
+
+
 func _reveal_bubble(id: int, text: String, tag := {"delivery": "normal"}, links := []) -> Bubble:
 	chat.start_message(id, "DM", false)
 	return chat.add_sentence(id, text, tag, false, false, links)
@@ -2231,6 +2324,8 @@ func _demo_reveal() -> void:
 			await get_tree().process_frame
 		times.append((Time.get_ticks_msec() - t0) / 1000.0)
 	_dcheck("text speed 2x: the reveal takes about half the time", times[1] < times[0] * 0.65, "%.2f s -> %.2f s" % times)
+	(settings_panel.box.find_child("set_text_speed", true, false) as HSlider).value = 1.0
+	await _demo_voice_follow()
 	# saved, and read back
 	GameSettings.save()
 	var saved := GameSettings.data.duplicate()

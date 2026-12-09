@@ -136,6 +136,7 @@ Drag a panel by its title to move it: to the left, right or bottom edge, onto an
   - If two of your pages disagree, it shows both versions side by side: **Keep mine**, **Use the DM's fix**, or **Leave it unexplained**.
   - For things your notes are missing, it asks: **Write it**, **Leave it a mystery**, or **Skip**.
   - It never changes your folder: it works on a copy.
+  - **How the story is written.** By default the DM narrates in plain, modern English, and the characters add a few expressions of their time. To give your world its own style, say so in your notes: a page or a section called `## Writing style`, or a sentence like "Tell the story like a classic western, with cowboy slang in the dialogue" or "The narration style is old-fashioned, like a 19th-century novel". The DM and the characters then use that style instead. A genre or a tone ("a noir tone") alone doesn't change the language.
 - **Change the look of a world I already made.** Click the world, then keep its style, pick another, change its colours, describe your own, or give one character a look of their own.
 - **Music and sounds for a world I already made.** Click the world (needs the music and sound models, section 1).
 

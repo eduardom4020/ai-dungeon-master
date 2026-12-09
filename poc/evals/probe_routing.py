@@ -403,5 +403,72 @@ for line, want in [
 ]:
     check(line, agents.looks_simple(line, w), want)
 
+print("\n== the story moves on (playtest Dec 8)")
+w = tavern_world()
+agents.set_player(w)
+first = agents.PLAYER_NAME.split()[0]
+check("third person is the player's own action",
+      agents.first_person(f"{first} change to his sleeping clothes and look at his map. Also counts his money", w),
+      "I change to my sleeping clothes and look at my map. Also counts my money")
+check("...quotes and other characters untouched",
+      agents.first_person(f'{first} hands Grimbold his mug and says "{first} is tired"', w),
+      f'I hands Grimbold his mug and says "{first} is tired"')
+check("...his 'he' is his own, not someone here to answer",
+      agents.addresses_active_npc(agents.first_person(
+          f"{first} changes into his sleeping clothes and counts the money he has left.", w), w), False)
+check("...a line without the name is left alone", agents.first_person("I sit down.", w), "I sit down.")
+check("the clothes line no longer looks like a world claim",
+      agents.suspects_world_fact(agents.first_person(f"{first} change to his sleeping clothes", w)), False)
+for line, want in [("ok, then what now?", True), ("what now", True), ("continue", True), ("Then what?", True),
+                   ("I ask Grimbold what happens next with the war", False),
+                   ("I continue polishing my sword while I wait for Grimbold to answer", False)]:
+    check(f"asks_to_move_on: {line}", agents.asks_to_move_on(line), want)
+for line, want in [("Here's the payment for the beers and for the room. I'll sleep now.", True),
+                   ("I go upstairs to my room.", True), ("I leave the tavern.", True),
+                   ("I sit at the bar and ask Grimbold about work.", False),
+                   ("I leave a coin on the bar.", False),
+                   ("I'll walk around the city tomorrow. For now, can you give me a beer and a room?", False),
+                   ('I tell him "I will leave tomorrow" and sip my ale.', False)]:
+    check(f"goes_on: {line}", agents.goes_on(line), want)
+for line, want in [("Good night, Grimbold.", True), ("Farewell, then. I'll be on my way.", True),
+                   ("I take a sip of my ale and listen to the room.", False)]:
+    check(f"wrapping_up: {line}", agents.wrapping_up(line), want)
+for line, want in [("thanks. So this will be the last for today. Here's the payment for the beers and for the "
+                    "room, appreciate the hospitality.", True),
+                   ("I sit at the bar and ask Grimbold about work.", False)]:
+    check(f"may_end_scene (the Referee must see it): {line}", agents.may_end_scene(line), want)
+w = tavern_world()
+ch = agents.apply_scene_update(w, {"moved": True, "location": TAVERN + " -- Kael's room"})
+check("a room of its own inside the place is a move", (ch["moved_to"], [n.name for n in w.present_npcs()]),
+      (TAVERN + " -- Kael's room", []))
+w = tavern_world()
+ch = agents.apply_scene_update(w, {"moved": True, "location": TAVERN + " -- Kael's room",
+                                   "characters": [{"name": "Grimbold Ironfist", "present": True}]})
+check("...and the innkeeper 'heard from below' doesn't come up with him",
+      [n.name for n in w.present_npcs()], [])
+w = tavern_world()
+w.npcs["Grimbold Ironfist"].location = "Ashwick -- the market square"
+w.npcs["Borgar Ironvein"].location = "Ashwick -- the market square"
+check("asking someone who isn't here: nobody else answers for them",
+      agents.resolve_addressee("I ask Grimbold what the Border War was like for him.", w), None)
+print("\n== a world's own language style overrides the plain one (Dec 9)")
+for label, texts, headed, want in [
+    ("an explicit style sentence", ["The narration style is old-fashioned, like a 19th-century adventure novel."],
+     [], "The narration style is old-fashioned, like a 19th-century adventure novel."),
+    ("a western", ["Tell the story like a classic western: dusty, laconic, cowboy slang."], [],
+     "Tell the story like a classic western: dusty, laconic, cowboy slang."),
+    ("a 'Writing style' section", [], [("Writing style", "Hard-boiled noir prose.")], "Hard-boiled noir prose."),
+    ("a genre or tone is not a style", ["This world blends fantasy and steampunk with a noir/gritty urban tone."],
+     [], ""),
+    ("the world's languages are lore, not style", ["The valley folk speak Old Tongue among themselves."],
+     [("Language", "The Duskborn use a thieves' cant.")], ""),
+]:
+    check(f"find_language_style: {label}", agents.find_language_style(texts, headed), want)
+check("no style: the plain-English block", agents.style_block(tavern_world()), agents.STYLE_BLOCK)
+
+w = tavern_world()
+ch = agents.apply_scene_update(w, {"moved": True, "location": TAVERN + " -- common room"})
+check("...the common room is not", ch["moved_to"], None)
+
 print(f"\n{'ALL OK' if not failures else f'{failures} FAILURE(S)'}")
 sys.exit(1 if failures else 0)
