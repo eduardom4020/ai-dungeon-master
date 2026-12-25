@@ -43,6 +43,10 @@ var is_done := false
 var text := ""
 var links: Array = []            # [{start, end, entry}]: glossary links (phase 4, poc/knowledge.py)
 var hints := {}                  # entry id -> its one-line summary (the tooltip)
+## The message's bubble this sentence writes into (playtest Dec 23), set
+## before setup. Then this node draws nothing and stays hidden: `label` is
+## the host's, and the sentence is one reveal effect inside it.
+var host: MessageBubble = null
 
 
 func setup(theme_pack: ThemePack, text_: String, tag: Dictionary, bubble_kind: String, ooc: bool) -> void:
@@ -53,6 +57,18 @@ func setup(theme_pack: ThemePack, text_: String, tag: Dictionary, bubble_kind: S
 	emotion = str(tag.get("emotion", "none"))
 	intensity = int(tag.get("intensity", 0))
 	_seed = hash(text)
+	if host != null:
+		label = host.label
+		apply_fonts()
+		fx = RevealFX.new()
+		fx.bbcode = "rv%d" % get_instance_id()  # its own tag: each sentence reveals on its own
+		_setup_fx()
+		label.install_effect(fx)
+		_style_links()
+		visible = false
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		set_process(false)
+		return
 	label = RichTextLabel.new()
 	label.bbcode_enabled = true
 	label.fit_content = true
@@ -115,6 +131,11 @@ func refresh() -> void:
 	if label == null:
 		return
 	apply_fonts()
+	if host != null:
+		_setup_fx()
+		host.restyle()
+		host.rebuild()
+		return
 	_apply_padding()
 	label.add_theme_color_override("default_color", _text_color())
 	_setup_fx()
@@ -126,6 +147,10 @@ func refresh() -> void:
 ## after it was shown: the DM's stylist decides after the turn.
 func apply_speaker(st: Dictionary) -> void:
 	speaker_style = st
+	if host != null:
+		host.restyle()
+		host.rebuild()
+		return
 	_apply_padding()
 	if label:
 		label.add_theme_color_override("default_color", _text_color())
@@ -172,7 +197,10 @@ func set_links(new_links: Array, new_hints := {}) -> void:
 		hints = new_hints
 	if label == null:
 		return
-	label.text = _decorate(text)
+	if host != null:
+		host.rebuild()
+	else:
+		label.text = _decorate(text)
 	_style_links()
 
 
@@ -232,7 +260,23 @@ func _decorate(text_: String) -> String:
 		t = "[b]%s[/b]" % t
 	if not reduced_motion and strength > 0.0 and emotion == "fear" and intensity >= 2 and style != "sound":
 		t = "[shake rate=18 level=%d connected=1]%s[/shake]" % [int((2 + intensity * 2) * strength), t]
+	if host != null:  # in the message's bubble: its own colour (the emotion's tint) and its own reveal
+		return "[%s][color=#%s]%s[/color][/%s]" % [fx.bbcode, _text_color().to_html(), t, fx.bbcode]
 	return "[reveal]%s[/reveal]" % t
+
+
+## How many characters it shows (the label's, or this sentence's in a shared one).
+func char_count() -> int:
+	return text.length() if host != null else label.get_total_character_count()
+
+
+## How many of them are showing now (the newest still fading in).
+func shown_chars() -> float:
+	if is_done:
+		return float(char_count())
+	if not is_revealing or fx == null:
+		return 0.0
+	return clampf(fx.progress, 0.0, float(char_count()))
 
 
 ## Reveal the text at this style's pace; emits `revealed` when done.
@@ -242,7 +286,13 @@ func _decorate(text_: String) -> String:
 ## (~1 s) to every sentence and fell further behind the voice each time.
 func reveal() -> void:
 	is_revealing = true
-	var chars := label.get_total_character_count()
+	if fx:
+		fx.progress = 0.0
+	if host != null:
+		host.rebuild()  # its text joins the message's bubble only now
+	else:
+		visible = true  # (Chat keeps it hidden until now: no empty bubble waits ahead of the text)
+	var chars := char_count()
 	if follow and voice_pace > 0.0 and style != "sound" and style != "document":
 		_chars = chars
 		_cps = 1.0 / voice_pace
@@ -305,11 +355,16 @@ func _finish() -> void:
 		fx.progress = 1e9
 	if not _links_styled:
 		_links_styled = true
-		if not links.is_empty():
+		if not links.is_empty() and host == null:
 			label.text = _decorate(text)
 	is_revealing = false
-	if not is_done:
-		is_done = true
+	var was_done := is_done
+	is_done = true  # before the host rebuilds: a finished sentence stays in its bubble
+	if host != null:
+		host.rebuild()
+	else:
+		visible = true
+	if not was_done:
 		revealed.emit()
 
 
@@ -347,7 +402,7 @@ func shape() -> Dictionary:
 
 
 func _draw() -> void:
-	if style == "sound" or pack == null:
+	if host != null or style == "sound" or pack == null:
 		return
 	var painter := StylePainter.new()
 	painter.canvas = self

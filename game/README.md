@@ -127,7 +127,9 @@ Their content is the service's `knowledge` message (`poc/knowledge.py`): only wh
 - Sending a message fades the voice out.
 - `--voice-test` (with `--autoplay`) presses the buttons and checks each of these rules.
 
-**The bubbles.** Each sentence arrives tagged (delivery, emotion; `poc/delivery.py`) and is drawn by `bubble.gd`. `chat.gd` reveals one sentence at a time; a click on the story shows everything. `--ui-test` checks, each turn:
+**The bubbles.** Each sentence arrives tagged (delivery, emotion; `poc/delivery.py`) and is a `Bubble` (`bubble.gd`). `chat.gd` reveals one sentence at a time; a click on the story shows everything.
+- One bubble per speaker's block (playtest fix, Dec 23): a message's sentences in the same delivery (normal, whisper, thought, `/dm` answer) run on as one paragraph in a `MessageBubble` (`message_bubble.gd`). Each sentence keeps its own reveal effect, voice sync, links and sounds inside the shared label (`Bubble.host`). A shout, a sound or a document keeps a bubble of its own.
+- A bubble appears only when its first sentence starts revealing, and a sentence's text joins it only then: no empty bubbles wait ahead of the text. It grows like a text area: wider along the first line, then a line taller each time the text wraps. `--ui-test` checks, each turn:
 - the reveal order;
 - click-to-reveal;
 - the `/dm` cards;

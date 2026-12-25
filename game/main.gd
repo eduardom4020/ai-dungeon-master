@@ -2074,7 +2074,7 @@ func _demo_voice_follow() -> void:
 		var b: Bubble = bubbles[i]
 		var msg: int = lines[i][0]
 		var speed := 1.25 if i < 2 else 0.7  # the voice slower than the text's clock, then faster
-		var dur: float = b.label.get_total_character_count() * pace * speed
+		var dur: float = b.char_count() * pace * speed
 		var t0 := Time.get_ticks_msec() / 1000.0
 		while true:
 			var f := clampf((Time.get_ticks_msec() / 1000.0 - t0) / dur, 0.0, 1.0)

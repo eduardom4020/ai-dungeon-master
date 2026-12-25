@@ -22,6 +22,7 @@ var hints := {}                  # glossary entry id -> one line, the links' too
 ## A glossary link or a speaker's name was clicked (phase 4).
 signal entry_clicked(entry: String)
 signal bubble_started(b: Bubble)
+const JOINED := ["normal", "whisper", "thought", "ooc"]  ## deliveries whose sentences share their message's bubble
 var voice_pace := 0.0  ## seconds per character of the narrator's speech (0: voice off); main.gd measures it  ## a bubble starts revealing (its sounds play now: phase 9)
 
 
@@ -171,13 +172,33 @@ func add_sentence(id: int, text: String, tag: Dictionary, ooc: bool, instant := 
 	b.speaker_style = g.get("own", {})
 	b.hints = hints
 	b.links = links
+	# One bubble per speaker's block (playtest Dec 23): the message's sentences
+	# in the same delivery run on in one bubble. A shout (its burst), a sound
+	# (one big word) or a document (its paper) keeps a bubble of its own.
+	var style := "ooc" if ooc else str(tag.get("delivery", "normal"))
+	var host: MessageBubble = null
+	if style in JOINED:
+		var body: Control = g["body"]
+		var last: Node = body.get_child(body.get_child_count() - 1) if body.get_child_count() > 0 else null
+		if last is MessageBubble and last.look_key == style:
+			host = last
+		else:
+			host = MessageBubble.new()
+			host.look_key = style
+			body.add_child(host)
+			host.grew.connect(_scroll_down)
+		b.host = host
 	b.setup(pack, text, tag, "narration" if g["speaker"] == "DM" else "npc", ooc)
 	for k in meta:
 		b.set_meta(k, meta[k])
 	b.link_clicked.connect(func(e): entry_clicked.emit(e))
 	if b.style == "sound":
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	g["body"].add_child(b)
+	if host != null:
+		host.add(b)
+	else:
+		b.visible = instant  # it appears when its text starts, never as an empty bubble ahead of it
+		g["body"].add_child(b)
 	g["bubbles"].append(b)
 	if instant:
 		b.show_all()
