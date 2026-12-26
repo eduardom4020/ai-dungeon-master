@@ -21,8 +21,9 @@ MODEL_PACK, WINDOW_PACK = HERE / "lang", HERE.parent / "game" / "lang"
 PATTERN = "pt-BR"  # the most complete pack: what a new one is drafted from
 
 LINES_SYSTEM = """You translate the interface of a tabletop roleplaying game from English into {language}. For each \
-number, "en" is the text and "pt" how it was done in Brazilian Portuguese, to show what is meant. Keep every \
-placeholder exactly ({{1}}, {{2:c}}, {{year}}, %s, %d, \\", /dm). Keep the length similar. Natural, contemporary \
+number, "en" is the text and "pt" how it was done in Brazilian Portuguese, to show what is meant. Use exactly the \
+placeholders that "pt" has, each once and spelled the same (such as {{1}}, {{2:c}}, {{1:t}}, {{year}}, %s, %d, /dm): \
+they stand for the parts written ".+" in "en". Keep the length similar. Natural, contemporary \
 {language}. Return ONLY JSON: an object with each number as a key and the {language} text as its value."""
 
 WORDS_SYSTEM = """A text roleplaying game written in {language} looks for certain words in its story. "pt" is the list \
@@ -67,6 +68,17 @@ def _lines(ask, language: str, todo: dict) -> dict:
             if got.get(k) and marks(got[k]) == marks(pt):
                 out[en] = got[k].strip()
         print(f"  {min(i + 8, len(items))} of {len(items)}", flush=True)
+    one = {"type": "object", "properties": {"1": {"type": "string"}}, "required": ["1"], "additionalProperties": False}
+    for en, pt in items:  # what lost a placeholder in a group, alone
+        for temperature in () if en in out else (0.0, 0.4, 0.7):
+            try:
+                got = json.loads(ask(LINES_SYSTEM.format(language=language), json.dumps({"1": {"en": en, "pt": pt}}, ensure_ascii=False),
+                                     max_tokens=300, temperature=temperature, json_format=one))
+            except Exception:  # noqa: BLE001
+                continue
+            if marks(got["1"]) == marks(pt):
+                out[en] = got["1"].strip()
+                break
     return out
 
 

@@ -50,19 +50,27 @@ You play in a game window (made with Godot):
 
 ```
 C:\AI\models\
-  ministral-3\
-    mistralai_Ministral-3-8B-Instruct-2512-IQ4_XS.gguf     the AI that writes the story (about 4.5 GB)
+  qwen3.5\
+    Qwen3.5-9B-Q4_K_M.gguf                                  the AI that writes the story (about 5.3 GB)
   embed\
     all-MiniLM-L6-v2\
-      onnx\model.onnx                                       helps the game find the right lore
+      onnx\model.onnx                                       helps the game find the right lore (English)
+      tokenizer.json
+    granite-embedding-97m-multilingual-r2\
+      onnx\model.onnx                                       the same, for the other languages
       tokenizer.json
   kokoro\
-    onnx\model_quantized.onnx                               the narrator's voice
+    onnx\model_quantized.onnx                               the narrator's voice (English)
     tokenizer.json
     voices\*.bin
+  supertonic-3\
+    onnx\*                                                  the narrator's voice (the other languages)
+    voice_styles\*.json
 ```
 
-All three come from [Hugging Face](https://huggingface.co). Search for "Ministral-3-8B-Instruct-2512 GGUF", "all-MiniLM-L6-v2" and "Kokoro-82M ONNX". The game also runs without the voice: the story is then silent.
+They all come from [Hugging Face](https://huggingface.co). Search for "Qwen3.5-9B GGUF", "all-MiniLM-L6-v2", "granite-embedding-97m-multilingual-r2", "Kokoro-82M ONNX" and "supertonic-3". To play only in English you don't need the Granite and Supertonic folders. The game also runs without the voices: the story is then silent.
+
+**Languages.** The game can be played in English and in Brazilian Portuguese. Choose it in Settings before you start a new game. [docs/languages.md](docs/languages.md) says which languages each model knows and how to add one.
 
 **Music and sounds (optional).** Each world can have its own music, the sound of its places and its recurring sounds, made on your PC by two more AI models: ACE-Step (music) and MOSS-SoundEffect (sounds). They need about **35 GB more disk**. After the first time (section 2), install them with one command in the project folder; it downloads about 20 GB, so it takes a while:
 
@@ -173,9 +181,9 @@ While it works, the steps scroll by and each question appears as a card. When it
 
 ### Play in Portuguese (pt-BR)
 
-Choose **Settings > Language > Português (Brasil)** on the start screen. The window changes at once, and the story is in Portuguese from the next game you start or continue. The voices speak English only for now, so a game in Portuguese has no speech.
+Choose **Settings > Language > Português (Brasil)** on the start screen. The window changes at once, and the story, the characters and the narrator's voice are in Portuguese from the next **new** game you start. A game you continue stays in the language it began in.
 
-A world you create after that is translated when it's built. To translate a world you already have, run:
+The first time a world is played in Portuguese, the game prepares it (about two minutes for a small world). A world you create after choosing the language is prepared when it's built. To prepare one yourself, run:
 
 ```
 .venv\Scripts\python poc\create_session.py --translate <world id> --lang pt-BR
@@ -196,7 +204,7 @@ The `.bat` windows stay open when something fails, so you can read the message. 
 | Setup fails while "Installing the game service's packages" | Usually no internet, or an antivirus blocking the download. Run `play.bat` again. |
 | It stays on "Starting the language model..." | Another `llama-server` may already be running: close it in Task Manager. Also check the models folder (section 1) and run `play.bat --setup`. |
 | "The game service stopped unexpectedly" | Read `data\logs\service.log`. Usually a file is missing from the models folder. |
-| The story has no voice | The `kokoro` folder is missing from your models folder, or voices are off in Settings. |
+| The story has no voice | The `kokoro` folder (English) or the `supertonic-3` folder (other languages) is missing from your models folder, or voices are off in Settings. |
 | It's very slow | Another program may be using the graphics card. Close other games and AI tools. |
 | `creator.sh` says the project is inside WSL's own disk | Move the project to a Windows drive, for example `/mnt/c/Users/you/ai-dungeon-master`. |
 | `play.bat` in WSL does nothing | Run it from Windows (double-click), or with `cmd.exe /c play.bat` from the project folder. |

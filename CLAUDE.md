@@ -4,7 +4,7 @@ Working notes for AI agent sessions in this repo (Claude Code reads it; no game 
 
 ## Environment
 
-- **Since milestone 1 the model runs in llama-server** (llama.cpp), not Ollama: Ministral 3 8B Instruct 2512, IQ4_XS GGUF, on `http://127.0.0.1:8080`. The game window starts it. For scripts and evals, start it with `launcher.json`'s `llama_server` + `llama_args`, or let `model-experiment/release/release_gate.ps1 -Eval` do it. Check it with `curl http://127.0.0.1:8080/health`.
+- **Since milestone 1 the model runs in llama-server** (llama.cpp), not Ollama: Qwen3.5 9B, Q4_K_M GGUF (since Dec 26, 2026; Ministral 3 8B before), on `http://127.0.0.1:8080`. The game window starts it. For scripts and evals, start it with `launcher.json`'s `llama_server` + `llama_args`, or let `model-experiment/release/release_gate.ps1 -Eval` do it. Check it with `curl http://127.0.0.1:8080/health`.
 - The older Ollama path (`ADM_LLM_BACKEND=ollama`, model `ministral-3:8b-instruct-2512-q4_K_M`, `DEFAULT_MODEL` in `poc/ollama_client.py`) still works for the terminal scripts and the Docker image. Stop Ollama's model before running llama-server: the 8 GB card can't hold both.
 - Hardware this was tuned against: 8GB VRAM laptop GPU. Keep that in mind before suggesting bigger/unquantized models — they won't fit.
 - No paid APIs anywhere in this project. Don't introduce one without the user explicitly asking.
@@ -14,7 +14,7 @@ Working notes for AI agent sessions in this repo (Claude Code reads it; no game 
 The playable game is no longer `play.py` in a terminal. It's three programs (`docs/architecture.md`, with a diagram):
 1. the **Godot window** (`game/`);
 2. the **game service** (`poc/service.py`, frozen to `build/dist/service/service.exe`);
-3. **llama-server** (llama.cpp) with Ministral 3 8B IQ4_XS.
+3. **llama-server** (llama.cpp) with Qwen3.5 9B Q4_K_M. It can think before it answers; `ollama_client.py` turns that off. Its sampling is in `agents.writing()`, chosen blind.
 
 Plus two **sound models** (ACE-Step 1.5, MOSS-SoundEffect v2) that only run while the Creator makes a world's library. The plan, and each phase's status, is in `docs/milestone-1-plan.md`, with one report per phase in `docs/` (the last: `release-gate-report-2026-12-07.md`). What comes next is `docs/milestone-2-plan.md`.
 
@@ -61,27 +61,25 @@ Plus two **sound models** (ACE-Step 1.5, MOSS-SoundEffect v2) that only run whil
 - Tags are annotated `vMAJOR.MINOR.PATCH` (v0.7.0 = milestone 1). `poc/service.py` `VERSION` matches the tag.
 - The repo is public: scan every diff for personal paths or names before pushing.
 
-## Other languages (Dec 2026, `docs/multilingual-plan.md`)
+## Languages (Dec 26, 2026, `docs/languages.md`)
 
-- **The engine stays in English; `poc/language.py` translates at the edge.** Never send player text in another language to `agents.py`: its patterns and the embedding model are English-only (2 of 10 decisions survived Portuguese). The saved game is always English.
-- A language = `poc/lang/<code>.json` (engine side) + `game/lang/<code>.json` (the window). When you add or change a fixed line the service sends, or a label in the window, add it to both packs or it goes through the model (service) or stays English (window).
-- `Game.send` goes through a queue when a language is on (`_translate_out`): messages keep their order; only that thread translates.
-- **What is never translated** (the user, Dec 26): given names, surnames, and invented place names (Ashwick, Winterfell, Blackpine). Titles, trades and places made of ordinary words are ("Capitão John", "Joel Estalajadeiro", "Monte da Destruição").
-  - People: `person_words()`, code only; titles are in `_TITLES`. Characters met in play: `know_people()`.
-  - Other names: the model sorts each word into name or word (`own_words()`), and a dictionary word is never a name. Code then rejects a translation that lost a protected word.
-  - A pack's `terms` are fixed translations of everyday trades and places; add to them when the model invents a word.
-- `poc/wiki_translate.py` is the build step (`create_session.py --lang` / `--translate`). `names.json` can be edited by the Creator; the rest is regenerated.
-- `python evals/probe_language.py` (no model) covers all of it. Add its files to `build/service.spec` if you split a module.
-- Voices are English only, so speech is off in other languages. espeak-ng is GPL: don't add it.
-- Compare a session in both languages with `python evals/lang_play.py --out x.json` (needs the model).
+- **The model reads and writes the session's language; nothing is translated during play.** `world.lang` ("" = English) sets `agents.LANG` (the pack), the search model and the voice, through `agents.set_player()`.
+- **English must stay as good as it is.** Never apply an English word pattern outside `understanding.EnglishRules` or an `if agents.LANG` branch, and never change an English rule for the sake of another language.
+- The turn loop asks `understanding.of(world, line)` what a line means; it never looks at words itself. Add a new question there, for both implementations.
+- **`judge.py` is the same in every language.** Keep it a call of its own: merged with the reader it caught 33 of 43 invented facts instead of 40.
+- A new fixed line of the code's own goes through `agents.say()`, and into every `poc/lang/<code>.json` ("fixed" or "patterns"). A new window label goes into every `game/lang/<code>.json`. `python poc/lang_pack.py <code> --check` lists what a pack lacks.
+- **What is never translated** in a world (the user, Dec 26): given names, surnames and invented place names (Ashwick, Winterfell, Blackpine). Titles, trades and places made of ordinary words are ("Capitão John", "Joel Estalajadeiro"). `person_words()` and `own_words()` in `poc/language.py`.
+- espeak-ng is GPL: don't add it.
 
-## The claim judge (Dec 25, 2026, `poc/judge.py`)
-
-- **It decides what is an invented fact, on every turn** (not `/dm` lines or a confirmed "yes"). Same model as the DM, own settings: short prompt with no story, temperature 0, schema-forced. The model labels the parts of the line; `judge.decide()` rules.
-- The old chain (`agents.rule_claim`: Referee flag, `suspects_world_fact`, `check_world_claim`, the `claim_is_only_*` guards) runs only if the judge fails, or with `ADM_JUDGE=off`.
-- Still code: who is addressed, movement, time, yes/no, the narration filter.
-- `evals/probe_judge.py` (no model); `evals/judge_bench.py` (model). `judge_lines.json`: tune on `dev` only, never on `heldout`.
-- Run any script against the game's own model settings with `model-experiment/release/with_llama.ps1 evals\judge_bench.py`.
+**Measuring** (all need the model, except the probes; run them with `model-experiment/release/with_llama.ps1 evals\\<file>`)
+- `probe_language.py`, `probe_judge.py`: no model.
+- `judge_bench.py`: the judge. Tune on `dev`, `heldout` and `heldout2`; **never on `final`**.
+- `false_alarms.py --typed`: the judge on what people typed in this PC's saved games.
+- `reader_bench.py [--unseen]`: who, where, when.
+- `native_play.py --out DIR`: the same story in English and another language: decisions, seconds per call, any English that slips through. A language should stay within 10% of English.
+- `writing_bench.py`: models and sampling settings, read blind.
+- `search_check.py`: the search models' thresholds. `voice_check.py`: is a voice understood (needs faster-whisper in a venv of its own).
+- `model-experiment/release/eval_suite.ps1 -Tag x`: every English scenario, to a log.
 
 ## Running the PoC (the terminal version)
 

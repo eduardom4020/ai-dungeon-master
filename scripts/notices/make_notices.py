@@ -41,6 +41,13 @@ OTHER = [
     ("Ministral 3 8B Instruct 2512 (Mistral AI); the IQ4_XS GGUF quantization by bartowski",
      "the story model: the DM, the NPCs, the Referee, the Creator, the Sound Designer", "Apache-2.0",
      "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512", "Copyright Mistral AI."),
+    ("Qwen3.5 9B (Alibaba Cloud), GGUF quantization Q4_K_M",
+     "tells the story, judges and reads the player's lines (runs in llama.cpp on the player's PC)", "Apache-2.0",
+     "https://huggingface.co/Qwen/Qwen3.5-9B", ""),
+    ("Granite Embedding 97M Multilingual R2 (IBM)", "search over the world's wiki and the story, in languages other than English",
+     "Apache-2.0", "https://huggingface.co/ibm-granite/granite-embedding-97m-multilingual-r2", ""),
+    ("Supertonic 3 (Supertone)", "the narrator's voice in languages other than English",
+     "BigScience Open RAIL-M (its use restrictions apply to every user)", "https://huggingface.co/Supertone/supertonic-3", ""),
     ("all-MiniLM-L6-v2 (sentence-transformers)", "search over the world's wiki and the story so far; mood matching",
      "Apache-2.0", "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2",
      "Note: part of its training data (MS MARCO) is licensed for non-commercial use only. "

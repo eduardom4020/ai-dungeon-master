@@ -2204,7 +2204,7 @@ class NarrationFilter:
     def _sentence(self, raw: str):
         # a markdown scene break ("---") before a time skip (Dec 8): not text
         raw = re.sub(r"(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,}|—{2,})[ \t]*(?:\n|$)", "", raw)
-        if LANG and re.match(r"\s*[—–]", raw):  # speech opened with a dash, as many languages print it
+        if LANG and re.match(r"\s*(?:[—–]|\"[^\"]+[.!?…]\s+[—–])", raw):  # speech opened with a dash, as many languages print it
             raw = LANG.quotes(raw.strip()) + (" " if raw[-1:].isspace() else "")
         if LANG:  # a line break after every sentence is the model's habit, not a paragraph
             raw = re.sub(r"(?<!\n)\n(?!\n)", " ", raw)

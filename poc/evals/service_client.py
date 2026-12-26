@@ -36,6 +36,7 @@ def run_turn(ws, send_msg):
                 rec.setdefault("first_audio", now)
                 rec["pcm"] += raw
                 rec["audio_s"] += len(raw) / 2 / pending_audio["rate"]
+                rec.setdefault("clips", []).append((now, len(raw) / 2 / pending_audio["rate"], pending_audio["index"], pending_audio["msg"]))
                 pending_audio = None
             continue
         msg = json.loads(raw)
@@ -60,7 +61,7 @@ def run_turn(ws, send_msg):
 
 def drain_audio(ws, rec, seconds=1.5):
     """Collect the speech still arriving after turn_done (for the .wav)."""
-    end = time.monotonic() + seconds
+    end, t0 = time.monotonic() + seconds, time.monotonic() - rec.get("done", 0.0)
     pending = None
     while time.monotonic() < end:
         try:
@@ -70,6 +71,7 @@ def drain_audio(ws, rec, seconds=1.5):
         if isinstance(raw, bytes) and pending:
             rec["pcm"] += raw
             rec["audio_s"] += len(raw) / 2 / pending["rate"]
+            rec.setdefault("clips", []).append((time.monotonic() - t0, len(raw) / 2 / pending["rate"], pending["index"], pending["msg"]))
             end = time.monotonic() + seconds
         elif isinstance(raw, str):
             m = json.loads(raw)
@@ -85,6 +87,7 @@ def main():
     ap.add_argument("--turns", type=int, default=10)
     ap.add_argument("--out")
     ap.add_argument("--wav-dir")
+    ap.add_argument("--silent", action="store_true", help="no voice")
     ap.add_argument("--lang", help="play in this language, e.g. pt-BR; the replayed lines are then in it")
     a = ap.parse_args()
     inputs = [json.loads(l)["input"] for l in Path(a.replay).read_text(encoding="utf-8").splitlines()
@@ -96,14 +99,23 @@ def main():
         assert json.loads(ws.recv(timeout=10))["type"] == "hello"
         ready = json.loads(ws.recv(timeout=60))
         print("ready:", ready)
-        if a.lang:
-            ws.send(json.dumps({"type": "settings", "language": a.lang, "voice": False, "suggestions": False}))
+        if a.lang or a.silent:
+            ws.send(json.dumps({"type": "settings", "language": a.lang or "en", "voice": not a.silent, "suggestions": False}))
         opening = run_turn(ws, {"type": "start", "world": a.world})
         # "start" answers with "opened" first, then the opening turn.
         print(f"opening: first text {opening.get('first_text', 0):.2f}s, first audio "
               f"{opening.get('first_audio', 0):.2f}s, done {opening.get('done', 0):.1f}s")
         for i, text in enumerate(inputs, 1):
             rec = run_turn(ws, {"type": "turn", "text": text})
+            if rec.get("clips") and not a.silent:
+                drain_audio(ws, rec, 2.5)
+                # played one after the other as they arrive: how long is it silent between clips?
+                end, gaps = 0.0, []
+                for at, secs, *_ in rec["clips"]:
+                    if end:
+                        gaps.append(max(0.0, at - end))
+                    end = max(end, at) + secs
+                rec["gap"] = max(gaps or [0.0])
             if a.wav_dir and i <= 3:
                 drain_audio(ws, rec)
                 Path(a.wav_dir).mkdir(parents=True, exist_ok=True)
@@ -128,6 +140,7 @@ def main():
     print(f"\nmedians over {len(recs)} turns: first text {med('first_text')} s, first DM sentence "
           f"{med('first_dm_sentence')} s, first audio {med('first_audio')} s, turn done {med('done')} s; "
           f"audio after first text: median {statistics.median(gap) if gap else float('nan'):.2f} s; "
+          f"longest silence inside a turn: median {med('gap')} s, worst {max([r.get('gap', 0) for r in recs] or [0]):.2f} s; "
           f"errors {sum(1 for r in recs if r.get('error'))}")
 
 

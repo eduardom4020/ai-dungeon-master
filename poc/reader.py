@@ -107,7 +107,9 @@ def checked(world, line: str, r: dict, parts: list) -> dict:
     """The model's reading, held to what code can verify."""
     here = {n.name for n in world.present_npcs()}
     r = {**DEFAULTS, **r}
-    own = not parts or any(p["kind"] != "speech" and len(p.get("told", p["quote"]).split()) > 1 for p in parts)
+    speaks = any(p["kind"] == "speech" for p in parts)
+    # ("Eu volto ao amanhecer", digo: that last word alone does nothing)
+    own = not speaks or any(p["kind"] != "speech" and len(p.get("told", p["quote"]).split()) > 1 for p in parts)
     r["talks_to"] = "" if r["talks_to"] == NOBODY else r["talks_to"]
     r["goes_to"] = "" if r["goes_to"] == STAYS else r["goes_to"]
     r["until"] = "" if r["until"] == "no" or not own else r["until"]  # a time only spoken about doesn't pass

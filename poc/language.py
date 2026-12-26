@@ -72,6 +72,9 @@ class Pack:
     def quotes(self, line: str) -> str:
         """Speech marked with a dash, in quotes. "— pergunta ela." after a
         question is the narrator's, not speech."""
+        both = re.match(r'^\s*"([^"]+?[.!?…])\s+[—–]\s*([^"]+)"?\s*$', line)
+        if both:  # what they do and, after a dash, what they say, all in one pair of quotes
+            return f'{both[1]} "{both[2].strip()}"'
         rest = re.sub(r"^\s*[—–]\s*", "", line)
         if rest != line and rest[:1] in "\"“":  # both marks: — "Paga bem."
             return rest

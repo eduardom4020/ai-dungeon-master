@@ -2,16 +2,7 @@
 
 December 2026. Short answer: **some of them, yes; not all, and not by asking the big Referee call to do more.**
 
-> **Follow-up, 25 Dec 2026 (RTX 4060, the game's IQ4_XS model).** Built for invented facts only, as `poc/judge.py`. The model labels each part of the line and code decides. 40 held-out lines, 20 of them invented facts:
->
-> | | Caught | False alarms | Time per line |
-> |---|---|---|---|
-> | Old chain, English | 8 of 20 | 0 of 20 | 1.7 s |
-> | Judge, English | 18 of 20 | 0 of 20 | 1.3 s |
-> | Judge, Portuguese as typed | 16 of 20 | 0 of 20 | 1.4 s |
-> | Judge, Portuguese translated first (what the game does) | 18 of 20 | 0 of 20 | 1.4 s + 0.4 s |
->
-> The same person wrote the lines and the prompt, so expect real play to be somewhat worse. One false alarm did turn up in a played session ("I thank Grimbold and walk to the old mill") and is now vetoed in code. Known misses: "I remember that my uncle owns this tavern", "I knock Borgar out with a single punch".
+> **Follow-up, 26 Dec 2026.** Built as `poc/judge.py`, for invented facts, in every language. On 40 lines never used for tuning it caught 19 of 20 invented facts in English and 18 of 20 in Portuguese, with no false alarm; the patterns and the Referee caught 9. The rest of the player's line is read by the patterns in English and by `poc/reader.py` in other languages. Numbers and decisions: `languages.md`.
 
 ## What the regexes do
 
