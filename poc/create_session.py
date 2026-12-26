@@ -338,6 +338,35 @@ places (the place's title). The FIRST place is where the story opens, and one ch
 - title: the plain name only, e.g. "Elara Vex" or "The Blind Corridor" (no roles, \nnotes or brackets; normal capitals).
 - about: one sentence each. Make everything fit the player's wishes exactly."""
 
+_CANON_KEYS = ("narrative", "premise", "time", "society", "economy", "technology", "geography")
+_QUICK_OUTLINE_SCHEMA = {
+    "type": "object", "required": ["title", "canon", "pages"], "additionalProperties": False,
+    "properties": {
+        "title": {"type": "string"},
+        "canon": {"type": "object", "required": list(_CANON_KEYS), "additionalProperties": False,
+                  "properties": {k: {"type": "string"} for k in _CANON_KEYS}},
+        "pages": {"type": "array", "minItems": 5, "maxItems": 5, "items": {
+            "type": "object", "required": ["title", "type", "at", "about"], "additionalProperties": False,
+            "properties": {"title": {"type": "string"}, "type": {"enum": ["lore", "place", "character"]},
+                           "at": {"type": "string"}, "about": {"type": "string"}}}}}}
+
+
+def _quick_outline(wish_text: str) -> tuple:
+    """(the outline, its pages). Asked for freely, the model sometimes closed its
+    reply before the pages (25 Dec, a player's first world; 2 of 18 when
+    measured), and one bad reply ended the Creator: now the reply must have every
+    part, and it is asked for again if it still can't be used."""
+    outline, pages = {}, []
+    for attempt in range(3):
+        outline = sd.ask_json(_QUICK_OUTLINE_SYSTEM, wish_text, temperature=0.8, schema=_QUICK_OUTLINE_SCHEMA)
+        pages = [p for p in outline.get("pages") or [] if isinstance(p, dict) and str(p.get("title") or "").strip()][:9]
+        if len(pages) >= 3 and any(p.get("type") == "place" for p in pages):
+            return outline, pages
+        print(f"[creator] outline {attempt + 1} not usable: {json.dumps(outline, ensure_ascii=False)[:600]}", flush=True)
+    raise SystemExit("The story model couldn't plan this world, after several tries. Go back to the start and try "
+                     "again, or describe your world in other words.")
+
+
 _QUICK_PAGE_SYSTEM = """You are the Dungeon Master writing ONE page of a small campaign wiki. \
 60-120 words of plain prose, no headings, no markdown except links. Link to the other pages \
 of the wiki where it is natural, with Markdown links exactly like [Title](file.md) using the \
@@ -386,12 +415,9 @@ def new_without_wiki(name: str, io: Interviewer) -> Path:
     io.say("\n== Writing a quick wiki (minimal, so you can start soon)...")
     t0 = time.time()
     wish_text = "PLAYER'S WISHES:\n" + "\n".join(f"- {k}: {v}" for k, v in wishes.items() if v)
-    outline = sd.ask_json(_QUICK_OUTLINE_SYSTEM, wish_text, temperature=0.8)
-    pages = [p for p in outline.get("pages") or [] if isinstance(p, dict) and p.get("title")][:9]
+    outline, pages = _quick_outline(wish_text)
     for p in pages:  # the model wrapped titles in **bold**, which broke the place links
         p["title"], p["at"] = _plain_title(p["title"]), _plain_title(p.get("at", ""))
-    if len(pages) < 3:
-        raise SystemExit("The model did not return a usable outline; try again.")
     _place_characters(pages)
     wiki_dir = campaign_mod.world_dir(name) / "wiki"
     wiki_dir.mkdir(parents=True, exist_ok=True)

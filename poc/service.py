@@ -133,7 +133,7 @@ import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
 
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 HISTORY = int(os.environ.get("ADM_VOICE_HISTORY", "10"))  # past messages that can be played again
 # The DM's stylist (speaker_style.py): on by default; at most this many
 # characters per session get a look of their own; the next turn waits at

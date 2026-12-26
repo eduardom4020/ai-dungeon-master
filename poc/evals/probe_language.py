@@ -360,6 +360,20 @@ used = {m.replace('\\"', '"') for m in re.findall(r'tr\("((?:[^"\\]|\\.)*)"\)', 
 check("the window's texts with parts are all there", sorted(used - set(strings) - {"The name of: %s"}), [])
 check("same slots as the English", [k for k, v in strings.items() if re.findall(r"%[sd]", k) != re.findall(r"%[sd]", v)], [])
 
+print("== a new world's plan")
+good = {"title": "T", "canon": {}, "pages": [{"title": "A", "type": "lore"}, {"title": "B", "type": "place"}, {"title": "C", "type": "character"}]}
+real_ask, replies = sd.ask_json, [{"title": "T", "canon": {}}, {}, good]
+sd.ask_json = lambda *a, **k: replies.pop(0)
+check("a plan without pages is asked for again", len(create_session._quick_outline("x")[1]), 3)
+sd.ask_json = lambda *a, **k: {}
+try:
+    create_session._quick_outline("x")
+    said = ""
+except SystemExit as e:
+    said = str(e)
+check("... and giving up says why", (said.startswith("The story model couldn't plan"), pt.tell(said) != said), (True, True))
+sd.ask_json = real_ask
+
 print("== the service")
 orchestrator.open_session = lambda w, stream_cb=None: [stream_cb(x + " ") for x in ("Neva em Ashwick.", "Você se senta.")] and "Neva em Ashwick."
 conn = Conn()

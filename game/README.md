@@ -1,4 +1,4 @@
-# The Godot client (milestone 1, v0.8.0)
+# The Godot client (milestone 1, v0.8.1)
 
 The game window. It:
 - starts llama-server and the game service, and stops them when it closes;

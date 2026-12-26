@@ -111,19 +111,21 @@ def _sampling(temperature: float, native: bool = True) -> dict:
         {"temperature": temperature}
 
 
-def ask_json(system: str, user: str, temperature: float = 0.2, native: bool = True) -> dict:
+def ask_json(system: str, user: str, temperature: float = 0.2, native: bool = True, schema: dict | None = None) -> dict:
     """One local-model call that must return a JSON object ({} on failure).
+    schema: a JSON schema the reply is forced to follow.
     native=False: English whatever the world's language (colours, styles)."""
     user = _asked(user, native)
     for _ in range(2):
         try:
             content, _ = chat([{"role": "system", "content": system}, {"role": "user", "content": user}],
-                              options=_sampling(temperature, native), json_format=True)
+                              options={**_sampling(temperature, native), **({"num_predict": 2500} if schema else {})},
+                              json_format=schema or True)
             data = json.loads(content)
             if isinstance(data, dict):
                 return data
-        except Exception:  # noqa: BLE001 -- retry once, then give up
-            pass
+        except Exception as e:  # noqa: BLE001 -- retry once, then give up
+            print(f"[creator] no usable JSON: {type(e).__name__}: {e}", flush=True)
     return {}
 
 
