@@ -27,13 +27,19 @@ Not covered yet: Chinese has no voice, and languages written without spaces (Chi
 - **`poc/judge.py`** decides what is an invented fact. It is the same in every language. The model labels the parts of the line and code decides; a line about to be refused gets a second, separate look.
 - **The prompts stay in English.** `agents.write_in_language()` asks for the reply in the session's language, and `agents.writing()` holds the sampling for each.
 - **A world is translated once**, when the Creator makes it or the first time it is played in a language (`poc/wiki_translate.py`, about two minutes for Ashwick). The session's names, places, lore and timeline are then all in that language. Given names, surnames and invented place names are never translated; titles, trades and ordinary words are.
+- **The Creator speaks the window's language**, and what it makes depends on what it starts from:
+  - A new world from a few questions, or notes already written in the language, are **written in it from the start**. `campaign.json` says so (`"lang"`), and nothing is translated. `create_session.writing_in()` sets it up.
+  - Notes in English are developed in English, then translated once, as above.
+  - The world's look is chosen by the model (`create_session.pick_look`), because `ui_theme.py` matches English words.
+  - The step for how the narrator says names is only for the English voice.
+  - A world written in Portuguese can't be translated into English yet: played in English, its names and notes stay in Portuguese.
 - **The code's own lines** (the timeline, the panels, the DM's fixed answers) come from the language's pack, through `agents.say()`. No model call.
 
 ## Adding a language
 
 1. Check the table above.
 2. With llama-server running, draft the files: `python poc/lang_pack.py es "Español" "Spanish"`. It writes two files and never overwrites what is already in them:
-   - `poc/lang/<code>.json`: the code's own lines, the voice, and word lists for the bubbles' effects, the music's mood and who is speaking.
+   - `poc/lang/<code>.json`: the code's own lines, the Creator's questions, the voice, and word lists for the bubbles' effects, the music's mood and who is speaking.
    - `game/lang/<code>.json`: the window's labels.
 3. Have someone who speaks the language correct the draft. `python poc/lang_pack.py es --check` lists what is missing.
 4. Play it: `python poc/play.py --world ashwick --lang es`.

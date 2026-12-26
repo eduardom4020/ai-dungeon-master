@@ -1,4 +1,4 @@
-# Architecture (milestone 1, v0.7.0)
+# Architecture (milestone 1, v0.8.0)
 
 ![The game window, the game service and llama-server, and what they send each other](architecture.svg)
 

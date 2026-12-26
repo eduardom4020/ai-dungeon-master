@@ -99,14 +99,15 @@ def draft(code: str, name: str, english: str, ask) -> None:
     todo = {english_of[k]: v for k, v in single.items() if k not in model}
     got = _lines(ask, english, todo)
     model.update({k: got[english_of[k]] for k in single if english_of[k] in got})
-    fixed = model.setdefault("fixed", {})
-    fixed.update(_lines(ask, english, {k: v for k, v in pt["fixed"].items() if k not in fixed}))
-    have = {rx for rx, _ in model.setdefault("patterns", [])}
-    readable = {rx: re.sub(r"\\(.)", r"\1", rx.strip("^$")) for rx, _ in pt["patterns"] if rx not in have}
-    got = _lines(ask, english, {readable[rx]: tpl for rx, tpl in pt["patterns"] if rx in readable})
-    model["patterns"] += [[rx, got[readable[rx]]] for rx in readable if readable[rx] in got]
-    order = [rx for rx, _ in pt["patterns"]]
-    model["patterns"].sort(key=lambda p: order.index(p[0]) if p[0] in order else 999)  # the specific ones first
+    for mine, theirs in ((model, pt), (model.setdefault("creator", {}), pt["creator"])):  # the game's, the Creator's
+        fixed = mine.setdefault("fixed", {})
+        fixed.update(_lines(ask, english, {k: v for k, v in theirs["fixed"].items() if k not in fixed}))
+        have = {rx for rx, _ in mine.setdefault("patterns", [])}
+        readable = {rx: re.sub(r"\\(.)", r"\1", rx.strip("^$")) for rx, _ in theirs["patterns"] if rx not in have}
+        got = _lines(ask, english, {readable[rx]: tpl for rx, tpl in theirs["patterns"] if rx in readable})
+        mine["patterns"] += [[rx, got[readable[rx]]] for rx in readable if readable[rx] in got]
+        order = [rx for rx, _ in theirs["patterns"]]
+        mine["patterns"].sort(key=lambda p: order.index(p[0]) if p[0] in order else 999)  # the specific ones first
     _save(MODEL_PACK / f"{code}.json", model)
 
     print("words")
@@ -155,6 +156,9 @@ def check(code: str) -> int:
     lacks = [f"{k}" for k in pt if k not in mine and k not in ("terms", "name_examples")]
     lacks += [f"fixed: {k}" for k in pt["fixed"] if k not in mine.get("fixed", {})]
     lacks += [f"pattern: {rx}" for rx, _ in pt["patterns"] if rx not in {r for r, _ in mine.get("patterns", [])}]
+    own, theirs = mine.get("creator", {}), pt["creator"]
+    lacks += [f"creator: {k}" for k in theirs["fixed"] if k not in own.get("fixed", {})]
+    lacks += [f"creator pattern: {rx}" for rx, _ in theirs["patterns"] if rx not in {r for r, _ in own.get("patterns", [])}]
     lacks += [f"words: {k}" for k in pt["words"] if k not in mine.get("words", {})]
     lacks += [f"window: {k}" for k in wpt["strings"] if k not in window.get("strings", {})]
     print("\n".join(lacks) or f"{code}: nothing missing")

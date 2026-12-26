@@ -48,6 +48,10 @@ class RemoteInterviewer:
         self.stopped = threading.Event()  # set by cancel(): long jobs (the sound library) watch it
         self.hold_done = False            # run() shows the sound step before "done"
         self.llm = llm or LlmSwitch(send)
+        self.pack = None  # the person's language (language.Pack), None = English
+
+    def _t(self, text: str) -> str:
+        return self.pack.tell(str(text)) if self.pack else str(text)
 
     # ---- the window's answers (service.py routes them here)
     def answer(self, msg_id, value):
@@ -73,33 +77,36 @@ class RemoteInterviewer:
         text = str(text)
         m = re.match(r"^\s*==\s*(.+)$", text)  # "== Reading the wiki" -> a heading
         if m:
-            self._out("step", text=m.group(1).strip())
+            self._out("step", text=self._t(m.group(1).strip()))
         elif text.strip():
-            self._out("say", text=text.strip())
+            self._out("say", text=self._t(text.strip()))
 
     def ask(self, question: str, default: str = "") -> str:
         i = next(self._ids)
-        self._out("ask", id=i, question=question.strip(), default=default)
+        default = self._t(default) if default else default
+        self._out("ask", id=i, question=self._t(question.strip()), default=default)
         value = self._wait(i)
         return str(value).strip() if value is not None and str(value).strip() else default
 
     def choose(self, question: str, options: dict, default: str) -> str:
         i = next(self._ids)
-        self._out("choose", id=i, question=question.strip(), options=options, default=default)
+        self._out("choose", id=i, question=self._t(question.strip()),
+                  options={k: self._t(v) for k, v in options.items()}, default=default)
         value = str(self._wait(i) or "")
         return value if value in options else default
 
     def review(self, c: dict) -> None:
         from create_session import apply_review
         i = next(self._ids)
-        self._out("review", id=i, card={k: c.get(k, "") for k in
-                                        ("title", "provenance", "sources", "answer", "note", "proposal")})
+        # (the provenance stays in English: the window knows its badge by it)
+        self._out("review", id=i, card={**{k: c.get(k, "") for k in ("provenance", "sources", "answer", "proposal")},
+                                        **{k: self._t(c.get(k, "") or "") for k in ("title", "note")}})
         value = self._wait(i) or {}
         apply_review(c, str(value.get("pick", "")), str(value.get("text", "")).strip())
 
     def gap(self, g: dict, default: str) -> str:
         i = next(self._ids)
-        self._out("gap", id=i, card={"kind": g.get("kind", ""), "why": g.get("why", "")}, default=default)
+        self._out("gap", id=i, card={k: self._t(g.get(k, "") or "") for k in ("kind", "why")}, default=default)
         value = str(self._wait(i) or "")
         return value if value in ("g", "o", "s") else default
 
@@ -247,6 +254,15 @@ def translate_step(world_id: str, io: RemoteInterviewer, lang: str) -> bool:
     return True
 
 
+def _sync_sounds(world_id: str, io: RemoteInterviewer) -> None:
+    """The sounds are planned now: the words that call them in other languages."""
+    import wiki_translate
+    try:
+        wiki_translate.sync_sounds(world_id, log=lambda *_: None)
+    except Exception as e:  # noqa: BLE001 -- the world is finished; those sounds just won't play by name
+        print(f"[creator] sound words failed: {type(e).__name__}: {e}", flush=True)
+
+
 def names_step(world_id: str, io: RemoteInterviewer, voice_on: bool) -> None:
     """How the narrator says the world's names: a respelling for each name the
     voice's dictionary doesn't know, to hear (▶) and fix."""
@@ -304,7 +320,7 @@ def _generate(wd, io: RemoteInterviewer, only) -> None:
         raise Cancelled()
     finally:
         if not io.llm.start():
-            io._out("error", text="The story model didn't come back. Close the game and start it again.")
+            io._out("error", text=io._t("The story model didn't come back. Close the game and start it again."))
 
 
 def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world: str = "",
@@ -320,6 +336,8 @@ def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world:
     import create_session
     import creator_style
 
+    import language
+    io.pack = language.pack(lang)
     if mode == "style":
         camp = campaign.load(world)
         creator_style.choose_style(camp, io, camp.canon_text())
@@ -341,17 +359,24 @@ def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world:
             sound_step(world, io)
         except Cancelled:
             io.say("Stopped. What was already made is kept.")
+        _sync_sounds(world, io)
         io.done(world)
         return world
     world_id = create_session.new_world_id(name or (Path(wiki).name if wiki else "quick"))
     io.hold_done = True  # the sound step comes before "done"
+    # In another language: a new world, or a wiki written in it, is made in it
+    # from the start; an English wiki is made in English, then translated.
+    native = lang if io.pack and (mode != "wiki" or not Path(wiki).is_dir() or not create_session.wiki_is_english(wiki)) else ""
     try:
-        if mode == "wiki":
-            if not Path(wiki).is_dir():
-                raise ValueError(f"no folder at {wiki}")
-            create_session.develop(world_id, Path(wiki).resolve(), io)
-        else:
-            create_session.new_without_wiki(world_id, io)
+        with create_session.writing_in(native):
+            if mode == "wiki":
+                if not Path(wiki).is_dir():
+                    raise ValueError(f"no folder at {wiki}")
+                create_session.develop(world_id, Path(wiki).resolve(), io)
+            else:
+                create_session.new_without_wiki(world_id, io)
+        if native:
+            create_session.mark_language(world_id, native)
     except BaseException:
         out = campaign.world_dir(world_id)
         if out.exists() and not (out / "initial_state.json").exists():
@@ -359,7 +384,7 @@ def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world:
         raise
     finally:
         io.hold_done = False
-    if not translate_step(world_id, io, lang):  # stopped: the world itself is kept
+    if not native and not translate_step(world_id, io, lang):  # stopped: the world itself is kept
         io.done(world_id)
         return world_id
     try:
@@ -368,8 +393,10 @@ def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world:
         io.say("Stopped the music and sounds. The world is kept, with what was already made.")
         io.done(world_id)
         return world_id
+    _sync_sounds(world_id, io)
     try:
-        names_step(world_id, io, voice_on)
+        if not io.pack:  # (respellings are for the English voice; the other reads any name)
+            names_step(world_id, io, voice_on)
     except Cancelled:
         pass
     io.done(world_id)

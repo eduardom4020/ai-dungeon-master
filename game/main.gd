@@ -574,6 +574,8 @@ func _creator_auto(m: Dictionary) -> void:
 			elif "period" in q: a = "the 1920s"
 			elif "real world" in q: a = "fictional"
 			elif "anything else" in q: a = "a lighthouse keeper's island, cut off by fog"
+			if a == "" and GameLanguage.current() != "en" and args.get("creator-mode", "new") == "new" and id <= 4:
+				a = ["", "estranho e silencioso", "anos 1920", "fictício", "a ilha de um faroleiro, isolada pela neblina"][id]
 			creator.answer(id, a)
 		"choose":
 			creator.answer(id, str(m.get("default", "")))

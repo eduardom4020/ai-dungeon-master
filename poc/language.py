@@ -53,6 +53,9 @@ class Pack:
         # [[regex on the English line, template]]: {1} is a group as it is (names
         # and quoted words are already in the language), {1:t} a fixed text, {1:c} a clock
         self.patterns = [(re.compile(rx, re.S), tpl) for rx, tpl in data.get("patterns", [])]
+        # the same for what the Creator says and asks (creator_remote.py)
+        self.creator = {_key(k): v for k, v in data.get("creator", {}).get("fixed", {}).items()}
+        self.creator_patterns = [(re.compile(rx, re.S), tpl) for rx, tpl in data.get("creator", {}).get("patterns", [])]
         # word stems for the effects: {"whisper": [...], "shout", "emotions": {"fear": [...]}, ...}
         self.words = data.get("words", {})
 
@@ -108,6 +111,18 @@ class Pack:
                     return g.replace(" and ", f" {self.fixed.get('and', 'and')} ")
                 return re.sub(r"\{(\d)(?::(\w))?\}", slot, tpl)
         return text
+
+    def tell(self, text: str) -> str:
+        """A line of the Creator's, in this language (as say())."""
+        k = _key(text)
+        if k in self.creator:
+            return self.creator[k]
+        for rx, tpl in self.creator_patterns:
+            m = rx.match(k)
+            if m:
+                return re.sub(r"\{(\d)(?::t)?\}", lambda s: self.tell(m.group(int(s.group(1))))
+                              if s.group(0).endswith(":t}") else m.group(int(s.group(1))), tpl)
+        return self.say(text)
 
     def when(self, text: str):
         """"Year 200, 14th of Frostmonth, evening", or just the date."""

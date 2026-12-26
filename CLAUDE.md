@@ -58,7 +58,7 @@ Plus two **sound models** (ACE-Step 1.5, MOSS-SoundEffect v2) that only run whil
 **Release housekeeping**
 - `python scripts/notices/make_notices.py` regenerates `THIRD_PARTY_NOTICES.txt` from the three Python environments and Godot. It fails if GPL code would ship. Run it after changing dependencies.
 - `docs/ai-disclosure.md` must stay true. Content guardrails are still missing (open, the user's decision); they're needed before a Steam page.
-- Tags are annotated `vMAJOR.MINOR.PATCH` (v0.7.0 = milestone 1). `poc/service.py` `VERSION` matches the tag.
+- Tags are annotated `vMAJOR.MINOR.PATCH` (v0.7.0 = milestone 1; v0.8.0 = languages, the claim judge and Qwen3.5). `poc/service.py` `VERSION` matches the tag.
 - The repo is public: scan every diff for personal paths or names before pushing.
 
 ## Languages (Dec 26, 2026, `docs/languages.md`)
@@ -68,6 +68,7 @@ Plus two **sound models** (ACE-Step 1.5, MOSS-SoundEffect v2) that only run whil
 - The turn loop asks `understanding.of(world, line)` what a line means; it never looks at words itself. Add a new question there, for both implementations.
 - **`judge.py` is the same in every language.** Keep it a call of its own: merged with the reader it caught 33 of 43 invented facts instead of 40.
 - A new fixed line of the code's own goes through `agents.say()`, and into every `poc/lang/<code>.json` ("fixed" or "patterns"). A new window label goes into every `game/lang/<code>.json`. `python poc/lang_pack.py <code> --check` lists what a pack lacks.
+- **The Creator in another language** writes the world in it directly (`create_session.writing_in`, `sd.WRITE_IN`, `"lang"` in campaign.json); only English notes are translated. Its lines are in the pack's `creator` part, the window's in `game/lang/`. Any new text in `creator_view.gd` needs its Portuguese there, and `tr()` when it has parts.
 - **What is never translated** in a world (the user, Dec 26): given names, surnames and invented place names (Ashwick, Winterfell, Blackpine). Titles, trades and places made of ordinary words are ("Capitão John", "Joel Estalajadeiro"). `person_words()` and `own_words()` in `poc/language.py`.
 - espeak-ng is GPL: don't add it.
 

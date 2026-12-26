@@ -326,6 +326,40 @@ class Conn:
             self.sent.append(json.loads(raw))
 
 
+print("== the Creator")
+import create_session  # noqa: E402
+import creator_remote  # noqa: E402
+import session_dev as sd  # noqa: E402
+pt = language.pack("pt-BR")
+check("a question", pt.tell("What tone? (e.g. gritty, light-hearted, horror, heroic)")[:12], "Qual é o tom")
+check("a line with a part to fill in", pt.tell("- Money and prices..."), "- Dinheiro e preços...")
+check("a name stays", pt.tell("- The player's character: Joel (defined in the wiki)"), "- O personagem do jogador: Joel (definido no mundo)")
+samples = Path(__file__).resolve().parents[2] / "campaigns"
+check("English notes are known as such", [create_session.wiki_is_english(samples / w) for w in ("ashwick", "lanternfall")], [True, True])
+with tempfile.TemporaryDirectory() as notes:
+    (Path(notes) / "vila.md").write_text("# A Vila\n\nUma vila de pescadores no litoral, espremida entre o mar e a mata. Quem manda "
+                                         "na vila é o Coronel Anselmo, dono dos barcos e das dívidas de todos.", encoding="utf-8")
+    check("... and Portuguese ones aren't", create_session.wiki_is_english(notes), False)
+out = []
+io = creator_remote.RemoteInterviewer(out.append)
+io.say("== Review (Enter keeps the proposal; type to replace it)")
+io.pack = pt
+io.say("== Review (Enter keeps the proposal; type to replace it)")
+check("English without a pack, the language with one", [m["text"] for m in out],
+      ["Review (Enter keeps the proposal; type to replace it)", "Revisão (Enter mantém a proposta)"])
+check("English asks are untouched", sd._asked("x", True), "x")
+with create_session.writing_in("pt-BR"):
+    check("a world is written in it", "Brazilian Portuguese" in sd._asked("x", True))
+    check("... but not its colours", sd._asked("x", False), "x")
+    check("... and searched in it", agents.LANG.code, "pt-BR")
+check("and only while it is made", (sd.WRITE_IN, agents.LANG), (None, None))
+ROOT = Path(__file__).resolve().parents[2]
+strings = json.loads((ROOT / "game" / "lang" / "pt-BR.json").read_text(encoding="utf-8"))["strings"]
+src = (ROOT / "game" / "creator_view.gd").read_text(encoding="utf-8")
+used = {m.replace('\\"', '"') for m in re.findall(r'tr\("((?:[^"\\]|\\.)*)"\)', src)}
+check("the window's texts with parts are all there", sorted(used - set(strings) - {"The name of: %s"}), [])
+check("same slots as the English", [k for k, v in strings.items() if re.findall(r"%[sd]", k) != re.findall(r"%[sd]", v)], [])
+
 print("== the service")
 orchestrator.open_session = lambda w, stream_cb=None: [stream_cb(x + " ") for x in ("Neva em Ashwick.", "Você se senta.")] and "Neva em Ashwick."
 conn = Conn()

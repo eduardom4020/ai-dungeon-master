@@ -147,7 +147,7 @@ def generate(description: str, world_summary: str, closest: str) -> dict:
             f"THE CREATOR WANTS THIS LOOK: {description}")
     form = {}
     for _ in range(2):  # once more if most of the form came back empty
-        got = sd.ask_json(system, user, temperature=0.6)
+        got = sd.ask_json(system, user, temperature=0.6, native=False)
         if isinstance(got, dict) and filled(got) >= filled(form):
             form = got
         if filled(form) >= 5:
@@ -413,7 +413,8 @@ def _design_speaker(io, about: str, theme_full: dict, wiki_dir: Path, closest: s
     if how == "d":
         desc = io.ask("   Their look (e.g. 'cold and regal, frost-white with silver'):", about)
         io.say("   designing it...")
-        return speaker_style.design(f"{about}. Look: {desc}", theme_full, sd.ask_json)
+        return speaker_style.design(f"{about}. Look: {desc}", theme_full,
+                                    lambda *a, **k: sd.ask_json(*a, **{**k, "native": False}))
     npc = theme_full.get("bubbles", {}).get("npc", {})
     if how == "c":
         colors = {"bg": io.ask("   Their bubbles (#hex):", npc.get("bg", "#222222")),

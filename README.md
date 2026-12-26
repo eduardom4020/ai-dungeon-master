@@ -183,7 +183,7 @@ While it works, the steps scroll by and each question appears as a card. When it
 
 Choose **Settings > Language > Português (Brasil)** on the start screen. The window changes at once, and the story, the characters and the narrator's voice are in Portuguese from the next **new** game you start. A game you continue stays in the language it began in.
 
-The first time a world is played in Portuguese, the game prepares it (about two minutes for a small world). A world you create after choosing the language is prepared when it's built. To prepare one yourself, run:
+The first time a world is played in Portuguese, the game prepares it (about two minutes for a small world). The Creator speaks Portuguese too: a new world, or notes you wrote in Portuguese, become a world written in Portuguese from the start. Notes in English are translated when the world is built. To prepare one yourself, run:
 
 ```
 .venv\Scripts\python poc\create_session.py --translate <world id> --lang pt-BR

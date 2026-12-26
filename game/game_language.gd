@@ -28,6 +28,12 @@ static func choices() -> Array:
 	return out
 
 
+## The window's language now: a pack's code, or "en".
+static func current() -> String:
+	var code := TranslationServer.get_locale().replace("_", "-")
+	return code if packs().has(code) else "en"
+
+
 static func apply(code: String) -> void:
 	if not packs().has(code):
 		TranslationServer.set_locale("en")

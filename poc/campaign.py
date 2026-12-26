@@ -552,7 +552,8 @@ def start_session(world_id: str, lang: str = ""):
     while sdir.exists():  # two sessions in the same second
         sid += "x"
         sdir = camp.dir / SESSIONS_DIR / sid
-    there = camp.dir / "lang" / lang if lang else None
+    # (a world written in this language needs no translation: it starts as it is)
+    there = camp.dir / "lang" / lang if lang and camp.config.get("lang") != lang else None
     if there and (there / "wiki").is_dir():
         shutil.copytree(there / "wiki", sdir / "wiki")
         if (there / "campaign.json").exists():

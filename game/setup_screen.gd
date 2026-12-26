@@ -96,6 +96,7 @@ func _fill_tips() -> void:
 		c.queue_free()
 	for t in HOW_TO_PLAY:
 		var l := RichTextLabel.new()
+		l.add_theme_color_override("default_color", Color(1, 1, 1, 0.82))  # (a light theme's own text is dark, like this card)
 		l.bbcode_enabled = true
 		l.fit_content = true
 		l.scroll_active = false

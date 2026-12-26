@@ -68,7 +68,10 @@ def _made_from(world_id: str) -> dict:
 
 
 def ready(world_id: str, code: str) -> bool:
-    """Is the world's whole translation there, and up to date?"""
+    """Can it be played in this language now: written in it, or translated and up
+    to date?"""
+    if campaign_mod.load(world_id).config.get("lang") == code:
+        return True
     return language._read(lang_dir(world_id, code) / "done.json") == _made_from(world_id)
 
 
@@ -403,6 +406,17 @@ def sounds(camp, tr, log=print) -> dict:
         except Exception as e:  # noqa: BLE001 -- those sounds then don't play by name
             log(f"   ! sounds: {type(e).__name__}: {e}")
     return out
+
+
+def sync_sounds(world_id: str, log=print, ask=None) -> None:
+    """After a world's sounds were planned or changed: the words that call them,
+    in every language it can be played in."""
+    camp = campaign_mod.load(world_id)
+    codes = {d.name for d in (camp.dir / "lang").glob("*") if d.is_dir()} | {camp.config.get("lang", "")}
+    for code in sorted(codes - {""}):
+        pack = language.pack(code)
+        if pack is not None:
+            _write(lang_dir(world_id, code) / "sounds.json", sounds(camp, language.Translator(pack, ask=ask), log))
 
 
 def translate_world(world_id: str, code: str, log=print, ask=None, cancel=None) -> dict:

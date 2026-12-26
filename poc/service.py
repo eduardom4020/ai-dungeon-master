@@ -133,7 +133,7 @@ import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
 
-VERSION = "0.7.0"
+VERSION = "0.8.0"
 HISTORY = int(os.environ.get("ADM_VOICE_HISTORY", "10"))  # past messages that can be played again
 # The DM's stylist (speaker_style.py): on by default; at most this many
 # characters per session get a look of their own; the next turn waits at
@@ -158,7 +158,7 @@ def world_theme(world) -> dict:
     """The world's visual theme (ui_theme.py): its wiki's theme.json, else
     the genre its canon or wiki suggests."""
     try:
-        return ui_theme.resolve(campaign.load(world.campaign, world.session)) if world.campaign else \
+        return ui_theme.resolve(campaign.load(world.campaign, world.session), campaign.load(world.campaign) if world.lang else None) if world.campaign else \
             {"name": ui_theme.DEFAULT, "overrides": {}, "source": "default"}
     except Exception:  # noqa: BLE001 -- a theme never stops a game
         return {"name": ui_theme.DEFAULT, "overrides": {}, "source": "default (error)"}
@@ -1003,7 +1003,8 @@ def serve(port: int, token: str, voice_enabled: bool):
             except BaseException as e:  # noqa: BLE001 -- also SystemExit ("no usable outline")
                 import traceback
                 traceback.print_exc()
-                game.send({"type": "creator", "kind": "error", "text": f"{type(e).__name__}: {e}"})
+                game.send({"type": "creator", "kind": "error",
+                           "text": io._t(str(e)) if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"})
             finally:
                 creator["io"] = None
 

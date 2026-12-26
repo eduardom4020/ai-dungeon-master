@@ -213,6 +213,8 @@ def world_brief(world_dir: Path) -> tuple[str, dict]:
                 plines.append(f"- {pid}: {p.get('name', pid)} ({p.get('kind', '')}). {_short(p.get('summary', ''), 140)}")
         if plines:
             lines.append("Places:\n" + "\n".join(plines[:30]))
+    if camp.get("lang"):  # a world written in another language: the audio models read English
+        lines.append("(The world is written in another language. Write every value and every id you make up in English.)")
     return "\n".join(lines), places
 
 
