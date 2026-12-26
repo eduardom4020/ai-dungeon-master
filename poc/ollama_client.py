@@ -80,7 +80,9 @@ def _chat_llamacpp(messages, stream, options, json_format, on_token, role):
     # Ollama's defaults for this model, so both backends sample alike: the
     # model's params file sets temperature 0.15; the rest are Ollama's own.
     payload = {"messages": messages, "stream": stream, "cache_prompt": True, "temperature": 0.15,
-               "top_k": 40, "top_p": 0.9, "min_p": 0.0, "repeat_penalty": 1.1, "repeat_last_n": 64}
+               "top_k": 40, "top_p": 0.9, "min_p": 0.0, "repeat_penalty": 1.1, "repeat_last_n": 64,
+               # a model that can think first (Qwen3.5) answers at once; others ignore it
+               "chat_template_kwargs": {"enable_thinking": False}}
     for k, v in (options or {}).items():
         if k in _LLAMACPP_OPTS:
             payload[_LLAMACPP_OPTS[k]] = v

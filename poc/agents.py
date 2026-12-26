@@ -40,8 +40,42 @@ PERF_DEFAULT = "referee_cut,npc_stream,prompt_order"
 PERF = set(filter(None, (os.environ.get("ADM_PERF") or PERF_DEFAULT).split(","))) - {"none"}
 
 
+# The session's language: a language.Pack, or None for English. The prompts stay
+# in English (rules are followed better); the reply is asked for in the
+# language, and nothing English is applied to it (understanding.py).
+LANG = None
+
+
+def set_language(code: str):
+    global LANG
+    import language
+    LANG = language.pack(code)
+    # English keeps the search model its thresholds were tuned on.
+    _emb.use(_emb.MULTILINGUAL if LANG else _emb.ENGLISH)
+
+
+def say(text: str) -> str:
+    """A fixed line of the code's own, in the session's language."""
+    return LANG.say(text) if LANG else text
+
+
+def write_in_language(messages: list) -> list:
+    """The same prompt, with the reply asked for in the session's language."""
+    if not LANG:
+        return messages
+    out = [dict(m, content=re.sub(r"\bEnglish\b", LANG.english_name, m["content"])) for m in messages]
+    out[-1]["content"] += (
+        f"\n\nLANGUAGE OF YOUR REPLY: {LANG.english_name}, every word of it, although these notes are in English. "
+        f"{LANG.style} Think in {LANG.english_name}; never translate an English sentence word for word. Write what "
+        'people say inside double quotes ("..."), never with dashes. Given names and surnames never change; '
+        "places and titles are written as they appear in these notes.")
+    return out
+
+
 def set_player(world: "WorldState"):
     global PLAYER_NAME, _KAEL_NPCS
+    if getattr(world, "lang", "") != (LANG.code if LANG else ""):
+        set_language(getattr(world, "lang", ""))
     PLAYER_NAME = getattr(world, "player_name", "Kael") or "Kael"
     _KAEL_NPCS = sorted((n for n in getattr(world, "npcs", {}) if re.search(r"\bKael\b", n)),
                         key=len, reverse=True)
@@ -68,7 +102,7 @@ def chat(messages, **kw):
 
 
 def _player_tokens() -> set:
-    return ({t for t in re.findall(r"[a-z]+", PLAYER_NAME.lower()) if len(t) >= 3}
+    return ({t for t in re.findall(r"[^\W\d_]+", PLAYER_NAME.lower()) if len(t) >= 3}
             | (set() if _KAEL_NPCS else {"kael"}))
 
 # Which world context the DM narrates from (Day 4): "classic" = the flat
@@ -300,7 +334,8 @@ def opening_narration(world: "WorldState", stream_cb=None) -> str:
             "CAMPAIGN BACKGROUND, the PREMISE AND OPENING or the WORLD CONTEXT contain. Do not invent new "
             "named things, organisations, labels, disasters or prophecies; describe with ordinary sensory "
             "detail instead." + style_block(world))
-    messages = [{"role": "system", "content": dm_system_for(world)}, {"role": "user", "content": user}]
+    messages = write_in_language([{"role": "system", "content": dm_system_for(world)},
+                                  {"role": "user", "content": user}])
     options = {**DM_OPTIONS, "temperature": 0.6}  # calmer than turn narration (0.85)
     if stream_cb:
         content, _ = chat(messages, options=options, stream=True,
@@ -318,8 +353,9 @@ JSON: {"name": "...", "summary": "..."}
 
 def read_character(text: str) -> dict:
     try:
-        content, _ = chat([{"role": "system", "content": _CHARACTER_SYSTEM},
-                           {"role": "user", "content": text}], options={"temperature": 0}, json_format=True)
+        content, _ = chat(write_in_language([{"role": "system", "content": _CHARACTER_SYSTEM},
+                                             {"role": "user", "content": text}]),
+                          options={"temperature": 0}, json_format=True)
         data = json.loads(content)
         return {"name": str(data.get("name") or "").strip(), "summary": str(data.get("summary") or "").strip()}
     except Exception:  # noqa: BLE001
@@ -335,7 +371,8 @@ def character_intro_narration(world: "WorldState", description: str, stream_cb=N
             "they see and who is around, then hand the turn to them. Do not change or add to what the player "
             "said about their character (no new powers, items or past). Plain text, under 110 words."
             + style_block(world))
-    messages = [{"role": "system", "content": dm_system_for(world)}, {"role": "user", "content": user}]
+    messages = write_in_language([{"role": "system", "content": dm_system_for(world)},
+                                  {"role": "user", "content": user}])
     if stream_cb:
         content, _ = chat(messages, options=DM_OPTIONS, stream=True,
                           on_token=lambda piece: stream_cb(piece.replace("*", "")))
@@ -999,6 +1036,7 @@ class util:  # noqa: N801 -- mirrors sentence_transformers.util
 
 
 _embed_model = None
+_examples_of = ""  # the search model the example vectors below were made with
 _example_texts = _SIMPLE_EXAMPLES + _COMPLEX_EXAMPLES
 _example_vecs = None  # [0:len(_SIMPLE_EXAMPLES)] are SIMPLE, the rest COMPLEX
 _scene_shift_vecs = None
@@ -1006,9 +1044,11 @@ _non_shift_vecs = None
 
 
 def _get_embed_model():
-    global _embed_model, _example_vecs, _scene_shift_vecs, _non_shift_vecs
+    global _embed_model, _example_vecs, _scene_shift_vecs, _non_shift_vecs, _examples_of
     if _embed_model is None:
         _embed_model = _EmbedModel()
+    if _examples_of != _emb.MODEL_NAME and _emb.MODEL_NAME == _emb.ENGLISH:  # only the English fast path compares to them
+        _examples_of = _emb.MODEL_NAME
         _example_vecs = _embed_model.encode(_example_texts, convert_to_tensor=True)
         _scene_shift_vecs = _embed_model.encode(_SCENE_SHIFT_EXAMPLES, convert_to_tensor=True)
         _non_shift_vecs = _embed_model.encode(_NON_SHIFT_EXAMPLES, convert_to_tensor=True)
@@ -1155,6 +1195,10 @@ def unknown_names(text: str, world: WorldState) -> set:
     """Capitalised words in the middle of a sentence that appear nowhere in
     the world context: likely a person or place the story has never
     mentioned. Sentence-initial words are skipped (capitalised anyway)."""
+    if LANG:  # capitals in the middle of a sentence; no dictionary to tell the first word by
+        known = {w.lower() for w in re.findall(r"[^\W\d_]+", world.context_brief() + " " + PLAYER_NAME)}
+        return {m.group(2) for m in re.finditer(r"([^\s.!?:;…—–\-\"“”«»(])[ ,]+([^\W\d_a-z][^\W\d_]{2,})", text)
+                if m.group(2)[0].isupper() and m.group(2).lower() not in known}
     vocab = set(re.findall(r"[A-Za-z]+", world.context_brief())) | {"I", "Kael"} | set(PLAYER_NAME.split())
     found = set()
     for m in re.finditer(r"\b([A-Z][a-z]+)", text):
@@ -1564,7 +1608,7 @@ def answer_ooc(world: WorldState, question: str, new_lore: str = "") -> dict:
                                     f"THE PLAYER ASKS YOU (out of character): {question}"},
     ]
     try:
-        content, _ = chat(messages, options=RULES_OPTIONS, json_format=True)
+        content, _ = chat(write_in_language(messages), options=RULES_OPTIONS, json_format=True)
         d = json.loads(content)
         answer = re.sub(r"\s+", " ", str(d.get("answer", "")).replace("*", "")).strip()
         if not answer:
@@ -1572,10 +1616,10 @@ def answer_ooc(world: WorldState, question: str, new_lore: str = "") -> dict:
         if d.get("move_on"):
             # the model tends to narrate the next scene right here, in the
             # out-of-character card: the story itself does that next
-            answer = "Fair point. Let's move the story on."
+            answer = say("Fair point. Let's move the story on.")
         return {"answer": answer, "move_on": bool(d.get("move_on")), "needs_lore": bool(d.get("needs_lore"))}
     except Exception:  # noqa: BLE001 -- never break a turn
-        return {"answer": "Fair point. Let's move the story on.", "move_on": True, "needs_lore": False}
+        return {"answer": say("Fair point. Let's move the story on."), "move_on": True, "needs_lore": False}
 
 
 _CLAIM_STOPWORDS = {"that", "with", "about", "your", "character", "player", "kael",
@@ -1677,6 +1721,11 @@ def absent_actor_check(world: WorldState):
         names = [npc.name] + [t for t in npc.name.split() if len(t) >= 4 and t[0].isupper()]
         alt = "|".join(re.escape(n) for n in sorted(set(names), key=len, reverse=True))
         pats.append(re.compile(rf"\b(?:{alt})\b{_ACTOR_BITS}", re.I))
+    if LANG:  # no list of verbs: they're the subject when the sentence starts with their name
+        starts = [re.compile(rf"^\W*(?:\w+\s+)?{re.escape(t)}\b(?!['’])", re.I) for npc in world.npcs.values()
+                  if npc.important and npc.name not in here
+                  for t in npc.name.split() if len(t) >= 4 and t[0].isupper() and t.lower() not in LANG.stems("titles")]
+        return lambda s: any(p.search(s) for p in starts)
     if not pats:
         return lambda s: False
     state = {"chain": False, "open_quote": False}
@@ -1839,7 +1888,7 @@ def apply_ruling(verdict: dict, ruling: dict) -> dict:
 # eval narrations: the offending sentence is nearly always the one most
 # similar to the claim (sentence-embedding cosine >= ~0.40; the median for a
 # narration's closest sentence on good turns is 0.22).
-CLAIM_SENTENCE_SIM = 0.40   # narration/NPC sentences at or above this are dropped
+CLAIM_SENTENCE_SIM = 0.40   # narration/NPC sentences at or above this are dropped (English; embeddings.limits())
 CLAIM_FRAGMENT_SIM = 0.50   # player-line fragments at or above this are removed
 # ... unless the claim is about someone ELSE's reaction ("guard pockets coins
 # and reveals info"): Kael's own attempt shares its nouns and scored 0.54-0.56
@@ -1908,7 +1957,7 @@ def drop_claim_sentences(text: str, assertion: str) -> str:
     NPC muttering about 'the storm' made a refused rain claim half-true)."""
     sim = _claim_similarity(assertion)
     parts = re.findall(r'.+?(?:[.!?…]+["”’]?(?=\s|$)|$)', text, re.S)
-    return " ".join(p.strip() for p in parts if p.strip() and sim(p) < CLAIM_SENTENCE_SIM).strip()
+    return " ".join(p.strip() for p in parts if p.strip() and sim(p) < _emb.limits().claim_sentence).strip()
 
 
 def correction_note(verdict: dict) -> str:
@@ -2048,10 +2097,11 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str, on_sentence=None, a
     messages = [{"role": "system", "content": system}] + npc.thread + [
         {"role": "user", "content": player_line + npc_style_note(world)}
     ]
+    messages = write_in_language(messages)
     if "npc_stream" in PERF:
         sim = _claim_similarity(assertion) if assertion else None
         line = NarrationFilter(emit=on_sentence, budget_words=NPC_MAX_WORDS,
-                               reject=(lambda t: sim(t) >= CLAIM_SENTENCE_SIM) if sim else None)
+                               reject=(lambda t: sim(t) >= _emb.limits().claim_sentence) if sim else None)
         chat(messages, options={**NPC_OPTIONS, "num_predict": NPC_MAX_TOKENS}, stream=True, on_token=line.feed)
         content = line.finish()
         if content.count('"') % 2:
@@ -2120,17 +2170,24 @@ class NarrationFilter:
                 self.in_quote = False
             elif ch == '"':
                 self.in_quote = not self.in_quote
-            elif (ch.isspace() and not self.in_quote and _SENTENCE_END.search(self.buf)
-                  and not _ABBREVIATION_END.search(self.buf)):
+            elif (not self.in_quote and (ch in "。！？" or (ch.isspace() and _SENTENCE_END.search(self.buf)))
+                  and not _ABBREVIATION_END.search(self.buf) and not self._short_title()):
                 self._sentence(self.buf)
                 self.buf = ""
                 if self.stopped:
                     return True
         return False
 
+    def _short_title(self) -> bool:
+        """"Sra. " before a name isn't a sentence end (the pack's titles)."""
+        last = self.buf.split()[-1:] if LANG and self.buf[-1:].isspace() else []
+        return bool(last) and last[0].endswith(".") and last[0].lower().rstrip(".") in LANG.stems("abbreviations")
+
     def _sentence(self, raw: str):
         # a markdown scene break ("---") before a time skip (Dec 8): not text
         raw = re.sub(r"(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,}|—{2,})[ \t]*(?:\n|$)", "", raw)
+        if LANG and re.match(r"\s*[—–]", raw):  # speech opened with a dash, as many languages print it
+            raw = LANG.quotes(raw.strip()) + (" " if raw[-1:].isspace() else "")
         text = raw.strip()
         if not text:
             return
@@ -2145,7 +2202,7 @@ class NarrationFilter:
         if self.drop_speech and re.search(r'["“”]', text):
             self.dropped.append(text)
             return
-        n = len(text.split())
+        n = max(len(text.split()), len(text) // 12)  # (languages written without spaces)
         if self.kept and self.words + n > self.budget:
             self.stopped = True
             self.dropped.append(text)
@@ -2180,7 +2237,8 @@ class NarrationFilter:
 
 def narrate(world: WorldState, player_input: str, verdict: dict,
             npc_line: str = None, new_lore: str = None, stream_cb=None,
-            npc_name: str = None) -> str:
+            npc_name: str = None, own_action: str = None) -> str:
+    """own_action: on a refused-claim turn, the line without the claim."""
     pacing = "FULL SCENE" if verdict.get("scene_shift") else "TIGHT"
     ruling_block = (
         f"RULING (do not contradict): outcome={verdict.get('outcome')}; "
@@ -2338,7 +2396,7 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
     if assertion:
         # Never show the DM the refused claim as the player's line: it tended
         # to continue it. Only the character's own attempt is passed on.
-        kept = strip_claim(player_input, assertion)
+        kept = own_action if own_action is not None else strip_claim(player_input, assertion)
         player_block = ("PLAYER (the invented part of their message has been removed -- "
                         "see PLAYER OVERSTEP below): "
                         + (kept or "(nothing else: they only declared the claim, which did not happen)"))
@@ -2353,19 +2411,20 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
         {"role": "system", "content": with_canon(dm_system_for(world), world)},
         {"role": "user", "content": user_content},
     ]
+    messages = write_in_language(messages)
     full = bool(verdict.get("scene_shift") or new_lore
                 or verdict.get("turn_type") == "info_request") and not assertion
     claim_sim = _claim_similarity(assertion) if assertion else None
     absent = absent_actor_check(world)
 
     def reject(s):
-        return bool((claim_sim and claim_sim(s) >= CLAIM_SENTENCE_SIM) or absent(s))
+        return bool((claim_sim and claim_sim(s) >= _emb.limits().claim_sentence) or absent(s))
     narration = NarrationFilter(
         emit=stream_cb,
         budget_words=NARRATION_BUDGET_FULL if full else NARRATION_BUDGET_TIGHT,
         drop_speech=bool(npc_line) and DROP_SPEECH_ON_NPC_TURNS,
         reject=reject,
-        fallback=REFUSED_FALLBACK_LINE,  # only if every sentence was rejected
+        fallback=say(REFUSED_FALLBACK_LINE),  # only if every sentence was rejected
     )
     # Always streamed internally, so the filter can stop the model early.
     chat(messages, options=DM_OPTIONS, stream=True, on_token=narration.feed)
@@ -2375,16 +2434,16 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
     return text
 
 
-def scene_may_have_changed(player_input: str, verdict: dict, npc_line: str,
+def scene_may_have_changed(understood, verdict: dict, npc_line: str,
                            narration: str, world: WorldState) -> bool:
     """Cheap gate for track_scene(): only spend the extra call when the turn
     may have moved Kael or brought in a named character."""
     return bool(
-        player_may_move(player_input, verdict)
+        understood.may_move(verdict)
         or unknown_names(f"{npc_line or ''}\n{narration}", world)
         # Day 5: looking around is where the DM describes the things in a
         # place, so the tracker records them as items.
-        or _LOOK.search(_unquoted(player_input).lower())
+        or understood.looks
     )
 
 
@@ -2411,6 +2470,16 @@ def track_scene(world: WorldState, player_input: str, narration: str,
     )
     messages = [{"role": "system", "content": TRACKER_SYSTEM},
                 {"role": "user", "content": user}]
+    if LANG:
+        messages[1]["content"] += (
+            f"\n\nThe texts are in {LANG.english_name}. Copy the names of KNOWN PLACES and KNOWN CHARACTERS exactly; write "
+            f"everything else (new places, personas, objects, details, aliases) in {LANG.english_name}, and the objects "
+            "as the NARRATION names them. A role or a trade (a guard, a customer) is not a name: leave them out.\n"
+            "Add three more keys to the JSON:\n"
+            '- "own_room": true only if the new location is a separate room of the CURRENT LOCATION (a bedroom, the cellar).\n'
+            '- "time": the part of the day at the END, only if the NARRATION itself moves time forward (the night passes, '
+            'hours later): dawn, morning, midday, afternoon, evening, night or late night; else "".\n'
+            '- "next_day": true only if the NARRATION reaches another day.')
     try:
         content, _ = chat(messages, options={"temperature": 0}, json_format=True)
         data = json.loads(content)
@@ -2446,6 +2515,12 @@ def _item_head(name: str) -> str:
     return head[:-1] if head.endswith("s") and not head.endswith("ss") and len(head) > 3 else head
 
 
+def _same_thing(a: str, b: str) -> bool:
+    if LANG:
+        return a.split()[:1] == b.split()[:1]
+    return _item_head(a) == _item_head(b)
+
+
 def _short_placeholder(text) -> str:
     """A tracker placeholder (doing/situation), cleaned: one line, no
     markdown, at most ~20 words, or "" if empty/none."""
@@ -2457,7 +2532,7 @@ def _short_placeholder(text) -> str:
 
 
 def _place_key(name: str) -> str:
-    return " ".join(re.findall(r"[a-z]+", name.lower()))
+    return " ".join(re.findall(r"[^\W\d_]+", name.lower()))
 
 
 # A part of a place that is a room of its own: nobody from the main room is there.
@@ -2498,7 +2573,8 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
         # is not a move: it would strand the NPCs who are here. A room of its
         # own is (playtest Dec 8: Kael went up to his room at the inn and
         # Grimbold, still "present", answered him there).
-        if loc and new != cur and (not new.startswith(cur) or _own_room(new[len(cur):])):
+        if loc and new != cur and (not new.startswith(cur) or update.get("own_room") is True
+                                   or _own_room(new[len(cur):])):
             known = next((p for p in world.known_places() if _place_key(p) == new), "")
             loc = known or loc
             world.move_to(loc)
@@ -2506,19 +2582,22 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
             # Up to a room of one's own, nobody from downstairs comes along
             # unless they're in the party (Dec 9: Grimbold, "heard from
             # below", was put in Kael's room and answered him there).
-            changes["own_room"] = new.startswith(cur)
+            changes["own_room"] = new.startswith(cur) or update.get("own_room") is True
             # Placeholder for the log (Day 4 stopgap, see TO DO Day 5): what a
             # NEW place was like on arrival.
             situation = _short_placeholder(update.get("situation"))
             if situation and not known:
                 world.graph.node(world.place_id(loc))["situation"] = situation
                 changes["situation"] = situation
-    excluded = set(re.findall(r"[a-z]+", exclude_from.lower()))
+    for k in ("time", "next_day"):  # what a narration in another language says about time
+        if update.get(k):
+            changes[k] = update[k]
+    excluded = set(re.findall(r"[^\W\d_]+", exclude_from.lower()))
     for c in update.get("characters") or []:
         if not isinstance(c, dict):
             continue
         name = str(c.get("name") or "").strip()
-        tokens = {t for t in re.findall(r"[a-z]+", name.lower()) if len(t) >= 3}
+        tokens = {t for t in re.findall(r"[^\W\d_]+", name.lower()) if len(t) >= 3}
         if not tokens or tokens & (_player_tokens() | {"you"}):
             continue
         present = c.get("present") is True
@@ -2526,8 +2605,9 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
         if npc is None:
             if tokens & excluded:
                 continue
-            capitalised = [w for w in re.findall(r"[A-Za-z]+", name)
-                           if w[0].isupper() and len(w) >= 3 and w not in _NOT_NAME_WORDS]
+            capitalised = [w for w in re.findall(r"[^\W\d_]+", name)
+                           if w[0].isupper() and len(w) >= 3 and w not in _NOT_NAME_WORDS
+                           and not (LANG and w.lower() in LANG.stems("titles"))]
             if not capitalised or (source_text and not any(
                     re.search(rf"\b{w}\b", source_text) for w in capitalised)):
                 continue
@@ -2558,24 +2638,26 @@ def apply_scene_update(world: WorldState, update: dict, exclude_from: str = "",
     # appear in the narration (the tracker can't add things the DM never
     # wrote), and nothing already here is added twice.
     narration_lower = (source_text or "").lower()
-    place_words = set(re.findall(r"[a-z]+", world.location.lower()))
+    place_words = set(re.findall(r"[^\W\d_]+", world.location.lower()))
+    not_things = _NOT_THINGS | set(LANG.stems("not_things") if LANG else [])
+    small = {"the", "a", "an", "some", "s"} | set(LANG.article_words if LANG else [])
     for o in (update.get("objects") or [])[:6]:
         if not isinstance(o, dict):
             continue
-        words = [w for w in re.findall(r"[a-z]+", str(o.get("name") or "").lower())
-                 if w not in ("the", "a", "an", "some", "s")]
-        name = " ".join(words[:3])
-        head = words[-1] if words else ""
+        words = [w for w in re.findall(r"[^\W\d_]+", str(o.get("name") or "").lower()) if w not in small]
+        name = " ".join(words[:5 if LANG else 3])
+        # what it is: the last word in English ("iron key"), the first in most others ("chave de ferro")
+        head = (words[0] if LANG else words[-1]) if words else ""
         if len(head) < 3 or head not in narration_lower:
             continue
         # Not things: smells, light, weather, sounds (props run: "coppery
         # scent", "orange glow", "mist", "sky"), or the place itself ("river
         # ford" at the river ford).
-        if head in _NOT_THINGS or set(words) <= place_words:
+        if head in not_things or set(words) <= place_words:
             continue
         # One per kind of thing per place: "smooth stones" then "stone" then
         # "flat stone" were three items.
-        if any(_item_head(world.graph.node(i)["name"]) == _item_head(name)
+        if any(_same_thing(world.graph.node(i)["name"], name)
                for i in world.items_at(world.location)):
             continue
         if len(world.items_at(world.location)) >= MAX_ITEMS_PER_PLACE:
@@ -2628,7 +2710,7 @@ def _trim_sentences(text: str, max_chars: int = 220) -> str:
 
 def log_turn(world: WorldState, *, action: str, npc_name: str, npc_line: str,
              start_location: str, were_here: set, left_behind: list, party_before: set,
-             scene_update: dict, narration: str, arrived_first: bool = False):
+             scene_update: dict, narration: str, arrived_first: bool = False, passed=""):
     """Write this turn into the timeline log (Day 4), built from what the
     code already knows, not from the narration: Kael's action (the player's
     words, refused claim already stripped), the NPC agent's own line, who
@@ -2673,7 +2755,8 @@ def log_turn(world: WorldState, *, action: str, npc_name: str, npc_line: str,
     who = me + (f" and {_names(company)}" if company else "")
     if moved:
         world.log(f"{who} left for {end_location}.", w_start, start_location)
-    passed = time_passed(action, narration)
+    if passed == "":  # not said by the caller (understanding.time): the English patterns
+        passed = time_passed(action, narration)
     if passed is not None:
         before = world.clock_text()
         world.advance_clock(*passed)
@@ -2787,5 +2870,5 @@ def worldbuild(world: WorldState, prompt: str) -> str:
             f"INVENT: {prompt}"
         )},
     ]
-    content, _ = chat(messages, options=WORLDBUILD_OPTIONS)
+    content, _ = chat(write_in_language(messages), options=WORLDBUILD_OPTIONS)
     return content

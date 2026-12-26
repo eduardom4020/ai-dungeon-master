@@ -1,10 +1,13 @@
-"""The build step's translation of a world (docs/multilingual-plan.md).
+"""A world in another language, made once (docs/languages.md): when the Creator
+makes it, or the first time someone plays it in that language. A session then
+starts from this copy, so its names, places, lore and timeline are all in the
+language, and nothing is translated during play.
 
     python create_session.py --wiki PATH --name x --lang pt-BR    a new world, and its translation
     python create_session.py --translate WORLD_ID --lang pt-BR    an existing one
 
-The world's own wiki stays in English: the engine reads that one. This writes
-beside it, in <world>/lang/<code>/:
+The world's own wiki stays as its Creator wrote it. This writes beside it, in
+<world>/lang/<code>/:
 
     names.json    every name in the world, English -> translated ({"en", "to",
                   "g": "he"/"she"/""}, "check" = its back-translation, when
@@ -12,8 +15,12 @@ beside it, in <world>/lang/<code>/:
                   after that keeps the edits and translates again only the
                   pages that use the changed names.
     wiki/         the whole wiki translated: same files, headers and links
-    strings.json  what the player's panels show from the wiki (page leads,
-                  the world's tone), for language.Translator
+    campaign.json the world's settings with its canon, premise and calendar in
+                  the language
+    sounds.json   for each of the world's sounds, words that name what makes it
+                  and what it does, so it plays when the story mentions it
+    done.json     what it was made from: a wiki changed since is brought up to
+                  date the next time
     cache.json    each section already translated, so a second run only does
                   what changed
 
@@ -27,7 +34,6 @@ import re
 from pathlib import Path
 
 import campaign as campaign_mod
-import knowledge
 import language
 
 MAX_CHARS = 1800   # of English per call: the context is 6144 tokens, both ways
@@ -53,8 +59,17 @@ def lang_dir(world_id: str, code: str) -> Path:
     return campaign_mod.world_dir(world_id) / "lang" / code
 
 
-def has_names(world_id: str, code: str) -> bool:
-    return (lang_dir(world_id, code) / "names.json").exists()
+VERSION = 2
+
+
+def _made_from(world_id: str) -> dict:
+    camp = campaign_mod.load(world_id)
+    return {"version": VERSION, "wiki": camp.wiki_hash}
+
+
+def ready(world_id: str, code: str) -> bool:
+    """Is the world's whole translation there, and up to date?"""
+    return language._read(lang_dir(world_id, code) / "done.json") == _made_from(world_id)
 
 
 def _write(f: Path, data):
@@ -112,7 +127,7 @@ def translate_names(camp, tr, log=print, cancel=None) -> list:
     for i in range(0, len(todo), NAMES_PER_CALL):
         _stop(cancel)
         batch = todo[i:i + NAMES_PER_CALL]
-        got = tr.learn_names(batch, keep=False, check=True)
+        got = tr.learn_names(batch, check=True)
         for en, to in got.items():
             back = tr.names[language.name_key(en)].get("check")
             if back:
@@ -292,10 +307,17 @@ class Pages:
         g = language.gender_of(p.persona + " " + p.text) if p.type in ("character", "player") else ""
         self.about = f"{p.name} ({g})" if g and p.type == "character" else ""
         meta = dict(p.meta)
-        if "name" in meta:
+        # everything known about the page goes in its header, also what session
+        # development found out (entities.json, which is in the wiki's language)
+        meta.update({k: v for k, v in (("type", p.type), ("at", p.at), ("persona", p.persona)) if v})
+        if p.type not in ("", "campaign", "core"):
             meta["name"] = nm(p.name)
-        if "aliases" in meta:
-            meta["aliases"] = ", ".join((tr.names.get(language.name_key(a)) or {}).get("to", a) for a in p.aliases)
+        if p.aliases:
+            meta["aliases"] = ", ".join(dict.fromkeys(
+                (tr.names.get(language.name_key(a)) or {}).get("to", a) for a in p.aliases))
+        for k in ("month", "year"):
+            if meta.get(k):
+                meta[k] = nm(meta[k])
         for k in ("persona", "premise", "summary"):
             if meta.get(k):
                 meta[k] = self.line(meta[k])
@@ -303,8 +325,9 @@ class Pages:
         out = ["---", *(f"{k}: {v}" for k, v in meta.items()), "---"]
         out.append(f"# {nm(p.title) if tr.name(p.title) else self.line(p.title)}\n")
         for heading, text in p.sections:
-            if heading:
-                out.append(f"## {self.line(heading)}\n")
+            if heading:  # "Secrets" is a marker the code looks for (campaign.chunks), not a title
+                secret = re.fullmatch(r"secrets?", heading.strip(), re.I)
+                out.append(f"## {'Secrets' if secret else self.line(heading)}\n")
             out.append(self.block(text, f"{p.name}{' / ' + heading if heading else ''}") + "\n")
         return "\n".join(out)
 
@@ -317,7 +340,70 @@ def _stop(cancel):
         raise Cancelled()
 
 
-def translate_world(world_id: str, code: str, log=print, ask=None, cancel=None, names_only: bool = False) -> dict:
+def config_in(camp, pages) -> dict:
+    """campaign.json in the language: the canon, the premise, the calendar."""
+    cfg = json.loads(json.dumps(camp.config))
+    line = lambda t: "\n\n".join(pages.line(x) for x in str(t).split("\n\n")) if t else t
+    canon = cfg.get("canon") or {}
+    for key, c in canon.items():
+        if not isinstance(c, dict):
+            continue
+        for k in ("title", "short", "answer"):
+            if c.get(k) and not (key == "player" and k == "name"):
+                c[k] = line(c[k])
+        for k in ("proposal", "proposal_short", "note", "sources"):
+            c.pop(k, None)
+    for k in ("premise", "language_style"):
+        if isinstance(cfg.get(k), str):
+            cfg[k] = line(cfg[k])
+    cfg["ominous"] = [line(o) for o in cfg.get("ominous") or []]
+    clock = cfg.get("clock") or {}
+    for k in ("month", "year"):
+        if clock.get(k):
+            clock[k] = pages.tr.name(str(clock[k])) or clock[k]
+    cfg.pop("wiki_dir", None)  # the session has its own copy
+    return cfg
+
+
+SOUNDS_SYSTEM = """A game plays a sound when its story, written in {language}, mentions it. For each numbered sound \
+give the word stems to look for in {language}:
+- "sources": 2 to 5 nouns for what makes the sound (door, hinge, gate);
+- "actions": 3 to 7 verbs for the sound it makes (creak, groan, slam).
+Write each as the beginning of the word that all its forms share, at least 4 letters ("rang" for ranger, range, \
+rangia; "port" for porta, portas), in lower case. Never a part of the body, a material or a word that could mean \
+something else. Return ONLY JSON."""
+
+
+def sounds(camp, tr, log=print) -> dict:
+    """{sound id: {"sources", "actions"}} in the language, for sound_mix.StemCue."""
+    import sound_plan
+    plan = sound_plan.load_plan(camp.dir) or {}
+    todo = [c for c in plan.get("clips", []) if c.get("kind") == "sfx" and (c.get("sources") or c.get("cues"))]
+    out = {}
+    words = {"type": "array", "minItems": 1, "maxItems": 7, "items": {"type": "string", "maxLength": 24}}
+    one = {"type": "object", "properties": {"sources": words, "actions": words}, "required": ["sources", "actions"],
+           "additionalProperties": False}
+    for i in range(0, len(todo), 6):
+        part = todo[i:i + 6]
+        keys = [str(j + 1) for j in range(len(part))]
+        rows = [f"{k}. {c.get('label', c['id'])}: made by {', '.join(c.get('sources') or c.get('cues'))}; "
+                f"it goes: {', '.join(c.get('actions') or [])}" for k, c in zip(keys, part)]
+        try:
+            tr.calls += 1
+            got = json.loads(tr.ask(SOUNDS_SYSTEM.format(language=tr.pack.english_name), "\n".join(rows),
+                                    max_tokens=120 * len(part), temperature=0.0,
+                                    json_format={"type": "object", "properties": {k: one for k in keys},
+                                                 "required": keys, "additionalProperties": False}))
+            for k, c in zip(keys, part):
+                clean = lambda ws: [w for w in dict.fromkeys(str(w).strip().lower() for w in ws)
+                                    if len(w) >= 3 and re.fullmatch(r"[^\W\d_]+", w)]
+                out[c["id"]] = {k2: clean(got[k].get(k2, [])) for k2 in ("sources", "actions")}
+        except Exception as e:  # noqa: BLE001 -- those sounds then don't play by name
+            log(f"   ! sounds: {type(e).__name__}: {e}")
+    return out
+
+
+def translate_world(world_id: str, code: str, log=print, ask=None, cancel=None) -> dict:
     """Make (or bring up to date) a world's translation. Returns the counts."""
     pack = language.pack(code)
     if pack is None:
@@ -330,8 +416,6 @@ def translate_world(world_id: str, code: str, log=print, ask=None, cancel=None, 
     new = translate_names(camp, tr, log, cancel)
     result = {"names": len(tr.names), "new_names": len(new),
               "check": [e["en"] for e in tr.names.values() if e.get("check")]}
-    if names_only:
-        return result
     pages = Pages(camp, tr, log, cancel)
     done = False
     written = set()
@@ -342,25 +426,16 @@ def translate_world(world_id: str, code: str, log=print, ask=None, cancel=None, 
             _write(f, pages.page(p))
             written.add(f)
             log(f"   page {i + 1} of {len(camp.pages)}: {p.name}" + (" (unchanged)" if pages.made == before else ""))
-        # What the panels show of the wiki: the same lead the Glossary takes, from
-        # the translated page (no second translation), and the start card's tone.
-        there = campaign_mod.Campaign(world_id, wiki_dir=out / "wiki")
-        strings, pages.about = {}, ""
-        for slug in camp.pages:
-            en, to = knowledge._lead(camp, slug), knowledge._lead(there, slug) if slug in there.pages else ""
-            if en and to and en != to:
-                strings[language._key(en)] = to
-        nar = (camp.config.get("canon") or {}).get("narrative") or {}
-        first = re.split(r"(?<=[.!?])\s", str(nar.get("answer", "")).strip(), maxsplit=1)[0]
-        for t in {str(nar.get("short", "")).strip(), first} - {""}:
-            strings[language._key(t)] = pages.line(t)
-        _write(out / "strings.json", strings)
+        pages.about = ""
+        _write(out / "campaign.json", config_in(camp, pages))
+        _write(out / "sounds.json", sounds(camp, tr, log))
         done = True
     finally:
         pages.save(done)
     for f in (out / "wiki").rglob("*"):  # pages the wiki no longer has
         if f.is_file() and f not in written:
             f.unlink()
+    _write(out / "done.json", _made_from(world_id))
     result.update(pages=len(written), translated=pages.made, lost_links=pages.lost, kept_in_english=pages.english,
                   calls=tr.calls)
     log(f"   {len(written)} pages, {result['names']} names; {pages.made} texts translated now, the rest was up to date")

@@ -117,7 +117,7 @@ var auto_log: FileAccess
 var turn_rec := {}
 var t_sent := 0
 var last_session := ""      # the start screen's "Continue"
-var story_language := "en"  # the language the open game is played in (a change waits for the next one)
+var story_has_voice := true  # a voice speaks the open game's language (the service says so)
 
 
 func _ready() -> void:
@@ -346,9 +346,9 @@ func _apply_setting(key: String, _value = null) -> void:
 		suggest_bar.clear()
 
 
-## Voices: on, and able to speak the language of the game being played.
+## Voices: on, and there is one for the language of the game being played.
 func _voice_on() -> bool:
-	return bool(GameSettings.get_value("voice")) and GameLanguage.has_voice(story_language)
+	return bool(GameSettings.get_value("voice")) and story_has_voice
 
 
 func _send_settings() -> void:
@@ -752,8 +752,8 @@ func _creator_test_end(dir: String) -> void:
 
 func _begin_session(msg: Dictionary) -> void:
 	start_panel.visible = false
-	story_language = str(GameSettings.get_value("language"))
-	_apply_setting("voice")  # the voices speak English only
+	story_has_voice = true
+	_apply_setting("voice")
 	setup.open(msg.get("type", "") == "resume")
 	chat.held = true      # the opening reveals and speaks once the player presses Begin
 	voice_held = true
@@ -809,7 +809,7 @@ func _new_message(id: int, speaker: String, ooc := false, style_key := "", label
 	replay.pressed.connect(_on_replay_pressed.bind(id))
 	buttons.add_child(play)
 	buttons.add_child(replay)
-	buttons.visible = GameLanguage.has_voice(story_language)
+	buttons.visible = story_has_voice
 	messages[id] = {"play": play, "replay": replay, "buttons": buttons, "sentences": 0,
 					"clips": [], "spans": [], "done": false, "regen": false, "cut": false, "turn": current_turn}
 	voiced.append(id)
@@ -1139,6 +1139,8 @@ func _on_message(m: Dictionary) -> void:
 			if args.has("creator-test"):
 				_creator_auto(m)
 		"opened":
+			story_has_voice = bool(m.get("voice", true))
+			_apply_setting("voice")
 			var th: Dictionary = m.get("theme", {})
 			if not args.has("theme") and not th.is_empty():
 				_apply_theme(ThemePack.load_pack(str(th.get("name", "")), th.get("overrides", {})))

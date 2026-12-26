@@ -1,9 +1,9 @@
 class_name GameLanguage
 extends RefCounted
-## The window's language: res://lang/<code>.json, {"name", "voice", "strings":
+## The window's language: res://lang/<code>.json, {"name", "strings":
 ## {English: translated}}. Godot translates every Label, Button and tooltip whose
-## whole text is a key by itself; texts built in code go through tr(). What the
-## story says is translated by the service (poc/language.py), not here.
+## whole text is a key by itself; texts built in code go through tr(). The story
+## itself is written in the language by the model (docs/languages.md).
 ## English needs no file.
 
 const DIR := "res://lang"
@@ -26,11 +26,6 @@ static func choices() -> Array:
 	for code in packs():
 		out.append([code, str(packs()[code].get("name", code))])
 	return out
-
-
-## Can the narrator speak it?
-static func has_voice(code: String) -> bool:
-	return not packs().has(code) or bool(packs()[code].get("voice", false))
 
 
 static func apply(code: String) -> void:

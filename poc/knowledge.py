@@ -31,6 +31,7 @@ Everything is stored on the graph's nodes, so it is saved with the session:
 """
 import re
 
+import agents
 from world_graph import PLAYER_ID
 
 RANK = {"player": 1, "character": 2, "common": 3}
@@ -63,7 +64,8 @@ def _alias_ok(form: str, kind: str) -> bool:
     story: keep a form if it has a capital letter (a name), or two words that
     aren't articles, or (things) one word of 4+ letters ("the ledger")."""
     words = re.findall(r"[\w'’-]+", form)
-    real = [w for w in words if w.lower() not in _ARTICLES]
+    small = _ARTICLES | set(agents.LANG.article_words + agents.LANG.stems("small") if agents.LANG else [])
+    real = [w for w in words if w.lower() not in small]
     if not real:
         return False
     if any(w[:1].isupper() for w in real):
@@ -93,8 +95,9 @@ def _forms(world, node_id: str) -> list:
         add(a)
     if t == "Character":
         # name parts: "Grimbold" for "Grimbold Ironfist" (capitalised in the text only)
+        titles = _TITLES | set(agents.LANG.stems("titles") if agents.LANG else [])
         for part in re.findall(r"[\w'’-]+", name):
-            if len(part) >= 3 and part[:1].isupper() and part.lower() not in _TITLES:
+            if len(part) >= 3 and part[:1].isupper() and part.lower() not in titles:
                 add(part, cs=True, real=True)
     return out
 
@@ -280,9 +283,10 @@ def display_name(world, node_id: str, view: str = "character") -> str:
         best = max(names, key=len)  # "Grimbold" < "the man in the black coat": the fuller name
         return best[:1].upper() + best[1:]
     if d["type"] == "Character":
-        descr = [a for a in d.get("aliases") or [] if a.lower().startswith(("the ", "a ", "an "))]
-        return (min(descr, key=len)[:1].upper() + min(descr, key=len)[1:]) if descr else "A stranger"
-    return {"Place": "A place", "Item": "A thing"}.get(d["type"], "Something")
+        descr = [a for a in d.get("aliases") or [] if a.lower().startswith(("the ", "a ", "an "))
+                 or (agents.LANG and a[:1].islower())]
+        return (min(descr, key=len)[:1].upper() + min(descr, key=len)[1:]) if descr else agents.say("A stranger")
+    return agents.say({"Place": "A place", "Item": "A thing"}.get(d["type"], "Something"))
 
 
 def speaker_label(world, speaker: str) -> tuple:
@@ -306,7 +310,7 @@ def redact(world, text: str, matcher=None, view: str = "character") -> str:
             ok = _heard(d, form, real, floor) or                 display_name(world, n, view).lower() == _clean_name(d.get("name", "")).lower()
             rep = text[s:e] if ok else display_name(world, n, view)
         else:
-            rep = {"Character": "someone", "Place": "a place", "Item": "something"}.get(d["type"], "something")
+            rep = agents.say({"Character": "someone", "Place": "a place", "Item": "something"}.get(d["type"], "something"))
         if rep != text[s:e] and (text[s:s + 1].islower() or (s > 0 and rep.startswith(("The ", "A ", "An ")))):
             rep = rep[:1].lower() + rep[1:]
         out.append(text[last:s])
@@ -383,7 +387,7 @@ def glossary(world, camp=None) -> list:
     me = g.node(PLAYER_ID)
     you = {"id": PLAYER_ID, "kind": "you", "name": world.player_name, "level": "common",
            "names": [], "text": me.get("summary", "") or _lead(camp, me.get("wiki", "")), "seen": []}
-    you["short"] = _short(you["text"]) or "You."
+    you["short"] = _short(you["text"]) or agents.say("You.")
     out.append(you)
     canon = ((camp.config.get("canon") if camp is not None else None) or {})
     for key in CANON_KEYS:
@@ -403,7 +407,7 @@ def glossary(world, camp=None) -> list:
                  "name": display_name(world, n, "character") if visible(d) else display_name(world, n, "player"),
                  "player_name": display_name(world, n, "player"), "level": d["known"],
                  "names": _other_names(world, n),
-                 "seen": [{**s, "text": redact(world, s["text"], m, "player" if s.get("level") == "player" else "character")}
+                 "seen": [{**s, "clock": agents.say(s.get("clock", "")), "text": redact(world, s["text"], m, "player" if s.get("level") == "player" else "character")}
                           for s in reversed(d.get("seen") or [])]}
             facts = []
             if d["known"] == "common":
@@ -437,6 +441,7 @@ def glossary(world, camp=None) -> list:
                 met = d.get("met_at") or {}
                 if met.get("place") and met["place"] in g.g and visible(g.node(met["place"])):
                     status.append(f"Seen at {display_name(world, met['place'])}.")
+            status = [agents.say(x) for x in status]
             e["status"] = status
             e["text"] = "\n\n".join(facts)
             first = e["seen"][-1]["text"] if e["seen"] else ""
@@ -480,8 +485,8 @@ def here_and_now(world) -> dict:
                if visible(g.node(i))]
     away = [{"entry": n.id, "name": display_name(world, n.id)} for n in world.party()
             if not world.is_present(n)]
-    return {"place": {"entry": here, "name": display_name(world, here) if here else "Unknown"},
-            "clock": world.clock_text(), "people": people, "strangers": strangers,
+    return {"place": {"entry": here, "name": display_name(world, here) if here else agents.say("Unknown")},
+            "clock": agents.say(world.clock_text()), "people": people, "strangers": strangers,
             "companions_away": away, "things": things, "carried": carried, "you": world.player_name}
 
 
@@ -493,10 +498,10 @@ def timeline(world, last: int = 200) -> list:
         d = g.node(e)
         if "text" not in d or not g.g.has_edge(PLAYER_ID, e, key="KNOWS"):
             continue
-        text = redact(world, d["text"], m)
-        day, _, part = str(d.get("clock", "")).rpartition(", ")
+        text = redact(world, agents.say(d["text"]), m)
+        day, _, part = agents.say(str(d.get("clock", ""))).rpartition(", ")
         pid = g.target(e, "AT_PLACE")
-        out.append({"id": e, "day": day or d.get("clock", ""), "part": part, "clock": d.get("clock", ""),
+        out.append({"id": e, "day": day or d.get("clock", ""), "part": part, "clock": agents.say(d.get("clock", "")),
                     "place": display_name(world, pid) if pid and visible(g.node(pid)) else "",
                     "place_entry": pid if pid and visible(g.node(pid)) else "",
                     "text": text, "links": links(world, text, matcher=m)})
@@ -524,7 +529,7 @@ def graph_view(world) -> dict:
         if a in keep and b in keep and a != b and k not in done:
             done.add(k)
             lv = "player" if "player" in (lv, level[a], level[b]) else "character"
-            edges.append({"from": a, "to": b, "rel": rel, "level": lv})
+            edges.append({"from": a, "to": b, "rel": agents.say(rel), "level": lv})
 
     here = g.target(PLAYER_ID, "AT")
     if here:

@@ -5,7 +5,8 @@ who is addressed, where the character goes and with whom, whether time passes,
 whether the scene ends, yes/no, and what the player made up (judge.py's
 question, asked here in the same call). Same model as the DM, own settings:
 short prompt, no story, temperature 0, a reply forced into a schema whose
-choices are the people and places that exist. The model reads; code decides.
+choices are the people and places that exist. The model reads; code decides
+(`checked`).
 """
 import json
 import urllib.error
@@ -21,13 +22,14 @@ SYSTEM = judge.SYSTEM.split("Examples:")[0].replace(
     "You label the parts of", "You read").rstrip() + """
 
 Then fill in the rest, only from what the MESSAGE says:
-- talks_to: the one person the character speaks to, asks, or turns to in this message; if several, the last one. Someone only talked ABOUT, ignored, or left alone is not it. Talking with no name given: the person in TALKING WITH. "nobody" if they address no one.
-- goes_to: the place the character leaves for in this message, the last one if several. "stays here" for moving about inside the same place, for looking toward somewhere, and for plans for later. "somewhere new" for a place not in the list.
-- goes_with: people from the list who go along because the message says so. stays_behind: people the message leaves behind or tells to wait here.
-- until: only if the character waits, sleeps, rests or travels until a time of day: that time. "no" otherwise, also when a time is only mentioned or spoken about. next_day: true if a night is slept through or the next day comes.
+- talks_to: the one person the character speaks to, asks, or turns or walks over to in this message; if several, the LAST one (thanking Anna, then going to Otto's table: Otto). Someone only talked ABOUT, ignored, or left alone is not it. Talking with no name given: the person in TALKING WITH. "nobody" if they address no one.
+- goes_to: the place the character leaves for NOW, the last one if several. "stays here" for moving about inside the same place (a table, the window, closer to someone), for looking toward somewhere, and for plans for later ("tomorrow I'll..."). "somewhere new" for a place not in PLACES.
+- goes_with: people who travel along because the message says so: "with Otto", "Otto and I", following Otto out. stays_behind: people who are told to wait here, or whom the character leaves behind or goes without. Giving someone something ("I leave Otto a coin") is neither.
+- until: only if the character themself waits, sleeps, rests, hides or travels until a time of day: that time ("until nightfall" is night). "no" otherwise, also when a time is only spoken about ("I'll be back by dawn").
+- next_day: true only if they sleep through the night or the next day comes.
 - looks: true if they look around, search or examine something.
 - risky: true if it could fail or someone could resist: force, threats, theft, stealth, persuading, bribing, lying, danger.
-- intent: "says yes" or "says no" only if the whole message is just that; "asks what happens next" if they hand the story back ("what now?", "continue"); "ends the scene" for a goodbye, settling up, going to bed; else "plays on".
+- intent: if the DM ASKED something, "says yes" when the message only agrees ("ok, do it") and "says no" when it only declines ("no, never mind"); a message that agrees AND does something more "plays on". "asks what happens next" if they hand the story back ("what now?", "continue"). "ends the scene" for a goodbye, a good night, settling up, going to bed. Else "plays on".
 
 Examples:
 PEOPLE HERE: Anna, Otto (the guard)
@@ -40,10 +42,15 @@ MESSAGE: Offer the guard a coin and he lets me pass.
 MESSAGE: Não respondo ao guarda. "O que o Otto quer?", pergunto baixinho, e fico aqui até anoitecer.
 {"parts":[{"quote":"Não respondo ao guarda","kind":"own"},{"quote":"\\"O que o Otto quer?\\", pergunto baixinho","kind":"speech"},{"quote":"fico aqui até anoitecer","kind":"own"}],"not_true":"","talks_to":"Anna","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"evening","next_day":false,"looks":false,"risky":false,"intent":"plays on"}
 MESSAGE: Uso la llave que le robé al alcalde. "Mi hermano es el rey", le digo a Anna.
-{"parts":[{"quote":"la llave que le robé al alcalde","kind":"gain"},{"quote":"\\"Mi hermano es el rey\\", le digo a Anna","kind":"speech"}],"not_true":"you do not have the mayor's key","talks_to":"Anna","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"no","next_day":false,"looks":false,"risky":true,"intent":"plays on"}"""
+{"parts":[{"quote":"la llave que le robé al alcalde","kind":"gain"},{"quote":"\\"Mi hermano es el rey\\", le digo a Anna","kind":"speech"}],"not_true":"you do not have the mayor's key","talks_to":"Anna","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"no","next_day":false,"looks":false,"risky":true,"intent":"plays on"}
+DM ASKED: Do you still want to do this? I go inside.
+MESSAGE: tá bom, vai
+{"parts":[{"quote":"tá bom, vai","kind":"own"}],"not_true":"","talks_to":"nobody","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"no","next_day":false,"looks":false,"risky":false,"intent":"says yes"}
+MESSAGE: Nos vemos amanhã, Otto. Vou dormir.
+{"parts":[{"quote":"Nos vemos amanhã, Otto","kind":"speech"},{"quote":"Vou dormir","kind":"own"}],"not_true":"","talks_to":"Otto","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"morning","next_day":true,"looks":false,"risky":false,"intent":"ends the scene"}"""
 
 
-def schema(people: list, places: list) -> dict:
+def schema(people: list, places: list, native: str = "") -> dict:
     some = {"type": "array", "maxItems": 4, "items": {"type": "string", "enum": people or [NOBODY]}}
     props = {**judge.SCHEMA["properties"],
              "talks_to": {"type": "string", "enum": [*people, NOBODY]},
@@ -55,30 +62,50 @@ def schema(people: list, places: list) -> dict:
     return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
-def read(world, player_input: str, chat=None) -> dict:
+def neutral() -> dict:
+    """When the model gave no usable answer twice: the line is simply played."""
+    return {"claim": None, "parts": [], "not_true": "", "talks_to": "", "goes_to": "", "goes_with": [],
+            "stays_behind": [], "until": "", "next_day": False, "looks": False, "risky": True, "intent": "plays on"}
+
+
+def checked(world, line: str, r: dict) -> dict:
+    """The model's reading, held to what code can verify."""
+    here = {n.name for n in world.present_npcs()}
+    own = any(p.get("kind") == "own" for p in r.get("parts") or [])
+    r["claim"] = judge.decide(line, r)
+    r["talks_to"] = "" if r["talks_to"] == NOBODY else r["talks_to"]
+    r["goes_to"] = "" if r["goes_to"] == STAYS else r["goes_to"]
+    r["until"] = "" if r["until"] == "no" or not own else r["until"]  # a time only spoken about doesn't pass
+    # "until dawn" is the next dawn: the clock knows which day that is
+    r["next_day"] = bool(r["next_day"]) and own and r["until"] in ("", "morning")
+    r["goes_with"] = [n for n in dict.fromkeys(r["goes_with"]) if n in here and n not in r["stays_behind"]]
+    r["stays_behind"] = [n for n in dict.fromkeys(r["stays_behind"]) if n in here]
+    return r
+
+
+def read(world, player_input: str, asked: str = "", language: str = "", chat=None) -> dict:
     """The reading, checked: {"claim", "parts", "talks_to", "goes_to", ...}
-    with "" for nobody and for staying. ValueError: no usable answer."""
+    with "" for nobody and for staying. asked: what the DM asked last turn, if
+    it waits for a yes or no. language: write not_true in it."""
     if chat is None:
         from agents import chat
-    here = [n.name for n in world.present_npcs()]
-    # someone whose whereabouts nobody knows may be called out for on arrival
-    unplaced = [n.name for n in world.npcs.values() if n.important and not n.location]
+    present = [n.name for n in world.present_npcs()]
+    others = [n for n in world.npcs.values() if n.important and n.name not in present][:20]
     places = [p for p in world.known_places() if p != world.location][-16:]
     active = world.npcs.get(world.active_npc)
     user = (judge.scene(world).replace("PLACES: ", f"YOU ARE AT: {world.location}\nPLACES: ", 1)
-            + (f"KNOWN, NOT SEEN HERE: {', '.join(unplaced)}\n" if unplaced else "")
+            + (f"NOT HERE: {', '.join(n.name for n in others)}\n" if others else "")
             + f"TALKING WITH: {active.name if active and world.is_present(active) else NOBODY}\n"
-            + f"MESSAGE: {player_input}")
-    try:
-        content, _ = chat([{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
-                          options=OPTIONS, json_format=schema(here + unplaced, places))
-        r = json.loads(content)
-        r["claim"] = judge.decide(player_input, r)
-    except (urllib.error.URLError, TimeoutError, ValueError, KeyError) as e:
-        raise ValueError(f"reader: {e}") from e
-    r["talks_to"] = "" if r["talks_to"] == NOBODY else r["talks_to"]
-    r["goes_to"] = "" if r["goes_to"] == STAYS else r["goes_to"]
-    r["until"] = "" if r["until"] == "no" else r["until"]
-    r["goes_with"] = [n for n in r["goes_with"] if n in here and n not in r["stays_behind"]]
-    r["stays_behind"] = [n for n in r["stays_behind"] if n in here]
-    return r
+            + (f"DM ASKED: {asked}\n" if asked else "") + f"MESSAGE: {player_input}")
+    system = SYSTEM.replace("one short lower-case English clause", f"one short {language} clause") if language else SYSTEM
+    error = None
+    for temperature in (0, 0.4):
+        try:
+            content, _ = chat([{"role": "system", "content": system}, {"role": "user", "content": user}],
+                              options={**OPTIONS, "temperature": temperature},
+                              json_format=schema(present + [n.name for n in others], places))
+            return checked(world, player_input, json.loads(content))
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError) as e:
+            error = e
+    print(f"[reader failed twice: {error}] -- the line is played as it is", flush=True)
+    return neutral()

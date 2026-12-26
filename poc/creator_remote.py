@@ -242,7 +242,7 @@ def translate_step(world_id: str, io: RemoteInterviewer, lang: str) -> bool:
     try:
         create_session.translate(world_id, lang, io, cancel=io.stopped)
     except wiki_translate.Cancelled:
-        io.say("Stopped the translation. What was already translated is kept, and the game does the rest as you play.")
+        io.say("Stopped the translation. What was already translated is kept, and the rest is done the first time someone plays it in that language.")
         return False
     return True
 

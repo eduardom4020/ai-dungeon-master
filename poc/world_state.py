@@ -88,7 +88,7 @@ class NPC:
     def name_tokens(self) -> set:
         """Lower-case name parts long enough to match safely ("Grimbold",
         "Ironfist"), used to spot the player naming this NPC."""
-        return {t for t in re.findall(r"[a-z]+", self.name.lower()) if len(t) >= 3}
+        return {t for t in re.findall(r"[^\W\d_]+", self.name.lower()) if len(t) >= 3}
 
     def __repr__(self):
         return f"NPC({self.id or 'unbound'} {self.name!r} @ {self.location!r})"
@@ -125,6 +125,8 @@ class WorldState:
         # After a refused claim: the rest of the player's line (their own action),
         # waiting for "yes" before it is played. "" = nothing pending.
         self.pending_action = pending_action
+        self.pending_reading = {}  # how that line was understood (understanding.ModelReading)
+        self.lang = ""  # the session's language (lang/<code>.json), "" = English
         self.quiet_turns = 0  # turns in a row where nothing new happened (the DM's pacing, Dec 8)
         for p in places or []:
             self.move_to(p)
@@ -238,7 +240,7 @@ class WorldState:
     def find_npc(self, name: str):
         """The known NPC this name refers to, matching on any shared name
         part ("Borgar" == "Borgar Ironvein"), or None."""
-        tokens = {t for t in re.findall(r"[a-z]+", name.lower()) if len(t) >= 3}
+        tokens = {t for t in re.findall(r"[^\W\d_]+", name.lower()) if len(t) >= 3}
         for npc in self.npcs.values():
             if tokens & npc.name_tokens():
                 return npc
@@ -453,6 +455,7 @@ class WorldState:
             "active_npc": self.active_npc,
             "recent_history": [list(t) for t in self.recent_history],
             "pending_action": self.pending_action,
+            **({"lang": self.lang, "pending_reading": self.pending_reading} if self.lang else {}),
             "quiet_turns": self.quiet_turns,
             # Conversation state per NPC; their world values are in the graph.
             "npcs": {name: {"id": n.id, "thread": n.thread, "known_facts": n.known_facts}
@@ -469,6 +472,7 @@ class WorldState:
                     pending_action=d.get("pending_action", ""), clock=d.get("clock"))
         world.graph = WorldGraph.from_dict(d["graph"])
         world.quiet_turns = int(d.get("quiet_turns", 0))
+        world.lang, world.pending_reading = d.get("lang", ""), d.get("pending_reading") or {}
         world.campaign = d.get("campaign", "")
         world.session = d.get("session", "")
         for name, data in d.get("npcs", {}).items():

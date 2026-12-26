@@ -33,7 +33,7 @@ func _build() -> void:
 		c.queue_free()
 	_section("Language")
 	_segmented("", "language", GameLanguage.choices(),
-			   "The story changes language the next time you start or continue a game. The voices speak English only, so other languages are played without them.")
+			   "The language of the window, and of the next new game you start. A game you continue stays in the language it began in.")
 	_section("Reading")
 	_slider("Text speed", "text_speed", 0.5, 3.0, 0.1, func(v): return "%.1f×" % v)
 	_slider("Text size", "text_scale", 0.8, 1.5, 0.05, func(v): return "%d%%" % roundi(v * 100))

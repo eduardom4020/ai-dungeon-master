@@ -7,6 +7,11 @@ mask, L2 normalisation), so the vectors match the old ones and the
 thresholds tuned on them (fast path, scene shift, claim sentences,
 retrieval cut-offs) still hold.
 
+Two models (docs/languages.md): sessions in English keep all-MiniLM-L6-v2 and
+its thresholds; every other language uses Granite Embedding 97M Multilingual R2
+(Apache 2.0), which also matches a line in one language to a page in another.
+`use()` switches; `limits()` are the thresholds tuned for the one in use.
+
 The model folder holds onnx/model.onnx + tokenizer.json, as published at
 huggingface.co/sentence-transformers/<model>. It is looked up in
 $ADM_MODELS_DIR/embed/<model>, then <repo>/models/embed/<model>.
@@ -16,25 +21,45 @@ from pathlib import Path
 
 import numpy as np
 
-MODEL_NAME = os.environ.get("ADM_EMBED_MODEL", "all-MiniLM-L6-v2")
+ENGLISH = os.environ.get("ADM_EMBED_MODEL", "all-MiniLM-L6-v2")
+MULTILINGUAL = os.environ.get("ADM_EMBED_MODEL_MULTI", "granite-embedding-97m-multilingual-r2")
+MODEL_NAME = ENGLISH  # the one in use
+FILES = ("model.onnx", "model_quint8_avx2.onnx")  # whichever is there, the full one first
+CLS = {"granite-embedding-97m-multilingual-r2"}  # pooled by the first token, not the mean
 MAX_TOKENS = 256
+
+
+class limits:
+    """Cosine similarities (and distances) that mean something, per model."""
+
+    def __init__(self):
+        multi = MODEL_NAME in CLS
+        self.claim_sentence = 0.62 if multi else 0.40  # a sentence that repeats a refused claim
+        self.page = 0.60 if multi else 0.85            # farthest useful wiki section (distance)
+        self.log_line = 0.55 if multi else 0.80        # ... and line of the session's log
+
+
+def use(name: str):
+    global MODEL_NAME
+    MODEL_NAME = name
+
+
 _REPO = Path(__file__).resolve().parent.parent
-_session = _tokenizer = None
+_loaded = {}  # name -> (session, tokenizer)
 
 
 def model_dir() -> Path:
     roots = [os.environ.get("ADM_MODELS_DIR", ""), str(_REPO / "models")]
     for root in filter(None, roots):
         d = Path(root) / "embed" / MODEL_NAME
-        if (d / "onnx" / "model.onnx").exists():
+        if any((d / "onnx" / f).exists() for f in FILES):
             return d
     raise FileNotFoundError(f"embedding model {MODEL_NAME} not found; set ADM_MODELS_DIR "
                             f"(looked in {', '.join(filter(None, roots))})")
 
 
 def _load():
-    global _session, _tokenizer
-    if _session is None:
+    if MODEL_NAME not in _loaded:
         import onnxruntime as ort
         from tokenizers import Tokenizer
         d = model_dir()
@@ -48,9 +73,9 @@ def _load():
         # voice's first words came 1.3-2.0 s late instead of ~0.8 s
         # (foundation test, 3 Dec 2026).
         opts.intra_op_num_threads = int(os.environ.get("ADM_EMBED_THREADS", "2"))
-        _session = ort.InferenceSession(str(d / "onnx" / "model.onnx"), opts, providers=["CPUExecutionProvider"])
-        _tokenizer = tok
-    return _session, _tokenizer
+        model = next(d / "onnx" / f for f in FILES if (d / "onnx" / f).exists())
+        _loaded[MODEL_NAME] = (ort.InferenceSession(str(model), opts, providers=["CPUExecutionProvider"]), tok)
+    return _loaded[MODEL_NAME]
 
 
 def encode(texts, batch_size: int = 32) -> np.ndarray:
@@ -69,7 +94,12 @@ def encode(texts, batch_size: int = 32) -> np.ndarray:
             feed["token_type_ids"] = np.zeros_like(ids)
         hidden = sess.run(None, feed)[0]  # (batch, tokens, dim)
         m = mask[..., None].astype(np.float32)
-        pooled = (hidden * m).sum(1) / np.clip(m.sum(1), 1e-9, None)
+        if hidden.ndim == 2:  # already pooled
+            pooled = hidden
+        elif MODEL_NAME in CLS:
+            pooled = hidden[np.arange(len(ids)), mask.argmax(1)]  # the first real token
+        else:
+            pooled = (hidden * m).sum(1) / np.clip(m.sum(1), 1e-9, None)
         out.append(pooled / np.clip(np.linalg.norm(pooled, axis=1, keepdims=True), 1e-12, None))
     if not out:
         return np.zeros((0, 384), dtype=np.float32)

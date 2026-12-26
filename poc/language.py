@@ -1,31 +1,21 @@
-"""Playing in another language (docs/multilingual-plan.md).
+"""The languages the game is played in (docs/languages.md).
 
-The game thinks in English: its prompts, the Referee, every regular
-expression in agents.py and the English-only embedding model. Given
-Portuguese lines directly, 8 of 10 of its decisions came out wrong (who is
-addressed, whether time passed, whether Kael moved, even "sim" as a yes). So
-the engine, the saved world and its history stay English, and this module
-translates at the edge:
+Nothing is translated while you play: the model reads the player's line and
+writes the story in the session's own language (agents.LANG). This module holds
+what a language needs besides the model:
 
-    player's line --to_engine()--> English engine --localize(msg)--> window
+- the **pack**, lang/<code>.json: its name, a style rule for the writing, the
+  voice, the fixed lines the CODE writes (the timeline, the panels, the DM's
+  set answers) and word lists for effects. A new language is this file and
+  game/lang/<code>.json for the window; lang_pack.py drafts both.
+- `say()`: a fixed line in the session's language. Never a model call.
+- `Translator`: the one-time translation of a world when it is first used in a
+  language (wiki_translate.py), names first. Given names are never translated.
 
-    tr = Translator(pack("pt-BR"), world_dir=..., path=<session>/language-pt-BR.json)
-    tr.to_engine("Pergunto ao Grimbold...")   -> "I ask Grimbold..."
-    tr.localize({"type": "sentence", ...})    -> the same message, in Portuguese
-
-A language is one file, lang/<code>.json (the "pack"): its name, a style
-rule, the game's fixed strings, and patterns for the lines the code builds.
-Those never reach the model. Everything else is translated by the game's own
-local model, once: results are kept with the session. Names come from the
-world's names.json, made in the build step (wiki_translate.py), so a tavern
-has the same name in the glossary, the narration and the player's lines.
-
-Models propose, code commits: a reply that is empty, still English, far too
-long or missing lines is asked for once more, then the English is shown.
+English needs no pack: every function here leaves its text alone without one.
 """
 import json
 import re
-import threading
 from pathlib import Path
 
 LANG_DIR = Path(__file__).resolve().parent / "lang"
@@ -42,23 +32,85 @@ _ENGLISH_WORDS = {"the", "and", "with", "is", "are", "you", "your", "his", "of",
 
 # ---- packs ------------------------------------------------------------------
 class Pack:
+    """lang/<code>.json. Only code, name and english_name are required: with no
+    more than that the story is in the language, and the code's own lines and
+    effects stay in English or neutral."""
+
     def __init__(self, data: dict):
         self.code, self.name = data["code"], data["name"]
         self.english_name = data["english_name"]
         self.style = data.get("style", "")
-        self.preparing = data.get("preparing", "Translating this world's names...")
-        self.voice = bool(data.get("voice", False))  # can the narrator speak it?
-        self.clock, self.date = data["clock"], data["date"]
-        self.yes, self.no = set(data["yes"]), set(data["no"])
-        self.articles = re.compile(r"^(?:%s)\s+" % "|".join(data["articles"]), re.I) if data.get("articles") else None
-        self.examples = data.get("examples", [])  # [[the player's line, its English]]
+        self.preparing = data.get("preparing", "Preparing this world in your language (only the first time)...")
+        self.voice = data.get("voice") or {}  # {"engine": "supertonic", "lang": "pt", "narrator", "he", "she"}
+        self.clock, self.date = data.get("clock", "{day} {month} {year}, {part}"), data.get("date", "{day} {month} {year}")
+        self.yes, self.no = set(data.get("yes", [])), set(data.get("no", []))
+        self.article_words = [a.lower() for a in data.get("articles", [])]
+        self.articles = re.compile(r"^(?:%s)\s+" % "|".join(self.article_words), re.I) if self.article_words else None
         # everyday trades and places: {"blacksmith": ["ferreiro", "ferreira"]} (he, she) or one form
         self.terms = {k: v if isinstance(v, list) else [v, v] for k, v in data.get("terms", {}).items()}
         self.name_examples = data.get("name_examples", [])  # [[an English name, its translation]]
-        self.fixed = {_key(k): v for k, v in data["fixed"].items()}
-        # [[regex on the English line, template]]: {1} is a group as a name,
-        # {1:t} a group translated as text, {1:c} a clock
-        self.patterns = [(re.compile(rx, re.S), tpl) for rx, tpl in data["patterns"]]
+        self.fixed = {_key(k): v for k, v in data.get("fixed", {}).items()}
+        # [[regex on the English line, template]]: {1} is a group as it is (names
+        # and quoted words are already in the language), {1:t} a fixed text, {1:c} a clock
+        self.patterns = [(re.compile(rx, re.S), tpl) for rx, tpl in data.get("patterns", [])]
+        # word stems for the effects: {"whisper": [...], "shout", "emotions": {"fear": [...]}, ...}
+        self.words = data.get("words", {})
+
+    def stems(self, *path) -> list:
+        w = self.words
+        for p in path:
+            w = w.get(p, {}) if isinstance(w, dict) else {}
+        return [str(x).lower() for x in w] if isinstance(w, list) else []
+
+    def yes_or_no(self, line: str) -> str:
+        """"yes"/"no" when a short answer is made only of such words, else ""."""
+        words = set(re.findall(r"[^\W\d_]+", line.lower()))
+        if not words or len(words) > 5:
+            return ""
+        return "yes" if words <= self.yes else "no" if words <= self.no else ""
+
+    def quotes(self, line: str) -> str:
+        """Speech marked with a dash, in quotes. "— pergunta ela." after a
+        question is the narrator's, not speech."""
+        rest = re.sub(r"^\s*[—–]\s*", "", line)
+        first = re.match(r"[^\W\d_]+", rest)
+        if rest != line and first and first.group(0).lower() in self.stems("speech_verbs"):
+            return rest
+        return dash_to_quotes(line)
+
+    def say(self, text: str) -> str:
+        """A line the code wrote in English, in this language. One the pack
+        doesn't have stays as it is: what a character said, or a name."""
+        k = _key(text)
+        if not k:
+            return text
+        if k in self.fixed:
+            return self.fixed[k]
+        if "\n" in str(text):
+            return "\n".join(self.say(x) for x in str(text).split("\n"))
+        when = self.when(k)
+        if when is not None:
+            return when
+        for rx, tpl in self.patterns:
+            m = rx.match(k)
+            if m:
+                def slot(s):
+                    g, kind = m.group(int(s.group(1))), s.group(2)
+                    if kind == "c":
+                        return self.when(g) or g
+                    if kind == "t":
+                        return self.say(g)
+                    return g.replace(" and ", f" {self.fixed.get('and', 'and')} ")
+                return re.sub(r"\{(\d)(?::(\w))?\}", slot, tpl)
+        return text
+
+    def when(self, text: str):
+        """"Year 200, 14th of Frostmonth, evening", or just the date."""
+        for rx, tpl in ((_CLOCK, self.clock), (_DAY, self.date)):
+            m = rx.match(_key(text))
+            if m:
+                return tpl.format(**{k: self.fixed.get(_key(v), v) for k, v in m.groupdict().items()})
+        return None
 
 
 def pack(code: str):
@@ -141,7 +193,7 @@ def translate_call(system: str, user: str, max_tokens: int = 400, temperature: f
 
 # ---- prompts --------------------------------------------------------------------
 def out_system(p: Pack) -> str:
-    return (f"You translate a tabletop roleplaying game from English into {p.english_name}. {p.style}\n"
+    return (f"You translate the texts of a tabletop roleplaying game's world into {p.english_name}. {p.style}\n"
             "- Translate what each line means; add nothing, leave nothing out, never answer or continue it.\n"
             "- Keep the tense, the punctuation and any double quotes.\n"
             "- NAMES gives the fixed translation of this world's names: use it, with the articles and "
@@ -149,21 +201,6 @@ def out_system(p: Pack) -> str:
             "it is; only a title or trade with it is translated (\"Captain\", \"the Innkeeper\").\n"
             "- The input is numbered lines, \"1| ...\". Reply with the same numbers, one translated line "
             "each, and nothing else.")
-
-
-def in_system(p: Pack) -> str:
-    return (f"You translate a player's message in a tabletop roleplaying game from {p.english_name} into "
-            "plain English.\n"
-            "- The player says what their character does or says: a verb with no subject in the first person "
-            "is \"I ...\". Weather and events have no \"I\": they are \"It ...\" or \"There ...\". Keep the person, "
-            "the tense, questions and commands as they are.\n"
-            "- Translate exactly what is written, even if it is impossible or strange. Add nothing, soften "
-            "nothing, never answer it.\n"
-            "- Spoken words stay in double quotes. A line that opens with a dash is spoken words: put them in "
-            "double quotes.\n"
-            "- NAMES gives this world's names in English: use them exactly. Other names stay as written; only a title or trade with a name becomes English.\n"
-            "- Reply with the English translation only."
-            + "".join(f"\n{p.name}: {a}\nEnglish: {b}" for a, b in p.examples))
 
 
 _DASH_SPEECH = re.compile(r"^\s*[—–-]\s*(?P<said>[^—–]+?)\s*(?:[—–]\s*(?P<rest>.+))?$", re.S)
@@ -198,69 +235,23 @@ Return ONLY JSON: an object with each number as a key and "name" or "word" as it
 
 
 class Translator:
-    """One language, one session. Thread-safe: the player's line and the
-    window's messages are translated on different threads."""
+    """Translates a world, once (wiki_translate.py)."""
 
-    def __init__(self, p: Pack, world_dir=None, path=None, ask=None):
-        self.pack, self.path = p, Path(path) if path else None
+    def __init__(self, p: Pack, world_dir=None, ask=None):
+        self.pack = p
         self.ask = ask or translate_call
-        self.lock = threading.RLock()
-        self.names, self.strings = {}, {}      # {name key: {"en", "to", "g"}}, {English: translation}
-        self.own = {"names": {}, "strings": {}, "said": {}, "about": ""}  # this session's, saved
-        self.back = {}                         # offered translations (suggestions) -> their English
-        self.recent = []                       # the last translated sentences, for agreement
-        self.shown = {}                        # msg id -> [(English, translation)], for late links
-        self.want, self.want_names = {}, {}    # what the panels need and nobody translated yet
-        self.failed = set()                    # shown in English after two tries; not asked again
+        self.names, self.strings = {}, {}      # {name key: {"en", "to", "g"}}, {source line: translation}
+        self.recent = []                       # the last translated lines, for agreement
+        self.failed = set()                    # kept as they were after two tries
         self.calls = self.fallbacks = 0
         self.people, self.coined = set(), set()  # words that are never translated (own_words)
         if world_dir:
-            d = Path(world_dir) / "lang" / p.code
-            self.names.update(_read(d / "names.json"))
-            self.strings.update(_read(d / "strings.json"))
-        if self.path:
-            self.own.update(_read(self.path))
-            self.names.update(self.own["names"])
-            self.strings.update(self.own["strings"])
+            self.names.update(_read(Path(world_dir) / "lang" / p.code / "names.json"))
         self.coined |= {e["en"].lower() for e in self.names.values()
                         if e["en"] == e["to"] and e["en"][:1].isupper() and " " not in e["en"]}
 
-    # ---- what is kept
-    def save(self):
-        if self.path:
-            with self.lock:
-                text = json.dumps(self.own, ensure_ascii=False, indent=1)
-            tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(text, encoding="utf-8")
-            tmp.replace(self.path)
-
-    def _keep(self, source: str, out: str):
-        with self.lock:
-            self.strings[_key(source)] = self.own["strings"][_key(source)] = out
-
-    def add_name(self, en: str, to: str, g: str = "", keep: bool = True):
-        entry = {"en": _ARTICLE.sub("", _key(en).split(" -- ", 1)[-1]), "to": to, "g": g}
-        with self.lock:
-            self.names[name_key(en)] = entry
-            if keep:
-                self.own["names"][name_key(en)] = entry
-
-    def know_people(self, names: list):
-        """Characters met in play, in no wiki: a name that is all their own
-        stays as it is ("Borgar Ironvein" became "Borgar Ferrobrasa"). One with
-        a title is left for fill() to translate."""
-        for n in names:
-            own = person_words(n) if not _ARTICLE.match(n) else []
-            with self.lock:
-                self.people |= {w.lower() for w in own}
-            if own and len(own) == len(_words(n)) and name_key(n) not in self.names and n[:1].isupper():
-                self.add_name(n, _key(n))
-
-    def said(self, english: str, original: str):
-        """The player's own words for a line the engine keeps in English."""
-        if english and original:
-            with self.lock:
-                self.own["said"][_key(english)] = original.strip()
+    def add_name(self, en: str, to: str, g: str = ""):
+        self.names[name_key(en)] = {"en": _ARTICLE.sub("", _key(en).split(" -- ", 1)[-1]), "to": to, "g": g}
 
     # ---- names
     def name(self, en: str):
@@ -278,8 +269,8 @@ class Translator:
         that was already found is left out). Everyday words people use as names
         ("the smith", "the inn") aren't here: a sentence reads better when the
         model picks its own word. They only serve labels and links."""
-        with self.lock:
-            entries = sorted((e for e in self.names.values() if " " in e["en"] or not e["en"].islower()), key=lambda e: -len(e["to" if translated else "en"]))
+        entries = sorted((e for e in self.names.values() if " " in e["en"] or not e["en"].islower()),
+                         key=lambda e: -len(e["to" if translated else "en"]))
         out, rest = [], text
         for e in entries:
             form = e["to" if translated else "en"]
@@ -311,55 +302,17 @@ class Translator:
                     out = out[:m[0]] + e["to"] + out[m[1]:]
         return out
 
-    # ---- without the model
     def known(self, text: str):
         """The translation, if no model call is needed; else None."""
         k = _key(text)
         if not k or not re.search(r"[^\W\d_]", k):
             return text
-        for table in (self.own["said"], self.strings, self.pack.fixed):
-            if k in table:
-                return table[k]
-        t = self.when(k)
-        if t is not None:
-            return t
-        for rx, tpl in self.pack.patterns:
-            m = rx.match(k)
-            if m:
-                filled = self._fill(tpl, m)
-                if filled is not None:
-                    return filled
-        return k if k in self.failed else None
+        if k in self.strings:
+            return self.strings[k]
+        said = self.pack.say(k)
+        return said if said != k or k in self.failed else None
 
-    def _fill(self, tpl: str, m) -> str:
-        missing = []
-
-        def slot(s):
-            g, kind = m.group(int(s.group(1))), s.group(2)
-            if kind == "c":
-                return self.when(g) or g
-            if kind == "t":
-                t = self.known(g)
-                if t is None:
-                    missing.append(g)
-                    self.want.setdefault(_key(g), "")
-                return t or g
-            parts = re.split(r"(, | and )", g)  # "Kael and Borin"
-            joined = {" and ": self.pack.fixed.get("and", "and")}
-            return "".join(f" {joined[x]} " if x in joined else x if x == ", " else (self.name(x) or x) for x in parts)
-        out = re.sub(r"\{(\d)(?::(\w))?\}", slot, tpl)
-        return None if missing else out
-
-    def when(self, text: str):
-        """"Year 200, 14th of Frostmonth, evening", or just the date."""
-        term = lambda w: self.pack.fixed.get(_key(w)) or (self.names.get(name_key(w)) or {}).get("to") or w
-        for rx, tpl in ((_CLOCK, self.pack.clock), (_DAY, self.pack.date)):
-            m = rx.match(_key(text))
-            if m:
-                return tpl.format(**{k: v if k == "day" else term(v) for k, v in m.groupdict().items()})
-        return None
-
-    # ---- English -> the player's language
+    # ---- lines
     def prime(self, items: list):
         """Translate these (text, speaker) now, a few per call, in order."""
         todo, seen = [], set()
@@ -387,12 +340,12 @@ class Translator:
                 t = self._ask_lines([(line, speaker)], 0.4).get(1, "")
             if acceptable(line, t):
                 t = self._fix_names(line, t)
-                self._keep(line, t)
+                self.strings[_key(line)] = t
                 self.recent = (self.recent + [t])[-CONTEXT_LINES:]
             else:
                 self.fallbacks += 1
                 self.failed.add(line)
-                print(f"[language] kept in English: {line[:80]!r}", flush=True)
+                print(f"[language] not translated: {line[:80]!r}", flush=True)
 
     def _ask_lines(self, items: list, temperature: float) -> dict:
         lines = [t for t, _ in items]
@@ -402,8 +355,6 @@ class Translator:
                 g = (self.names.get(name_key(sp)) or {}).get("g", "")
                 who.append(f"Line {i + 1} is said by {sp}" + (f" ({g})." if g else "."))
         user = self._names_block(self.names_in("\n".join(lines)))
-        if self.own["about"]:
-            user += f"THE PLAYER'S CHARACTER (\"you\"; agree with their gender): {self.own['about']}\n\n"
         if self.recent:
             user += "JUST BEFORE (already translated, only for agreement):\n" + "\n".join(self.recent) + "\n\n"
         if who:
@@ -421,188 +372,7 @@ class Translator:
             found = {1: _tidy(reply, lines[0])} if "\n" not in reply.strip() else {}
         return found
 
-    # ---- the player's language -> English
-    def to_engine(self, text: str) -> str:
-        text = str(text).strip()
-        m = re.match(r"(?i)/dm\s*:?\s*", text)
-        prefix, body = ("/dm ", text[m.end():]) if m else ("", text)
-        if not re.search(r"\w", body):
-            return text
-        words = set(re.findall(r"[^\W\d_]+", body.lower()))
-        if not prefix and words and len(words) <= 5:
-            if words <= self.pack.yes:
-                return "yes"
-            if words <= self.pack.no:
-                return "no"
-        if _key(body) in self.back:
-            return prefix + self.back[_key(body)]
-        body = dash_to_quotes(body)
-        user = self._names_block(self.names_in(body, translated=True), reverse=True) + "MESSAGE:\n" + body
-        out = ""
-        for temperature in (0.0, 0.4):
-            try:
-                self.calls += 1
-                reply = _tidy(self.ask(in_system(self.pack), user, max_tokens=60 + len(body), temperature=temperature), body)
-            except Exception as e:  # noqa: BLE001
-                print(f"[language failed: {type(e).__name__}: {e}]", flush=True)
-                continue
-            if acceptable(body, reply, to_english=True):
-                out = reply
-                break
-        if not out:  # the Referee can read it as it is; better than losing the move
-            self.fallbacks += 1
-            return text
-        for e in self.names_in(body, translated=True):
-            if e["en"].lower() != e["to"].lower() and not _find(out, e["en"]):
-                hit = _find(out, e["to"])
-                if hit:
-                    out = out[:hit[0]] + e["en"] + out[hit[1]:]
-        self.said(out, body)
-        return prefix + out
-
-    # ---- the service's messages (service.py, "Service -> client")
-    def localize(self, msg: dict) -> dict:
-        fn = getattr(self, "_msg_" + str(msg.get("type", "")), None)
-        return fn(json.loads(json.dumps(msg))) if fn else msg
-
-    def _msg_sentence(self, m):
-        en, m["text"] = m["text"], self.text(m["text"], m.get("speaker", ""))
-        self.shown.setdefault(m["msg"], []).append((en, m["text"]))
-        for old in sorted(self.shown)[:-12]:
-            del self.shown[old]
-        m["links"] = self.links(en, m["text"], m.get("links") or [])
-        if m.get("speaker") not in ("DM", None):
-            m["label"] = self._label(m.get("label") or m["speaker"])
-        return m
-
-    def _msg_links(self, m):
-        pairs = self.shown.get(m["msg"], [])
-        m["links"] = self.links(*pairs[m["index"]], m["links"]) if m["index"] < len(pairs) else []
-        return m
-
-    def _msg_note(self, m):
-        m["text"] = self.text(m["text"])
-        return m
-
-    _msg_topup = _msg_note
-
-    def _msg_setup(self, m):
-        m["tone"] = self.text(m.get("tone", ""))
-        m["place"], m["clock"] = self._label(m.get("place", "")), self._now(m.get("clock", ""))
-        return m
-
-    def _msg_opened(self, m):
-        hist = m.get("history", [])
-        self.prime([(x["text"], "") for x in hist if x["role"] == "player" and not x["text"].startswith("/dm ")]
-                   + [(s["text"], x["speaker"]) for x in hist if x["role"] == "message" for s in x["sentences"]])
-        for x in hist:
-            if x["role"] == "player":
-                pre, body = ("/dm ", x["text"][4:]) if x["text"].startswith("/dm ") else ("", x["text"])
-                x["text"] = pre + self.text(body)
-                continue
-            for s in x["sentences"]:
-                en, s["text"] = s["text"], self._now(s["text"])
-                s["links"] = self.links(en, s["text"], s.get("links") or [])
-            if x["speaker"] != "DM":
-                x["label"] = self._label(x.get("label") or x["speaker"])
-        m["state"] = self._state(m.get("state") or {})
-        return m
-
-    def _msg_turn_done(self, m):
-        m["state"] = self._state(m.get("state") or {})
-        return m
-
-    def _msg_suggestions(self, m):
-        self.prime([(a["text"], "") for a in m["actions"]] + [(a["label"], "") for a in m["actions"]])
-        for a in m["actions"]:
-            en, a["text"], a["label"] = a["text"], self._now(a["text"]), self._now(a["label"])
-            self.back[_key(a["text"])] = en  # clicked and sent as it is: no need to translate it back
-            self.said(en, a["text"])
-        return m
-
-    def _msg_knowledge(self, m):
-        """The panels, from what is already translated. The rest is left out
-        (text) or in English (names) and noted: fill() translates it while the
-        player reads, and the service sends the panels again."""
-        here = m["here"]
-        here["clock"] = self._panel(here["clock"])
-        for x in [here["place"], *here["people"], *here["companions_away"], *here["things"], *here["carried"]]:
-            x["name"] = self._label(x["name"])
-        here["you"] = self._label(here["you"], person=True)
-        for e in m["glossary"]:
-            for k in ("name", "player_name"):
-                if k in e:
-                    e[k] = self._label(e[k], person=e["kind"] in ("person", "you"))
-            e["names"] = [self._label(n) for n in e["names"]]
-            e["text"] = "\n\n".join(filter(None, (self._panel(t) for t in e["text"].split("\n\n"))))
-            for s in e["seen"]:
-                s["text"], s["clock"], s["place"] = self._panel(s["text"]), self._panel(s["clock"]), self._label(s["place"])
-            e["seen"] = [s for s in e["seen"] if s["text"]]
-            if "status" in e:
-                e["status"] = [self._panel(s) for s in e["status"]]
-            e["short"] = _short(" ".join(e.get("status") or []) or e["text"] or (e["seen"][-1]["text"] if e["seen"] else "")
-                                or (self._panel("You.") if e["kind"] == "you" else ""))
-        lines = []
-        for t in m["timeline"]:
-            en, t["text"] = t["text"], self._panel(t["text"])
-            t["links"] = self.links(en, t["text"], t["links"])
-            t["day"], t["part"], t["clock"] = self._panel(t["day"]), self._panel(t["part"]), self._panel(t["clock"])
-            t["place"] = self._label(t["place"])
-            if t["text"]:
-                lines.append(t)
-        m["timeline"] = lines
-        for n in m["graph"]["nodes"]:
-            n["name"] = self._label(n["name"], person=n["kind"] in ("person", "you"))
-        for x in m["graph"]["edges"]:
-            x["rel"] = self._now(x["rel"])
-        m["labels"] = {k: self._label(v, person=True) for k, v in (m.get("labels") or {}).items()}
-        return m
-
-    def _state(self, s: dict) -> dict:
-        return {**s, "location": self._label(s.get("location", "")), "clock": self._now(s.get("clock", "")),
-                "player": self._label(s.get("player", ""), person=True)}
-
-    def _label(self, en: str, person: bool = False) -> str:
-        if not en:
-            return en
-        t = self.name(en)
-        if t is None:
-            t = self.strings.get(_key(en))
-        # A person's own name stays; a title with it, a description or a thing doesn't.
-        described = bool(_ARTICLE.match(en))
-        if t is None and not (person and not described and len(person_words(en)) == len(_words(en))):
-            self.want_names.setdefault(en, "" if not person else "a character" if described else "a person's name")
-        return t if t is not None else en
-
-    def _panel(self, en: str) -> str:
-        if not en:
-            return en
-        t = self.known(en)
-        if t is None and not any(rx.match(_key(en)) for rx, _ in self.pack.patterns):
-            self.want.setdefault(_key(en), "")  # (a pattern asked for the part it lacks)
-        return t or ""
-
-    def fill(self) -> bool:
-        """One small call for what the panels still miss (the newest first).
-        True if there was something to do; call again for the rest."""
-        with self.lock:
-            names = [(n, k) for n, k in self.want_names.items() if self.name(n) is None][-12:]
-            texts = [t for t in self.want if self.known(t) is None][-BATCH:]
-            for n, _ in names:
-                self.want_names.pop(n, None)
-            for t in texts:
-                self.want.pop(t, None)
-            if not texts:
-                self.want.clear()
-        if names:
-            self.learn_names([(n, k, "") for n, k in names])
-        elif texts:
-            keep, self.recent = self.recent, []  # not part of the story's flow
-            self._batch([(t, "") for t in texts])
-            self.recent = keep
-        return bool(names or texts)
-
-    def learn_names(self, items: list, keep: bool = True, check: bool = False) -> dict:
+    def learn_names(self, items: list, check: bool = False) -> dict:
         """[(English name, what it is, "he"/"she"/"")] -> {name: translation}.
         A person's own name never changes, whatever the model says. check (the
         build step): each one is translated back to English by a call that
@@ -641,7 +411,7 @@ class Translator:
         for n, kind, g in items:
             if n in doubts:
                 out[n] = doubts[n][1]
-            self.add_name(n, out[n], g, keep=keep)
+            self.add_name(n, out[n], g)
             if n in doubts:
                 self.names[name_key(n)]["check"] = doubts[n][2]
         return out
@@ -725,23 +495,6 @@ class Translator:
                 to = to.lower()
             out[n] = to
         return out
-
-    # ---- glossary links
-    def links(self, en: str, out: str, links: list) -> list:
-        """The same links on the translated text: each where its name's
-        translation is. One that isn't there is dropped, never misplaced."""
-        found, used = [], []
-        for lk in links:
-            form = en[lk["start"]:lk["end"]]
-            e = self.names.get(name_key(form))
-            for cand in filter(None, (e and e["to"], _ARTICLE.sub("", form))):
-                at = _find(out, cand, used)
-                if at:
-                    used.append(at)
-                    found.append({**lk, "start": at[0], "end": at[1]})
-                    break
-        return sorted(found, key=lambda x: x["start"])
-
 
 def _numbered(n: int, choices: list = None) -> dict:
     """The JSON schema {"1": "...", ..., "n": "..."}: one short string each. (Asked

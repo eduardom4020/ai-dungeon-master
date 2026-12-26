@@ -1,13 +1,12 @@
-"""Playing in another language (language.py, wiki_translate.py) and its
-service side, with a scripted translator instead of the model: no model is
-needed.
+"""The languages (language.py, wiki_translate.py) and a game played in one, with
+a stand-in for the model: no llama-server needed.
 
     python poc/evals/probe_language.py
 
-The fake translator marks what it is given ("¤pt¤ the text") and leaves the
-names to the code, so what is tested is everything around the model: what
-never reaches it, names, links, order, fallbacks, what is kept, and that the
-engine and the saved game stay in English.
+Tested here is everything around the model: a world's one-time translation
+(names, links, secrets, canon), the code's own lines, what each answer of the
+reader does to the game, and that English is left exactly alone. How well the
+model reads and writes: reader_bench.py, native_play.py.
 """
 import json
 import os
@@ -27,7 +26,10 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 import campaign  # noqa: E402
 import language  # noqa: E402
+import agents  # noqa: E402
+import reader  # noqa: E402
 import service  # noqa: E402
+import understanding  # noqa: E402
 import wiki_translate  # noqa: E402
 from world_state import WorldState  # noqa: E402
 
@@ -61,8 +63,8 @@ def fake(system, user, max_tokens=0, temperature=0.0, json_format=False):
     if system.startswith("You translate the names"):
         rows = re.findall(r"(?m)^(\d+)\. (.*?)(?: \[.*\])?$", user)
         return json.dumps({n: "a " + NAMES[t] if t in NAMES else t for n, t in rows})
-    if system.startswith("You translate a player"):
-        return mode["in"].get(user.split("MESSAGE:\n")[1], "")
+    if system.startswith("A game plays a sound"):
+        return "{}"
     if system.startswith("You translate a page"):
         text = user.split("TEXT:\n")[1]
         if mode["drop_link"]:
@@ -90,62 +92,37 @@ for rx, tpl in p.patterns:
     if max(need or {0}) > have:
         check(f"pattern {rx.pattern}", False)
 
-print("== without the model")
-tr = language.Translator(p, path=TMP / "language.json", ask=fake)
-tr.learn_names([("Ashwick -- the Red Griffin tavern", "a place", ""), ("the old mill", "a place", ""),
-                ("the man in the black coat", "how people call a character", "he"), ("Frostmonth", "a month", ""),
-                ("Year 200", "a year", ""), ("Captain Mira Hale", "a person's name", "she"), ("Mira Winter", "a person's name", "she")])
-check("the article is dropped", tr.names["old mill"]["to"], "velho moinho")
-check("a label, with its town", tr.name("Ashwick -- the Red Griffin tavern"), "Ashwick -- Taberna do Grifo Vermelho")
-check("a clock", tr.known("Year 200, 14th of Frostmonth, late night"), "Ano 200, 14 de Mês da Geada, madrugada")
-check("last seen", tr.known("Last seen at the old mill, Year 200, 2nd of Frostmonth, dawn."),
+print("== the code's own lines")
+say = p.say
+check("a clock", say("Year 200, 14th of Frostmonth, late night"), "Year 200, 14 de Frostmonth, madrugada")
+check("last seen", say("Last seen at Velho moinho, Ano 200, 2nd of Mês da Geada, dawn."),
       "Último lugar onde foi visto: Velho moinho (Ano 200, 2 de Mês da Geada, amanhecer).")
-check("two names", tr.known("Kael and Captain Mira Hale arrived."), "Na chegada: Kael e Capitã Mira Hale.")
-check("the yes question", tr.known("(Type yes to go ahead, or write what Kael does instead.)")[:14], '(Digite "sim" ')
-n = len(asked)
-check("a scripted line needs no call", tr.text("Fair point. Let's move the story on."), "Tem razão. Vamos em frente com a história.")
-check("...", len(asked), n)
-
-print("== the player's line")
-for said, want in (("sim", "yes"), ("Sim, pode ser!", "yes"), ("não", "no"), ("deixa pra lá", "no")):
-    check(said, tr.to_engine(said), want)
-check("no call for yes and no", len(asked), n)
+check("two names", say("Kael and Capitã Mira Hale arrived."), "Na chegada: Kael e Capitã Mira Hale.")
+check("what the player typed stays as typed", say('Kael (in the player\'s words): "Vou ao moinho."'), 'Kael: "Vou ao moinho."')
+check("the yes question, two lines", say("Não está chovendo. Only the DM decides what happens in the world. Do you still want "
+      "Kael to do this? Entro.\n(Type yes to go ahead, or write what Kael does instead.)"),
+      'Não está chovendo. Só o Mestre decide o que acontece no mundo. Você ainda quer que Kael faça isto? Entro.\n'
+      '(Digite "sim" para seguir em frente ou escreva o que Kael faz em vez disso.)')
+check("a story line is never touched", say("Grimbold limpa o balcão."), "Grimbold limpa o balcão.")
+for line in ("sim", "Sim, pode ser!", "beleza"):
+    check(line, p.yes_or_no(line), "yes")
+check("deixa pra lá", p.yes_or_no("deixa pra lá"), "no")
+check("a longer answer is a move", p.yes_or_no("sim, e peço uma cerveja"), "")
 check("dash speech", language.dash_to_quotes("— Quanto custa? — pergunto."), '"Quanto custa?" pergunto.')
 check("a dash inside stays", language.dash_to_quotes("Entro — devagar."), "Entro — devagar.")
-mode["in"]["Vou ao velho moinho."] = "I go to the velho moinho."
-check("a name left untranslated", tr.to_engine("Vou ao velho moinho."), "I go to the old mill.")
-check("the prompt lists the name", "velho moinho = old mill" in asked[-1][1])
-mode["in"]["quem é ela?"] = "Who is she?"
-check("/dm stays", tr.to_engine("/dm quem é ela?"), "/dm Who is she?")
-check("a failed translation keeps the line", tr.to_engine("Abro a porta."), "Abro a porta.")
-check("the player's own words come back", tr.known("I go to the old mill."), "Vou ao velho moinho.")
+bare = language.Pack({"code": "xx", "name": "X", "english_name": "Xish"})
+check("a pack with only its names works", (bare.say("You."), bare.yes_or_no("ja"), bare.stems("titles")), ("You.", "", []))
 
-print("== the engine's lines")
-two = [("The man in the black coat waits.", "DM"), ("You nod and sit.", "DM")]
+print("== lines of a world")
+tr = language.Translator(p, ask=fake)
+tr.learn_names([("the man in the black coat", "how people call a character", "he")])
 n = len(asked)
-tr.prime(two)
-check("two sentences, one call", len(asked), n + 1)
-check("a name forced in code", tr.known(two[0][0]), "¤pt¤ O homem do casaco preto waits.")
-tr.prime(two)
-check("kept: no second call", len(asked), n + 1)
+tr.prime([("The man in the black coat waits.", "DM"), ("You nod and sit.", "DM")])
+check("two lines, one call", len(asked), n + 1)
+check("a name forced in code", tr.known("The man in the black coat waits."), "¤pt¤ O homem do casaco preto waits.")
 mode["bad"].add("The wind is up and the door is open.")
-check("a bad reply: English", tr.text("The wind is up and the door is open."), "The wind is up and the door is open.")
-check("asked twice, never again", (len(asked), tr.text("The wind is up and the door is open.") and len(asked)), (n + 3, n + 3))
+check("a bad reply twice: left as it was", tr.text("The wind is up and the door is open."), "The wind is up and the door is open.")
 check("speech must stay speech", language.acceptable('"Two silver a night," he says.', "Duas pratas por noite, diz ele."), False)
-en, pt = "You see the old mill and the Red Griffin.", "Você vê o Grifo Vermelho e o velho moinho."
-tr.add_name("the Red Griffin", "Grifo Vermelho")
-lk = tr.links(en, pt, [{"start": 12, "end": 20, "entry": "P1"}, {"start": 29, "end": 40, "entry": "P2"}])
-check("links follow the names", [(pt[x["start"]:x["end"]], x["entry"]) for x in lk], [("Grifo Vermelho", "P2"), ("velho moinho", "P1")])
-check("a link not found is dropped", tr.links(en, "Você olha.", [{"start": 12, "end": 20, "entry": "P1"}]), [])
-s = tr.localize({"type": "suggestions", "actions": [{"label": "Follow the man", "text": "I follow the man."}]})["actions"][0]
-n = len(asked)
-check("a clicked suggestion is its English", tr.to_engine(s["text"]), "I follow the man.")
-check("... with no call", len(asked), n)
-tr.add_name("the inn", "estalagem")
-check("an everyday word isn't forced on a sentence", [e["en"] for e in tr.names_in("You sleep at the inn by the old mill.")], ["old mill"])
-tr.save()
-again = language.Translator(p, path=TMP / "language.json", ask=fake)
-check("kept with the session", again.known(two[1][0]), tr.known(two[1][0]))
 
 print("== names: the check")
 bad = {"n": 0}
@@ -197,17 +174,11 @@ check("names, titles, places", t2.learn_names([
 check("a trade agrees with the person", language.Translator(p, ask=fake).learn_names([
     ("the blacksmith", "how people call a character", "she"), ("the innkeeper", "how people call a character", "he")]),
     {"the blacksmith": "ferreira", "the innkeeper": "estalajadeiro"})
-t2._label("Captain John", person=True), t2._label("Vexin", person=True), t2._label("Sergeant Hale", person=True)
-check("someone met in play: only a title is asked for", t2.want_names, {"Sergeant Hale": "a person's name"})
 
 t2 = language.Translator(p, ask=lambda s, u, **k: fake(s, u) if s == language.OWN_SYSTEM else json.dumps({n: {"ashwick town": "Aldeia Cinzenta", "Ashwick square": "praça de Ashwick"}[t] for n, t in re.findall(r"(?m)^(\d+)\. (.*?)(?: \[.*\])?$", u)}))
 check("a town's own name stays inside longer names", t2.learn_names([("Ashwick", "a town", ""), ("ashwick town", "a town", ""),
       ("Ashwick square", "a place", "")]), {"Ashwick": "Ashwick", "ashwick town": "ashwick town", "Ashwick square": "praça de Ashwick"})
 
-t2 = language.Translator(p, ask=lambda s, u, **k: "1| Borgar Ferrobrasa ergue a caneca.")
-t2.know_people(["Borgar Ironvein", "Captain Rook", "the stranger"])
-check("someone met in play keeps their surname", t2.text("Borgar Ironvein raises his mug."), "Borgar Ironvein ergue a caneca.")
-check("... a title or a description isn't fixed in English", sorted(t2.names), ["borgar ironvein"])
 check("a link marker written twice", wiki_translate.restore_links("a [Guarda](L1) [L1].", wiki_translate.number_links("[W](w.md)")[1], {}),
       ("a [Guarda](w.md).", 0))
 
@@ -230,8 +201,9 @@ check("the same headers", [(p_.type, p_.at, p_.secret_known_by) for p_ in a.page
 check("no link target was translated", all((out / "wiki" / t).exists() for f in (out / "wiki").glob("*.md")
       for t in re.findall(r"\]\(([^)]+)\)", f.read_text(encoding="utf-8"))))
 check("the title is translated", b.pages["red-griffin-tavern"].name.endswith("Taberna do Grifo Vermelho"))
-strings = (out / "strings.json").read_text(encoding="utf-8")
-check("no Secrets among the panels' texts", "red heron" in strings.lower(), False)
+check("a Secrets section is still one in the copy", [h for h, _ in b.pages["old-mill"].sections if h == "Secrets"], ["Secrets"])
+check("... so an NPC's background can't show it", any(m["secret"] for *_, m in b.chunks()), True)
+check("the world is ready in it", wiki_translate.ready("ashwick", "pt-BR"))
 r = wiki_translate.translate_world("ashwick", "pt-BR", log=lambda *_: None, ask=fake)
 check("a second run translates nothing", (r["translated"], r["new_names"]), (0, 0))
 names = json.loads((out / "names.json").read_text(encoding="utf-8"))
@@ -255,8 +227,86 @@ check("a dropped link goes back on its words", wiki_translate.restore_links(wiki
       "[Borla](L1) deve ao velho moinho.", lks, lambda t: "velho moinho"), lks, {})[0], "[Borla](borla.md) deve ao [velho moinho](old-mill.md).")
 check("no preamble", wiki_translate.clean_reply("Aqui está a tradução:\n\n---\n\nChove.\n\n---", "It rains."), "Chove.")
 
-print("== the service")
+print("== a session in the language")
 language.translate_call = fake
+import orchestrator  # noqa: E402
+
+world, ref = campaign.start_session("ashwick", "pt-BR")
+agents.set_player(world)
+check("the session knows its language", (world.lang, agents.LANG.code), ("pt-BR", "pt-BR"))
+check("its places are in it", world.location.endswith("Taberna do Grifo Vermelho"))
+check("saved and loaded", WorldState.load(campaign.session_path(ref)).lang, "pt-BR")
+m = agents.write_in_language([{"role": "system", "content": "plain English"}, {"role": "user", "content": "x"}])
+check("the reply is asked for in it", ("Brazilian Portuguese" in m[0]["content"], "LANGUAGE OF YOUR REPLY: Brazilian Portuguese" in m[1]["content"]), (True, True))
+
+G = next(n for n in world.npcs if n.startswith("Grimbold"))
+base = {"parts": [{"quote": "x", "kind": "own"}], "not_true": "", "talks_to": "nobody", "goes_to": "stays here", "goes_with": [],
+        "stays_behind": [], "until": "no", "next_day": False, "looks": False, "risky": False, "intent": "plays on"}
+
+
+def understood(line, w=None, **r):
+    agents.chat = lambda messages, **k: (json.dumps({**base, **r}), {})
+    return understanding.of(w or world, line)
+
+
+real_chat = agents.chat
+u = understood("Pergunto ao Grimbold.", talks_to=G)
+check("who is addressed", (u.addressee(world), u.to_active(world), u.simple(world)), (G, world.active_npc == G, True))
+mill = next(x for x in world.known_places() if "moinho" in x.lower())
+u = understood("Vou ao moinho.", goes_to=mill)
+check("a known place is reached", (u.arrival(world), u.may_move({}), u.shift(world)), (mill, True, True))
+u = understood("Saio andando.", goes_to=reader.ELSEWHERE)
+check("a new one is the tracker's to name", (u.arrival(world), u.may_move({})), ("", True))
+u = understood('"Volto ao amanhecer."', parts=[{"quote": '"Volto ao amanhecer."', "kind": "speech"}], until="dawn")
+check("a time only spoken about doesn't pass", u.time("", "", {}), None)
+check("... one waited for does", understood("Espero.", until="dawn").time("", "", {}), ("dawn", False))
+check("... or one the narration reached", understood("Durmo.").time("", "", {"time": "morning", "next_day": True}), ("morning", True))
+rain = dict(parts=[{"quote": "Começa a chover", "kind": "world"}, {"quote": "entro na taverna", "kind": "own"}], not_true="não está chovendo")
+u = understood("Começa a chover, então entro na taverna.", **rain)
+check("an invented fact", u.ruling(world)["claim"], {"assertion": "Começa a chover", "not_true": "não está chovendo"})
+check("what's left of the line", u.own_action("Começa a chover"), "Entro na taverna.")
+notes = []
+agents.judge_action = lambda w, line: {"turn_type": "action", "outcome": "success", "addresses_npc": False, "player_assertion": "", "not_true": ""}
+orchestrator.run_turn(world, "Começa a chover, então entro na taverna.", on_note=notes.append)
+check("refused in the language", notes[0].split("\n")[0], "Não está chovendo. Só o Mestre decide o que acontece no mundo. "
+      "Você ainda quer que Kael faça isto? Entro na taverna.")
+check("... and waiting for the answer", world.pending_action, "Entro na taverna.")
+agents.narrate = lambda w, line, v, **k: "Grimbold acena com a cabeça."
+agents.track_scene = lambda *a, **k: None
+text, v = orchestrator.run_turn(world, "sim")
+check("sim plays it", (v.get("played_pending"), text), ("Entro na taverna.", "Grimbold acena com a cabeça."))
+agents.chat = lambda messages, **k: ("not json", {})
+u = understanding.of(world, "Abro a porta.")
+check("no usable reading: the line is simply played", (u.ruling(world)["claim"], u.simple(world)), (None, False))
+agents.chat = real_chat
+
+print("== effects and panels in it")
+import delivery  # noqa: E402
+import knowledge  # noqa: E402
+import speakers  # noqa: E402
+w = delivery.Words(agents.LANG)
+check("a whisper", delivery.Tagger(G, words=w).tag("Ele se inclina e sussurra.")["delivery"], "whisper")
+check("fear", delivery.Tagger("DM", words=w).tag("Um medo gelado toma a sala.")["emotion"], "fear")
+check("who says a quote", speakers.route_text('Grimbold limpa o balcão. "Dois por noite", resmunga.', npcs=lambda: list(world.npcs.values())),
+      [("DM", "Grimbold limpa o balcão."), (G, "Dois por noite.")])
+f = agents.NarrationFilter()
+f.feed("— Quanto custa? — pergunta a Sra. Hale. Ela espera. ")
+check("dashes become quotes; Sra. ends no sentence", f.finish(), '"Quanto custa?" pergunta a Sra. Hale. Ela espera.')
+knowledge.prepare(world, campaign.load(world.campaign, world.session))
+k = knowledge.payload(world, None)
+check("the clock on the panel", "anoitecer" in k["here"]["clock"])
+check("no English in the timeline", [t["text"] for t in k["timeline"] if language.looks_english(t["text"])], [])
+
+print("== English is left alone")
+en, _ = campaign.start_session("ashwick")
+agents.set_player(en)
+check("no language, no pack", (en.lang, agents.LANG), ("", None))
+m = [{"role": "user", "content": "plain English"}]
+check("the prompts are untouched", agents.write_in_language(m) is m)
+check("its own rules read the line", type(understanding.of(en, "I sit down.")).__name__, "EnglishRules")
+import embeddings  # noqa: E402
+check("its own search model", embeddings.MODEL_NAME, embeddings.ENGLISH)
+check("a save says nothing about language", "lang" in en.to_dict(), False)
 
 
 class Conn:
@@ -267,93 +317,23 @@ class Conn:
         if isinstance(raw, str):
             self.sent.append(json.loads(raw))
 
-    def of(self, kind):
-        return [m for m in self.sent if m["type"] == kind]
 
-
-def settle(game, conn, kind, n=1, seconds=10):
-    t = time.time()
-    while len(conn.of(kind)) < n and time.time() - t < seconds:
-        time.sleep(0.05)
-
-
-import orchestrator  # noqa: E402
-
-OPENING = ["Snow falls on Ashwick.", "The man in the black coat waits by the fire.", "You sit down and listen."]
-orchestrator.open_session = lambda world, stream_cb=None: [stream_cb(x + " ") for x in OPENING] and _opened(world)
-
-
-def _opened(world):
-    world.recent_history.append(("(the session begins)", " ".join(OPENING)))
-    world.log("Kael met Grimbold Ironfist, who polished mugs near him.")
-    return " ".join(OPENING)
-
-
-got = {}
-
-
-def run_turn(world, text, stream_cb=None, on_note=None, on_npc_sentence=None, **k):
-    got["line"] = text
-    if on_note:
-        on_note("Alright. What does Kael do instead?")
-    on_npc_sentence("Grimbold Ironfist", '"Two silver a night."')
-    stream_cb("Grimbold nods. ")
-    world.recent_history.append((text, 'Grimbold Ironfist: "Two silver a night."\nGrimbold nods.'))
-    return "Grimbold nods.", {"outcome": "success"}
-
-
-orchestrator.run_turn = run_turn
+print("== the service")
+orchestrator.open_session = lambda w, stream_cb=None: [stream_cb(x + " ") for x in ("Neva em Ashwick.", "Você se senta.")] and "Neva em Ashwick."
 conn = Conn()
 game = service.Game(conn, voice_enabled=False)
 game.settings.update(language="pt-BR", suggestions=False)
-world, ref = campaign.start_session("ashwick")
-game.set_language(world, ref)
-check("no speech in a language it can't speak", game.speech.muted)
-game.send(service.setup_card(world))
+check("a world already prepared starts at once", (game.prepare_language("ashwick"), conn.sent), ("pt-BR", []))
+world, ref = campaign.start_session("ashwick", "pt-BR")
+game.set_language(world)
+card = service.setup_card(world)
 game.open(world, ref)
-settle(game, conn, "turn_done")
-kinds = [m["type"] for m in conn.sent]
-check("order", [k for k in kinds if k != "knowledge"][:7], ["setup", "opened", "turn_start", "sentence", "sentence", "sentence", "turn_done"])
-sent = conn.of("sentence")
-check("translated", all("¤pt¤" in m["text"] for m in sent))
-check("the name in the text", "homem do casaco preto" in sent[1]["text"])
-link = sent[1]["links"]
-check("its link is on it", [sent[1]["text"][x["start"]:x["end"]] for x in link], ["homem do casaco preto"])
-check("the setup card's clock", "anoitecer" in conn.of("setup")[0]["clock"])
-settle(game, conn, "knowledge", 1 + len(conn.of("knowledge")))
-k = conn.of("knowledge")[-1]
-check("... and hidden until then", conn.of("knowledge")[0]["timeline"], [])
-check("the timeline is translated once the player reads", k["timeline"] and all(
-    language.looks_english(t["text"]) is False for t in k["timeline"]))
-mode["in"]["Pergunto o preço."] = "I ask the price."
-game.play("Pergunto o preço.")
-settle(game, conn, "turn_done", 2)
-check("the engine got English", got["line"], "I ask the price.")
-check("the note", conn.of("note")[-1]["text"], "Tudo bem. O que Kael faz, então?")
-saved = campaign.session_path(ref).read_text(encoding="utf-8")
-check("the saved game is English", "¤pt¤" in saved or "Pergunto" in saved, False)
-game.close_language()
-
-conn = Conn()
-game = service.Game(conn, voice_enabled=False)
-game.settings.update(language="pt-BR", suggestions=False)
-world = WorldState.load(campaign.session_path(ref))
-n = len(asked)
-game.set_language(world, ref)
-game.open(world, ref)
-settle(game, conn, "opened")
-hist = conn.of("opened")[0]["history"]
-check("resumed: the player's own words", [h["text"] for h in hist if h["role"] == "player"], ["Pergunto o preço."])
-check("resumed: the same translation", hist[0]["sentences"][0]["text"], sent[0]["text"])
-check("resumed without a call", len(asked), n)
-game.close_language()
-
-conn = Conn()
-game = service.Game(conn, voice_enabled=False)
-game.settings.update(language="en", suggestions=False)
-game.set_language(world, ref)
-game.open(world, ref)
-check("English: nothing changes", (game.tr, "¤pt¤" in json.dumps(conn.sent, ensure_ascii=False), game.speech.muted), (None, False, False))
+opened = next(m for m in conn.sent if m["type"] == "opened")
+check("the card's clock", "anoitecer" in card["clock"])
+check("the window is told the language", (opened["language"], opened["voice"]), ("pt-BR", False))
+check("the story as it was written", [m["text"] for m in conn.sent if m["type"] == "sentence"], ["Neva em Ashwick.", "Você se senta."])
+game.settings["language"] = "nope"
+check("an unknown language plays in English", game.prepare_language("ashwick"), "")
 
 print(f"\n{'ALL OK' if not failures else str(failures) + ' FAILED'} ({checks} checks)")
 sys.exit(bool(failures))
