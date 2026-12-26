@@ -74,6 +74,35 @@ CASES = [
 ]
 
 
+# Written after the prompt was tuned on CASES, and never used to change it.
+UNSEEN = [
+    ("talks_to", V, "I put my mug down, walk past Borgar and sit across from Vexin.", "Largo a caneca, passo pelo Borgar e me sento de frente para o Vexin."),
+    ("talks_to", B, 'I laugh at what the dwarf said. "And you, Borgar? Do you believe him?"', 'Rio do que o anão disse. "E você, Borgar? Acredita nele?"'),
+    ("talks_to", G, '"Vexin is lying to you," I whisper to the innkeeper.', '"O Vexin está mentindo para você", sussurro para o estalajadeiro.'),
+    ("talks_to", "", "I count my coins in silence and think about Vexin.", "Conto minhas moedas em silêncio e penso no Vexin."),
+    ("goes_to", MILL, "I pay, put on my cloak and set off for the old mill.", "Pago, visto a capa e parto para o velho moinho."),
+    ("goes_to", "", "I ask Grimbold how far the old mill is.", "Pergunto ao Grimbold a que distância fica o velho moinho."),
+    ("goes_to", GATE, "I run to the south gate as fast as I can.", "Corro para o portão sul o mais rápido que posso."),
+    ("goes_to", "", "I climb onto a chair to see better.", "Subo numa cadeira para enxergar melhor."),
+    ("goes_to", ANY, "I slip out through the back door into the alley.", "Saio de fininho pela porta dos fundos para o beco."),
+    ("goes_with", [B], "Borgar and I head for the old mill.", "Eu e o Borgar vamos para o velho moinho."),
+    ("goes_with", [], "I tell Borgar goodbye and head for the old mill.", "Me despeço do Borgar e vou para o velho moinho."),
+    ("stays_behind", [B], "I ask Borgar to keep an eye on the door and go to the smithy alone.", "Peço ao Borgar para vigiar a porta e vou sozinho para a ferraria."),
+    ("time", ("evening", False), "I rest in the shade until dusk.", "Descanso na sombra até o anoitecer."),
+    ("time", ("morning", True), "I go to bed and wake up the next morning.", "Vou para a cama e acordo na manhã seguinte."),
+    ("time", ("", False), "I ask Borgar what he does at night.", "Pergunto ao Borgar o que ele faz à noite."),
+    ("time", ("", False), "I eat my breakfast slowly.", "Tomo meu café da manhã devagar."),
+    ("intent", "asks what happens next", "so... what happens?", "então... o que acontece?"),
+    ("intent", "ends the scene", "I thank everyone, wish them a good night and go up to my room.", "Agradeço a todos, desejo boa noite e subo para o meu quarto."),
+    ("intent", "plays on", "I ask Vexin what his plan is.", "Pergunto ao Vexin qual é o plano dele."),
+    ("risky", True, "I slip my hand into Vexin's pocket.", "Enfio a mão no bolso do Vexin."),
+    ("risky", True, "I threaten to burn the tavern down.", "Ameaço botar fogo na taverna."),
+    ("risky", False, "I warm my hands by the fire.", "Aqueço as mãos perto do fogo."),
+    ("looks", True, "I go through the papers on the table.", "Reviro os papéis em cima da mesa."),
+    ("looks", False, "I finish my soup.", "Termino minha sopa."),
+]
+
+
 def world():
     w = WorldState(scene_summary="Kael is in the Red Griffin tavern in Ashwick.")
     for p in (MILL, SMITHY, GATE, TAVERN):
@@ -89,11 +118,12 @@ def world():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--show", action="store_true", help="print the misses")
+    ap.add_argument("--unseen", action="store_true", help="the lines the prompt was not tuned on")
     a = ap.parse_args()
     w = world()
     agents.set_player(w)
     score, secs, n = {}, 0.0, 0
-    for field, want, *lines in CASES:
+    for field, want, *lines in UNSEEN if a.unseen else CASES:
         for lang, line in zip(("en", "pt"), lines):
             t = time.monotonic()
             try:

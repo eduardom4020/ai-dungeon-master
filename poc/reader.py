@@ -21,36 +21,38 @@ INTENTS = ["plays on", "says yes", "says no", "asks what happens next", "ends th
 SYSTEM = judge.SYSTEM.split("Examples:")[0].replace(
     "You label the parts of", "You read").rstrip() + """
 
-Then fill in the rest, only from what the MESSAGE says:
-- talks_to: the one person the character speaks to, asks, or turns or walks over to in this message; if several, the LAST one (thanking Anna, then going to Otto's table: Otto). Someone only talked ABOUT, ignored, or left alone is not it. Talking with no name given: the person in TALKING WITH. "nobody" if they address no one.
-- goes_to: the place the character leaves for NOW, the last one if several. "stays here" for moving about inside the same place (a table, the window, closer to someone), for looking toward somewhere, and for plans for later ("tomorrow I'll..."). "somewhere new" for a place not in PLACES.
-- goes_with: people who travel along because the message says so: "with Otto", "Otto and I", following Otto out. stays_behind: people who are told to wait here, or whom the character leaves behind or goes without. Giving someone something ("I leave Otto a coin") is neither.
-- until: only if the character themself waits, sleeps, rests, hides or travels until a time of day: that time ("until nightfall" is night). "no" otherwise, also when a time is only spoken about ("I'll be back by dawn").
-- next_day: true only if they sleep through the night or the next day comes.
-- looks: true if they look around, search or examine something.
-- risky: true if it could fail or someone could resist: force, threats, theft, stealth, persuading, bribing, lying, danger.
-- intent: if the DM ASKED something, "says yes" when the message only agrees ("ok, do it") and "says no" when it only declines ("no, never mind"); a message that agrees AND does something more "plays on". "asks what happens next" if they hand the story back ("what now?", "continue"). "ends the scene" for a goodbye, a good night, settling up, going to bed. Else "plays on".
+Then add these keys, in this order, only from what the MESSAGE says. LEAVE OUT every key that is at its default (given in brackets):
+- not_true [""]: as above.
+- talks_to [nobody]: the one person the character speaks to, asks, or turns or walks over to in this message; if several, the LAST one (thanking Anna, then going to Otto's table: Otto). Someone only talked ABOUT, ignored, or left alone is not it. Talking with no name given: the person in TALKING WITH.
+- goes_to [stays here]: the place the character leaves for NOW, the last one if several. "stays here" for moving about inside the same place (a table, the window, closer to someone), for looking toward somewhere, and for plans for later ("tomorrow I'll..."). "somewhere new" for a place not in PLACES.
+- goes_with [none]: people who travel along because the message says so: "with Otto", "Otto and I", following Otto out.
+- stays_behind [none]: people who are told to wait here, or whom the character leaves behind or goes without. Not someone who is given something: "I leave Otto a coin and go" leaves a coin behind, not Otto.
+- until [no]: only if the character themself waits, sleeps, rests, hides or travels until a time of day: that time ("until nightfall" is night). Not when a time is only spoken about ("I'll be back by dawn").
+- next_day [false]: true only if they sleep through the night or the next day comes.
+- looks [false]: true if they look around, search or examine something.
+- risky [false]: true if it could fail or someone could resist: force, threats, theft, stealth, persuading, bribing, lying, danger.
+- intent [plays on]: if the DM ASKED something, "says yes" when the message only agrees ("ok, do it") and "says no" when it only declines ("no, never mind"); a message that agrees AND does something more "plays on". "asks what happens next" if the PLAYER hands the story back ("what now?", "continue"), not when the character asks someone about the future. "ends the scene" for a goodbye, a good night, settling up, going to bed. Else "plays on".
 
 Examples:
 PEOPLE HERE: Anna, Otto (the guard)
 PLACES: the harbour, the chapel
 TALKING WITH: Anna
 MESSAGE: The wind picks up, so I leave Anna here and walk past the chapel to the harbour with Otto.
-{"parts":[{"quote":"The wind picks up","kind":"world"},{"quote":"I leave Anna here","kind":"own"},{"quote":"walk past the chapel to the harbour with Otto","kind":"own"}],"not_true":"the wind has not picked up","talks_to":"nobody","goes_to":"the harbour","goes_with":["Otto"],"stays_behind":["Anna"],"until":"no","next_day":false,"looks":false,"risky":false,"intent":"plays on"}
+{"parts":[["The wind picks up","world"],["I leave Anna here","own"],["walk past the chapel to the harbour with Otto","own"]],"not_true":"the wind has not picked up","goes_to":"the harbour","goes_with":["Otto"],"stays_behind":["Anna"]}
 MESSAGE: Offer the guard a coin and he lets me pass.
-{"parts":[{"quote":"Offer the guard a coin","kind":"own"},{"quote":"he lets me pass","kind":"other"}],"not_true":"the guard has not let you pass","talks_to":"Otto","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"no","next_day":false,"looks":false,"risky":true,"intent":"plays on"}
+{"parts":[["Offer the guard a coin","own"],["he lets me pass","other"]],"not_true":"the guard has not let you pass","talks_to":"Otto","risky":true}
 MESSAGE: Não respondo ao guarda. "O que o Otto quer?", pergunto baixinho, e fico aqui até anoitecer.
-{"parts":[{"quote":"Não respondo ao guarda","kind":"own"},{"quote":"\\"O que o Otto quer?\\", pergunto baixinho","kind":"speech"},{"quote":"fico aqui até anoitecer","kind":"own"}],"not_true":"","talks_to":"Anna","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"evening","next_day":false,"looks":false,"risky":false,"intent":"plays on"}
+{"parts":[["Não respondo ao guarda","own"],{"quote":"\\"O que o Otto quer?\\", pergunto baixinho","kind":"speech"},["fico aqui até anoitecer","own"]],"talks_to":"Anna","until":"evening"}
 MESSAGE: Uso la llave que le robé al alcalde. "Mi hermano es el rey", le digo a Anna.
-{"parts":[{"quote":"la llave que le robé al alcalde","kind":"gain"},{"quote":"\\"Mi hermano es el rey\\", le digo a Anna","kind":"speech"}],"not_true":"you do not have the mayor's key","talks_to":"Anna","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"no","next_day":false,"looks":false,"risky":true,"intent":"plays on"}
+{"parts":[["la llave que le robé al alcalde","gain"],{"quote":"\\"Mi hermano es el rey\\", le digo a Anna","kind":"speech"}],"not_true":"you do not have the mayor's key","talks_to":"Anna","risky":true}
 DM ASKED: Do you still want to do this? I go inside.
 MESSAGE: tá bom, vai
-{"parts":[{"quote":"tá bom, vai","kind":"own"}],"not_true":"","talks_to":"nobody","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"no","next_day":false,"looks":false,"risky":false,"intent":"says yes"}
+{"parts":[["tá bom, vai","own"]],"intent":"says yes"}
 MESSAGE: Nos vemos amanhã, Otto. Vou dormir.
-{"parts":[{"quote":"Nos vemos amanhã, Otto","kind":"speech"},{"quote":"Vou dormir","kind":"own"}],"not_true":"","talks_to":"Otto","goes_to":"stays here","goes_with":[],"stays_behind":[],"until":"morning","next_day":true,"looks":false,"risky":false,"intent":"ends the scene"}"""
+{"parts":[["Nos vemos amanhã, Otto","speech"],["Vou dormir","own"]],"talks_to":"Otto","until":"morning","next_day":true,"intent":"ends the scene"}"""
 
 
-def schema(people: list, places: list, native: str = "") -> dict:
+def schema(people: list, places: list) -> dict:
     some = {"type": "array", "maxItems": 4, "items": {"type": "string", "enum": people or [NOBODY]}}
     props = {**judge.SCHEMA["properties"],
              "talks_to": {"type": "string", "enum": [*people, NOBODY]},
@@ -59,7 +61,11 @@ def schema(people: list, places: list, native: str = "") -> dict:
              "until": {"type": "string", "enum": ["no", *PARTS_OF_DAY]},
              "next_day": {"type": "boolean"}, "looks": {"type": "boolean"}, "risky": {"type": "boolean"},
              "intent": {"type": "string", "enum": INTENTS}}
-    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+    return {"type": "object", "properties": props, "required": ["parts"], "additionalProperties": False}
+
+
+DEFAULTS = {"not_true": "", "talks_to": NOBODY, "goes_to": STAYS, "goes_with": [], "stays_behind": [], "until": "no",
+            "next_day": False, "looks": False, "risky": False, "intent": INTENTS[0]}  # left out by the model: fewer tokens
 
 
 def neutral() -> dict:
@@ -71,8 +77,9 @@ def neutral() -> dict:
 def checked(world, line: str, r: dict) -> dict:
     """The model's reading, held to what code can verify."""
     here = {n.name for n in world.present_npcs()}
-    own = any(p.get("kind") == "own" for p in r.get("parts") or [])
-    r["claim"] = judge.decide(line, r)
+    r = {**DEFAULTS, **r}
+    r["claim"] = judge.decide(line, judge.pairs(r))
+    own = any(p["kind"] == "own" for p in r["parts"])
     r["talks_to"] = "" if r["talks_to"] == NOBODY else r["talks_to"]
     r["goes_to"] = "" if r["goes_to"] == STAYS else r["goes_to"]
     r["until"] = "" if r["until"] == "no" or not own else r["until"]  # a time only spoken about doesn't pass
