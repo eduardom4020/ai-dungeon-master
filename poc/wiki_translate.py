@@ -395,7 +395,9 @@ def sounds(camp, tr, log=print) -> dict:
                                     json_format={"type": "object", "properties": {k: one for k in keys},
                                                  "required": keys, "additionalProperties": False}))
             for k, c in zip(keys, part):
-                clean = lambda ws: [w for w in dict.fromkeys(str(w).strip().lower() for w in ws)
+                # "rangia" -> "rang": the model gives whole words more often than stems
+                cut = lambda w: w[:-2] if len(w) >= 6 else w[:-1] if len(w) == 5 else w
+                clean = lambda ws: [w for w in dict.fromkeys(cut(str(w).strip().lower()) for w in ws)
                                     if len(w) >= 3 and re.fullmatch(r"[^\W\d_]+", w)]
                 out[c["id"]] = {k2: clean(got[k].get(k2, [])) for k2 in ("sources", "actions")}
         except Exception as e:  # noqa: BLE001 -- those sounds then don't play by name

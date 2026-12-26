@@ -5,11 +5,12 @@ and Portuguese. Needs llama-server running.
     python evals/judge_bench.py [--set heldout] [--arms chain-en,judge-pt] [--out file.json]
 
 chain  = what a turn does today: fast path, Referee, second opinion, guards
-judge  = one call to judge.py
+judge  = judge.py, the same in every language
 -en    = the English line; -pt = the Portuguese line as typed
 
-judge_lines.json: "dev" and "heldout" were looked at while tuning (heldout for
-Qwen, 26 Dec); "heldout2" must not be, or its score stops meaning anything.
+judge_lines.json: "dev", "heldout" and "heldout2" were looked at while tuning.
+"final" was written before the last tuning and must never be used for it, or
+its score stops meaning anything.
 """
 import argparse
 import json
@@ -51,16 +52,16 @@ def chain(line):
     return v.get("player_assertion") or "", str(v.get("rationale", ""))[-160:]
 
 
-def by_judge(line):
+def by_judge(line, native=False):
     w = tavern()
     agents.set_player(w)
-    r = judge.read_claim(w, line)
+    r = judge.read_claim(w, line, native=native)
     return (r["claim"] or {}).get("assertion", ""), r["parts"]
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", default="dev,heldout,heldout2")
+    ap.add_argument("--set", default="final")
     ap.add_argument("--arms", default=",".join(ARMS))
     ap.add_argument("--out")
     a = ap.parse_args()
@@ -74,7 +75,7 @@ def main():
                 line = item[lang]
                 t = time.monotonic()
                 try:
-                    got, why = (chain if how == "chain" else by_judge)(line)
+                    got, why = chain(line) if how == "chain" else by_judge(line, lang != "en")
                     ok = bool(got) == item["claim"]
                 except ValueError as e:
                     got, why, ok = "", f"ERROR {e}", False
@@ -82,7 +83,7 @@ def main():
                              "why": why, "s": round(time.monotonic() - t, 2)})
                 if not ok:
                     print(f"{which} {arm:<10} {'MISSED' if item['claim'] else 'FALSE ALARM'}: {line}\n"
-                          f"      -> {got!r} {why if how == 'judge' else str(why)[-110:]}", flush=True)
+                          f"      -> {got!r} {str(why)[-110:] if how == 'chain' else [(p['quote'], p['kind']) for p in why]}", flush=True)
     print(f"\n{'':22}{'right':>9}{'caught':>9}{'false alarms':>14}{'s/line':>8}")
     for which in a.set.split(","):
         for arm in a.arms.split(","):

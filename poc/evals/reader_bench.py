@@ -15,6 +15,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import agents  # noqa: E402
+import judge  # noqa: E402
 import reader  # noqa: E402
 from world_state import NPC, WorldState  # noqa: E402
 
@@ -122,14 +123,21 @@ def main():
     a = ap.parse_args()
     w = world()
     agents.set_player(w)
+    theirs = {G: ["o anão", "o estalajadeiro"], B: ["o grandalhão"]}  # a Portuguese world has Portuguese aliases
+    ours = {n: list(w.npcs[n].aliases) for n in theirs}
     score, secs, n = {}, 0.0, 0
     for field, want, *lines in UNSEEN if a.unseen else CASES:
         for lang, line in zip(("en", "pt"), lines):
+            for who in theirs:
+                w.npcs[who].aliases = [a.split(" ", 1)[1] for a in theirs[who]] if lang == "pt" else ours[who]
             t = time.monotonic()
             try:
-                r = reader.read(w, line)
+                j = judge.read_claim(w, line, native=lang == "pt")
+                # yes and no only mean something after the DM asked (reader.read's asked)
+                r = reader.read(w, line, parts=j["parts"], asked="Do you still want Kael to do this? I go inside."
+                                if str(want).startswith("says") else "")
                 got = {"time": (r["until"] or ("morning" if r["next_day"] else ""), r["next_day"]),
-                       "claim": bool(r["claim"])}.get(field, r.get(field))
+                       "claim": bool(j["claim"])}.get(field, r.get(field))
             except ValueError as e:
                 got = f"ERROR {e}"
             secs, n = secs + time.monotonic() - t, n + 1

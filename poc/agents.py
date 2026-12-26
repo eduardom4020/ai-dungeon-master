@@ -59,6 +59,18 @@ def say(text: str) -> str:
     return LANG.say(text) if LANG else text
 
 
+def writing(options: dict) -> dict:
+    """How the DM and the NPCs are sampled, by language. Chosen for Qwen3.5 9B
+    by reading blind (evals/writing_bench.py, 26 Dec, 18-19 real prompts each,
+    1 to 5): English 4.3 with these, 3.9 with the settings made for Ministral;
+    Portuguese 4.1 with these, 3.7 at 0.65, 3.2 at 0.8. No penalty on repeated
+    words: it punishes small words every sentence needs ("de", "a", "o"), and
+    odd or invented words come out in their place."""
+    if LANG:
+        return {**options, "temperature": 0.4, "top_p": 0.9, "min_p": 0.1, "repeat_penalty": 1.0}
+    return {**options, "temperature": min(options.get("temperature", 0.7), 0.7), "min_p": 0.05, "repeat_penalty": 1.0}
+
+
 def write_in_language(messages: list) -> list:
     """The same prompt, with the reply asked for in the session's language."""
     if not LANG:
@@ -68,7 +80,7 @@ def write_in_language(messages: list) -> list:
         f"\n\nLANGUAGE OF YOUR REPLY: {LANG.english_name}, every word of it, although these notes are in English. "
         f"{LANG.style} Think in {LANG.english_name}; never translate an English sentence word for word. Write what "
         'people say inside double quotes ("..."), never with dashes. Given names and surnames never change; '
-        "places and titles are written as they appear in these notes.")
+        "places and titles are written as they appear in these notes. Open with a short sentence, 4 to 8 words.")
     return out
 
 
@@ -338,10 +350,10 @@ def opening_narration(world: "WorldState", stream_cb=None) -> str:
                                   {"role": "user", "content": user}])
     options = {**DM_OPTIONS, "temperature": 0.6}  # calmer than turn narration (0.85)
     if stream_cb:
-        content, _ = chat(messages, options=options, stream=True,
+        content, _ = chat(messages, options=writing(options), stream=True,
                           on_token=lambda piece: stream_cb(piece.replace("*", "")))
     else:
-        content, _ = chat(messages, options=options)
+        content, _ = chat(messages, options=writing(options))
     return content.replace("*", "").strip()
 
 
@@ -374,10 +386,10 @@ def character_intro_narration(world: "WorldState", description: str, stream_cb=N
     messages = write_in_language([{"role": "system", "content": dm_system_for(world)},
                                   {"role": "user", "content": user}])
     if stream_cb:
-        content, _ = chat(messages, options=DM_OPTIONS, stream=True,
+        content, _ = chat(messages, options=writing(DM_OPTIONS), stream=True,
                           on_token=lambda piece: stream_cb(piece.replace("*", "")))
     else:
-        content, _ = chat(messages, options=DM_OPTIONS)
+        content, _ = chat(messages, options=writing(DM_OPTIONS))
     return content.replace("*", "").strip()
 
 
@@ -2102,7 +2114,7 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str, on_sentence=None, a
         sim = _claim_similarity(assertion) if assertion else None
         line = NarrationFilter(emit=on_sentence, budget_words=NPC_MAX_WORDS,
                                reject=(lambda t: sim(t) >= _emb.limits().claim_sentence) if sim else None)
-        chat(messages, options={**NPC_OPTIONS, "num_predict": NPC_MAX_TOKENS}, stream=True, on_token=line.feed)
+        chat(messages, options={**writing(NPC_OPTIONS), "num_predict": NPC_MAX_TOKENS}, stream=True, on_token=line.feed)
         content = line.finish()
         if content.count('"') % 2:
             content += '"'
@@ -2133,6 +2145,12 @@ _SENTENCE_END = re.compile(r"[.!?…][\"”’')\]]*\s$")
 # the play UI each sentence is its own bubble and voice clip, so a split at
 # "Dr." showed up as two broken bubbles (phase 3 test, 3 Dec 2026).
 _ABBREVIATION_END = re.compile(r"\b(?:Dr|Mr|Mrs|Ms|Mx|St|Sgt|Capt|Cpt|Lt|Cpl|Col|Gen|Prof|Rev|Fr|Sr|Jr|Mt|No|vs)\.\s$")
+
+
+def _other_script(text: str) -> bool:
+    """A Chinese word in a Portuguese sentence: the model slipped."""
+    latin = lambda t: re.search(r"[a-zA-Z]", t)
+    return bool(latin(LANG.name) and re.search(r"[\u0400-\u04ff\u0590-\u06ff\u0900-\u0dff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", text))
 
 
 class NarrationFilter:
@@ -2188,12 +2206,17 @@ class NarrationFilter:
         raw = re.sub(r"(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,}|—{2,})[ \t]*(?:\n|$)", "", raw)
         if LANG and re.match(r"\s*[—–]", raw):  # speech opened with a dash, as many languages print it
             raw = LANG.quotes(raw.strip()) + (" " if raw[-1:].isspace() else "")
+        if LANG:  # a line break after every sentence is the model's habit, not a paragraph
+            raw = re.sub(r"(?<!\n)\n(?!\n)", " ", raw)
         text = raw.strip()
         if not text:
             return
         opens = text.startswith(("(", "["))
         if self.in_aside or opens or _META_SENTENCE.search(text):
             self.in_aside = (self.in_aside or opens) and not (")" in text or "]" in text)
+            self.dropped.append(text)
+            return
+        if LANG and _other_script(text):
             self.dropped.append(text)
             return
         if self.reject and self.reject(text):
@@ -2427,7 +2450,7 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
         fallback=say(REFUSED_FALLBACK_LINE),  # only if every sentence was rejected
     )
     # Always streamed internally, so the filter can stop the model early.
-    chat(messages, options=DM_OPTIONS, stream=True, on_token=narration.feed)
+    chat(messages, options=writing(DM_OPTIONS), stream=True, on_token=narration.feed)
     text = narration.finish()
     verdict["narration_dropped"] = narration.dropped  # for debugging / eval reports
     verdict["narration_rejected"] = narration.rejected
@@ -2479,13 +2502,31 @@ def track_scene(world: WorldState, player_input: str, narration: str,
             '- "own_room": true only if the new location is a separate room of the CURRENT LOCATION (a bedroom, the cellar).\n'
             '- "time": the part of the day at the END, only if the NARRATION itself moves time forward (the night passes, '
             'hours later): dawn, morning, midday, afternoon, evening, night or late night; else "".\n'
-            '- "next_day": true only if the NARRATION reaches another day.')
+            '- "next_day": true only if the NARRATION reaches another day.\n'
+            'Keep the JSON on one line and LEAVE OUT every key that would be false, "" or []: "location" and "situation" '
+            'only if moved; in "characters" only people who are NEW, not the KNOWN CHARACTERS.')
     try:
-        content, _ = chat(messages, options={"temperature": 0}, json_format=True)
+        content, _ = chat(messages, options={"temperature": 0, "repeat_penalty": 1.0} if LANG else {"temperature": 0},
+                          json_format=_tracker_schema(world) if LANG else True)
         data = json.loads(content)
     except Exception:
         return None
     return data if isinstance(data, dict) else None
+
+
+def _tracker_schema(world) -> dict:
+    """The tracker's JSON, held to its form; what is at its default is left out."""
+    text = lambda n: {"type": "string", "maxLength": n}
+    obj = lambda props, req: {"type": "object", "properties": props, "required": req, "additionalProperties": False}
+    return obj({
+        "moved": {"type": "boolean"}, "location": text(90), "situation": text(90),
+        "objects": {"type": "array", "maxItems": 4, "items": obj({"name": text(40), "detail": text(50)}, ["name"])},
+        "characters": {"type": "array", "maxItems": 4, "items": obj({
+            "name": text(60), "present": {"type": "boolean"}, "new": {"type": "boolean"}, "persona": text(120),
+            "aliases": {"type": "array", "maxItems": 2, "items": text(40)}, "doing": text(70)}, ["name", "present"])},
+        "own_room": {"type": "boolean"},
+        "time": {"type": "string", "enum": ["", "dawn", "morning", "midday", "afternoon", "evening", "night", "late night"]},
+        "next_day": {"type": "boolean"}}, ["moved"])
 
 
 # Capitalised words that don't make something a name ("The hooded figure"

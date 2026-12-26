@@ -239,6 +239,14 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         judged(verdict)
         if verbose:
             print(f"\n[router+referee] SKIPPED (heuristic: simple) {verdict}\n")
+    elif ruling and ruling["claim"] and ASK_AFTER_REFUSED_CLAIM and not u.refused_in_story(
+            world, {"player_assertion": ruling["claim"]["assertion"]}, u.own_action(ruling["claim"]["assertion"])):
+        # The player is only asked about it: no Referee's ruling is used, so none
+        # is waited for (~1.5 s).
+        verdict = agents.apply_ruling({"turn_type": "action", "known_to_dm": True, "addresses_npc": False,
+                                       "outcome": "failure", "twist": "", "rationale": "refused: the player is asked"}, ruling)
+        mark("verdict")
+        judged(verdict)
     else:
         verdict = agents.judge_action(world, player_input)
         verdict = (agents.apply_ruling(verdict, ruling) if ruling
@@ -258,7 +266,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             verdict.update(follow_through=True, scene_shift=True)
         # The DM reads when a scene is over without being asked (the user,
         # Dec 8): the Referee's scene_over, or the player's own goodbye.
-        elif verdict.get("scene_over") or u.wraps_up:
+        elif u.scene_over(verdict):
             verdict.update(scene_over=True, scene_shift=True)
         # ...and when the story has gone quiet for too long.
         elif world.quiet_turns >= agents.QUIET_LIMIT and verdict.get("turn_type") != "dialogue":
@@ -273,7 +281,6 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     if (ASK_AFTER_REFUSED_CLAIM and verdict.get("player_assertion") and not is_meta
             and not u.refused_in_story(world, verdict, action)):
         world.pending_action = action
-        world.pending_reading = {k: v for k, v in getattr(u, "r", {}).items() if k != "claim"}
         if early_place:
             world.move_to(start_location)
         for name in left_behind:

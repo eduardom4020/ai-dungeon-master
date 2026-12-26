@@ -125,7 +125,6 @@ class WorldState:
         # After a refused claim: the rest of the player's line (their own action),
         # waiting for "yes" before it is played. "" = nothing pending.
         self.pending_action = pending_action
-        self.pending_reading = {}  # how that line was understood (understanding.ModelReading)
         self.lang = ""  # the session's language (lang/<code>.json), "" = English
         self.quiet_turns = 0  # turns in a row where nothing new happened (the DM's pacing, Dec 8)
         for p in places or []:
@@ -455,7 +454,7 @@ class WorldState:
             "active_npc": self.active_npc,
             "recent_history": [list(t) for t in self.recent_history],
             "pending_action": self.pending_action,
-            **({"lang": self.lang, "pending_reading": self.pending_reading} if self.lang else {}),
+            **({"lang": self.lang} if self.lang else {}),
             "quiet_turns": self.quiet_turns,
             # Conversation state per NPC; their world values are in the graph.
             "npcs": {name: {"id": n.id, "thread": n.thread, "known_facts": n.known_facts}
@@ -472,7 +471,7 @@ class WorldState:
                     pending_action=d.get("pending_action", ""), clock=d.get("clock"))
         world.graph = WorldGraph.from_dict(d["graph"])
         world.quiet_turns = int(d.get("quiet_turns", 0))
-        world.lang, world.pending_reading = d.get("lang", ""), d.get("pending_reading") or {}
+        world.lang = d.get("lang", "")
         world.campaign = d.get("campaign", "")
         world.session = d.get("session", "")
         for name, data in d.get("npcs", {}).items():

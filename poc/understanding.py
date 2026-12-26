@@ -9,10 +9,11 @@ Two ways to answer them:
 - EnglishRules: the patterns in agents.py, tuned on months of English play,
   and the claim judge. Used only for sessions in English, so English plays
   exactly as it did before there were other languages.
-- ModelReading: one model call (reader.py), for every other language. A new
-  language needs nothing here.
+- ModelReading: the same judge, and one more small model call (reader.py), for
+  every other language. A new language needs nothing here.
 """
 import agents
+import judge
 import reader
 
 
@@ -25,7 +26,7 @@ def nothing(world, line: str):
     if not agents.LANG:
         return EnglishRules(world, line)
     u = ModelReading.__new__(ModelReading)
-    u.raw, u.line, u.r = line, line, reader.neutral()
+    u.raw, u.line, u.r, u.j = line, line, reader.neutral(), {"claim": None, "parts": []}
     return u
 
 
@@ -70,6 +71,9 @@ class EnglishRules:
     goes_on = property(lambda self: agents.goes_on(self.line))
     wraps_up = property(lambda self: agents.wrapping_up(self.line))
 
+    def scene_over(self, verdict):
+        return bool(verdict.get("scene_over")) or self.wraps_up
+
     def own_action(self, assertion):
         return agents.strip_claim(self.line, assertion)
 
@@ -95,9 +99,20 @@ class EnglishRules:
 class ModelReading:
     def __init__(self, world, line, asked=""):
         self.raw = self.line = agents.LANG.quotes(line)
-        self.r = reader.read(world, self.raw, asked, language=agents.LANG.english_name)
+        try:
+            self.j = judge.read_claim(world, self.raw, chat=agents.chat, native=True)
+        except ValueError as e:
+            print(f"[{e}] -- the line is played as it is", flush=True)
+            self.j = {"claim": None, "parts": []}
+        self.r = reader.neutral() if self._only_asked_about(world) else \
+            reader.read(world, self.raw, asked, parts=self.j["parts"])
         print(f"[reader] {self.raw[:80]!r}: " + ", ".join(
-            f"{k}={v}" for k, v in self.r.items() if v and k not in ("parts", "not_true")), flush=True)
+            f"{k}={v}" for k, v in {**self.r, "claim": self.j["claim"]}.items() if v), flush=True)
+
+    def _only_asked_about(self, world):
+        """Refused with a question: nothing of the line is played now, so there is
+        nothing more to read (it is read when the player says yes)."""
+        return bool(self.j["claim"]) and not self.refused_in_story(world, None, None)
 
     def confirm(self):
         words = agents.LANG.yes_or_no(self.raw)
@@ -105,8 +120,8 @@ class ModelReading:
 
     def play(self, world, line=None):
         if line is not None:  # the action the player just said yes to: read when it was first said
-            asked_for = dict(world.pending_reading or {})
-            self.line, self.r = line, {**reader.neutral(), **asked_for, "claim": None}
+            self.line, self.j = line, {"claim": None, "parts": []}
+            self.r = reader.read(world, line)
         return self.line
 
     def leavers(self, world):
@@ -128,13 +143,17 @@ class ModelReading:
         return None
 
     def _speaks(self):
-        return any(p.get("kind") == "speech" for p in self.r["parts"])
+        return any(p.get("kind") == "speech" for p in self.j["parts"])
 
     def ruling(self, world):
-        return {"claim": self.r["claim"], "parts": self.r["parts"]}
+        return {"claim": self.j["claim"], "parts": self.j["parts"]}
 
     def simple(self, world):
-        return not self.r["risky"] and self.r["intent"] == "plays on" and not self.r["claim"]
+        """No Referee needed: nothing at stake, or only words are (a lie, a
+        threat, a bargain): the character spoken to decides how they take it."""
+        if self.j["claim"] or self.asks_to_move_on:
+            return False
+        return not self.r["risky"] or (self._speaks() and bool(self.r["talks_to"]))
 
     def to_active(self, world):
         active = world.npcs.get(world.active_npc)
@@ -150,20 +169,25 @@ class ModelReading:
     goes_on = property(lambda self: bool(self.r["goes_to"] or self.r["until"] or self.r["next_day"]))
     wraps_up = property(lambda self: self.r["intent"] == "ends the scene")
 
+    def scene_over(self, verdict):
+        return self.wraps_up  # read from the line itself; the Referee ended scenes over a cloak put on
+
     def own_action(self, assertion):
         """The line without what was made up: its own and spoken parts."""
-        keep = [str(p.get("quote", "")).strip(" ,;") for p in self.r["parts"] if p.get("kind") in ("own", "speech", "known")]
+        keep = [str(p.get("quote", "")).strip(" ,;") for p in self.j["parts"] if p.get("kind") in ("own", "speech", "known")]
         return " ".join(k[:1].upper() + k[1:] + ("" if k[-1:] in ".!?…\"”" else ".") for k in keep if k)
 
     def refused_in_story(self, world, verdict, action):
         """A claim about how someone here reacts is refused by them, in the story."""
-        if not any(p.get("kind") == "other" for p in self.r["parts"]):
+        if not any(p.get("kind") == "other" for p in self.j["parts"]):
             return False
         text = self.line.lower()
-        return any(agents._mention_positions(text, n) or n.name == self.r["talks_to"] for n in world.present_npcs())
+        return any(agents._mention_positions(text, n) for n in world.present_npcs())
 
     def may_move(self, verdict):
-        return bool(verdict.get("scene_shift") or self.r["goes_to"])
+        """Waiting until dawn, the narration may wander out of the door; the
+        character doesn't, unless they said so or the scene was cut."""
+        return bool(self.r["goes_to"] or self.wraps_up or self.asks_to_move_on or verdict.get("move_on"))
 
     @property
     def looks(self):

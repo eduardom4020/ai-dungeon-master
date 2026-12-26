@@ -27,6 +27,7 @@ sys.stdout.reconfigure(encoding="utf-8")
 import campaign  # noqa: E402
 import language  # noqa: E402
 import agents  # noqa: E402
+import judge  # noqa: E402
 import reader  # noqa: E402
 import service  # noqa: E402
 import understanding  # noqa: E402
@@ -245,36 +246,40 @@ base = {"parts": [{"quote": "x", "kind": "own"}], "not_true": "", "talks_to": "n
 
 
 def understood(line, w=None, **r):
-    agents.chat = lambda messages, **k: (json.dumps({**base, **r}), {})
+    said = {**base, **r}
+    mine = {k: said[k] for k in ("parts", "not_true")}
+    agents.chat = lambda messages, **k: (json.dumps(
+        {"made_up": True} if messages[0]["content"] == judge.SURE_SYSTEM else mine if messages[0]["content"] == judge.NATIVE
+        else {k2: v for k2, v in said.items() if k2 not in mine}), {})
     return understanding.of(w or world, line)
 
 
 real_chat = agents.chat
-u = understood("Pergunto ao Grimbold.", talks_to=G)
+u = understood("Pergunto ao Grimbold.", to="Grimbold")
 check("who is addressed", (u.addressee(world), u.to_active(world), u.simple(world)), (G, world.active_npc == G, True))
 mill = next(x for x in world.known_places() if "moinho" in x.lower())
-u = understood("Vou ao moinho.", goes_to=mill)
+u = understood("Vou ao moinho.", go=mill.split(" -- ")[-1])
 check("a known place is reached", (u.arrival(world), u.may_move({}), u.shift(world)), (mill, True, True))
-u = understood("Saio andando.", goes_to=reader.ELSEWHERE)
+u = understood("Saio andando.", go=reader.ELSEWHERE)
 check("a new one is the tracker's to name", (u.arrival(world), u.may_move({})), ("", True))
 u = understood('"Volto ao amanhecer."', parts=[{"quote": '"Volto ao amanhecer."', "kind": "speech"}], until="dawn")
 check("a time only spoken about doesn't pass", u.time("", "", {}), None)
 check("... one waited for does", understood("Espero.", until="dawn").time("", "", {}), ("dawn", False))
 check("... or one the narration reached", understood("Durmo.").time("", "", {"time": "morning", "next_day": True}), ("morning", True))
-rain = dict(parts=[{"quote": "Começa a chover", "kind": "world"}, {"quote": "entro na taverna", "kind": "own"}], not_true="não está chovendo")
+rain = dict(parts=[{"quote": "Começa a chover", "kind": "world"}, {"quote": "então entro", "kind": "own"}], not_true="não está chovendo")
 u = understood("Começa a chover, então entro na taverna.", **rain)
 check("an invented fact", u.ruling(world)["claim"], {"assertion": "Começa a chover", "not_true": "não está chovendo"})
-check("what's left of the line", u.own_action("Começa a chover"), "Entro na taverna.")
+check("what's left of the line", u.own_action("Começa a chover"), "Então entro na taverna.")
 notes = []
 agents.judge_action = lambda w, line: {"turn_type": "action", "outcome": "success", "addresses_npc": False, "player_assertion": "", "not_true": ""}
 orchestrator.run_turn(world, "Começa a chover, então entro na taverna.", on_note=notes.append)
 check("refused in the language", notes[0].split("\n")[0], "Não está chovendo. Só o Mestre decide o que acontece no mundo. "
-      "Você ainda quer que Kael faça isto? Entro na taverna.")
-check("... and waiting for the answer", world.pending_action, "Entro na taverna.")
+      "Você ainda quer que Kael faça isto? Então entro na taverna.")
+check("... and waiting for the answer", world.pending_action, "Então entro na taverna.")
 agents.narrate = lambda w, line, v, **k: "Grimbold acena com a cabeça."
 agents.track_scene = lambda *a, **k: None
 text, v = orchestrator.run_turn(world, "sim")
-check("sim plays it", (v.get("played_pending"), text), ("Entro na taverna.", "Grimbold acena com a cabeça."))
+check("sim plays it", (v.get("played_pending"), text), ("Então entro na taverna.", "Grimbold acena com a cabeça."))
 agents.chat = lambda messages, **k: ("not json", {})
 u = understanding.of(world, "Abro a porta.")
 check("no usable reading: the line is simply played", (u.ruling(world)["claim"], u.simple(world)), (None, False))

@@ -4,7 +4,8 @@
 #   .\with_llama.ps1 evals\judge_bench.py --set heldout
 param([Parameter(Mandatory)][string]$Script, [Parameter(ValueFromRemainingArguments)][string[]]$Rest)
 $repo = (Resolve-Path "$PSScriptRoot\..\..").Path
-$cfg = Get-Content "$repo\launcher.json" -Raw | ConvertFrom-Json
+# ADM_LAUNCHER: another settings file, to test a model without changing the game's own
+$cfg = Get-Content $(if ($env:ADM_LAUNCHER) { $env:ADM_LAUNCHER } else { "$repo\launcher.json" }) -Raw | ConvertFrom-Json
 function Test-Up { try { (Invoke-RestMethod http://127.0.0.1:8080/health -TimeoutSec 2).status -eq "ok" } catch { $false } }
 $srv = $null
 if (-not (Test-Up)) {

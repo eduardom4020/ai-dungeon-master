@@ -582,7 +582,7 @@ def embed_model() -> str:
     """The embedding model's name, kept with each index so one made by another
     model is rebuilt instead of silently matching nothing."""
     import embeddings
-    return embeddings.MODEL_NAME
+    return embeddings.tag()
 
 
 def embed(texts: list) -> list:

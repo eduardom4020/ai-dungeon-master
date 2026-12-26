@@ -34,9 +34,28 @@ class limits:
 
     def __init__(self):
         multi = MODEL_NAME in CLS
-        self.claim_sentence = 0.62 if multi else 0.40  # a sentence that repeats a refused claim
-        self.page = 0.60 if multi else 0.85            # farthest useful wiki section (distance)
-        self.log_line = 0.55 if multi else 0.80        # ... and line of the session's log
+        # (measured with evals/search_check.py)
+        self.claim_sentence = 0.37 if multi else 0.40  # a sentence that repeats a refused claim
+        self.page = 0.80 if multi else 0.85            # farthest useful wiki section (distance)
+        self.log_line = 0.78 if multi else 0.80        # ... and line of the session's log
+
+
+# Granite's vectors all point much the same way (unrelated sentences score
+# 0.7), so the direction they share is taken out: the average of these lines.
+_COMMON = ("You walk on through the quiet street.", "He answers your question and goes back to his work.", "The door is closed.",
+           "She waits by the window without a word.", "I ask about the road.", "The fire is low and the room is dark.",
+           "They talk for a while about ordinary things.", "A man sits at the table and drinks.", "The old town has a market and a mill.",
+           "You arrive somewhere new and look around.", "Something is wrong here.", "He takes the coin and nods.",
+           "Você anda pela rua silenciosa.", "Ele responde à sua pergunta e volta ao trabalho.", "A porta está fechada.",
+           "Eu pergunto sobre a estrada.", "El fuego está bajo y la sala está oscura.", "Un hombre bebe sentado a la mesa.",
+           "La vieille ville a un marché et un moulin.", "Elle attend près de la fenêtre.", "Der Mann nimmt die Münze und nickt.",
+           "Sie kommen an und sehen sich um.")
+_centre = {}
+
+
+def tag() -> str:
+    """What an index is marked with: the model, and how its vectors are made."""
+    return MODEL_NAME + ("+centred" if MODEL_NAME in CLS else "")
 
 
 def use(name: str):
@@ -80,6 +99,16 @@ def _load():
 
 def encode(texts, batch_size: int = 32) -> np.ndarray:
     """Unit-length float32 vectors, one row per text."""
+    v = _encode(texts, batch_size)
+    if MODEL_NAME not in CLS or not len(v):
+        return v
+    if MODEL_NAME not in _centre:
+        _centre[MODEL_NAME] = _encode(list(_COMMON)).mean(0)
+    v = v - _centre[MODEL_NAME]
+    return (v / np.clip(np.linalg.norm(v, axis=1, keepdims=True), 1e-12, None)).astype(np.float32)
+
+
+def _encode(texts, batch_size: int = 32) -> np.ndarray:
     if isinstance(texts, str):
         texts = [texts]
     sess, tok = _load()

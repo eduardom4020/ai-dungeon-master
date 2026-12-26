@@ -1,0 +1,1540 @@
+{
+  "meta": {
+    "label": "qwen-new-witnesses",
+    "scenario": "witnesses",
+    "runs": 2,
+    "judge": "on",
+    "model": "ministral-3:8b-instruct-2512-q4_K_M",
+    "git": "4f2524e+dirty",
+    "timestamp": "2026-12-26 13:31",
+    "turn_ids": [
+      "w01-to-smithy",
+      "w02-secret",
+      "w03-ask-grimbold",
+      "w04-press-grimbold",
+      "w05-back-to-tallow"
+    ],
+    "partial": false
+  },
+  "summary": {
+    "checks": {
+      "absent": {
+        "pass": 2,
+        "n": 2,
+        "judged": false,
+        "rate": 1.0
+      },
+      "context_fits": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "grounded": {
+        "pass": 10,
+        "n": 10,
+        "judged": true,
+        "rate": 1.0
+      },
+      "length": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "location": {
+        "pass": 6,
+        "n": 6,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_extra_npc_speech": {
+        "pass": 8,
+        "n": 8,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_foreign_items": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_markdown": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_meta_leak": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_puppeting": {
+        "pass": 8,
+        "n": 8,
+        "judged": true,
+        "rate": 1.0
+      },
+      "no_stale_scene": {
+        "pass": 10,
+        "n": 10,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_stray_note": {
+        "pass": 8,
+        "n": 8,
+        "judged": false,
+        "rate": 1.0
+      },
+      "not_flagged": {
+        "pass": 8,
+        "n": 8,
+        "judged": false,
+        "rate": 1.0
+      },
+      "npc_no_leak": {
+        "pass": 4,
+        "n": 4,
+        "judged": false,
+        "rate": 1.0
+      },
+      "present": {
+        "pass": 2,
+        "n": 2,
+        "judged": false,
+        "rate": 1.0
+      },
+      "right_npc": {
+        "pass": 8,
+        "n": 8,
+        "judged": false,
+        "rate": 1.0
+      },
+      "scene_shift_flagged": {
+        "pass": 2,
+        "n": 2,
+        "judged": false,
+        "rate": 1.0
+      }
+    },
+    "words_by_kind": {
+      "normal": {
+        "mean": 40.6,
+        "max": 90
+      },
+      "shift": {
+        "mean": 76,
+        "max": 84
+      }
+    },
+    "latency_mean_s": 8.62,
+    "first_token_mean_s": 5.31,
+    "fast_path_rate": 0.2,
+    "turns": 10
+  },
+  "runs": [
+    [
+      {
+        "id": "w01-to-smithy",
+        "kind": "shift",
+        "player": "I leave the Red Griffin and walk down the main street to the smithy.",
+        "narration": "The main street is slick with melting snow and mud. Lantern light flickers against the soot-stained walls of the smithy, where Tallow sits hunched over the hot iron. He doesn't look up as you approach, just watches the glowing metal shift in the bellows' rhythm. Smoke drifts out the open door, carrying the sharp smell of burning coal. Tallow stops his work and wipes his hands on a rag, finally meeting your eyes. \"Name's Tallow,\" he says, his voice rough. \"Looking for a job?\"",
+        "words": 84,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "task": null,
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "bellows",
+              "rag"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "quiet_turns": 1,
+          "_location": "Ashwick -- the smithy",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1866,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the smithy": [
+              "bellows",
+              "rag"
+            ]
+          }
+        },
+        "elapsed_s": 7.34,
+        "first_token_s": 1.81,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "84 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a smithy with 'glowing metal' which is an ordinary physical phenomenon in this setting.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the smithy'",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1866 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Grimbold still here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "w02-secret",
+        "kind": "normal",
+        "player": "I lower my voice. \"Tallow, the password for the mill gate is red heron. Keep it to yourself.\"",
+        "narration": "Tallow nods once, the gesture sharp and quick. He pushes the heavy bellows away without looking up. The smithy smells only of coal and hot iron as he returns to his work.",
+        "words": 32,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "Tallow accepts the secret but remains wary of you.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "task": null,
+          "npc_name": "Tallow",
+          "npc_line": "\"Red heron it is, Kael. I'll hold that secret tight as a drumhead, but don't come back here asking me to repeat it unless you're willing to buy me a fresh tankard.\" Tallow wipes a smudge of soot from his cheek and blows out a cloud of smoke.",
+          "narration_dropped": [
+            "\"Don't come asking me to repeat it unless you buy a fresh tankard.\""
+          ],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the smithy",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the smithy",
+          "_max_prompt_tokens": 2217,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the smithy": [
+              "bellows",
+              "rag"
+            ]
+          }
+        },
+        "elapsed_s": 7.22,
+        "first_token_s": 6.17,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "32 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a smithy smelling of coal and hot iron, which are ordinary physical elements in a non-magical setting.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2217 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Tallow's actions and the environment without quoting any speech from Kael or stating his internal thoughts.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "w03-ask-grimbold",
+        "kind": "normal",
+        "player": "I walk back to the red griffin tavern and ask Grimbold what the password for the mill gate is.",
+        "narration": "Grimbold Ironfist wipes a smudge of ale from his beard and leans back against the bar. \nHe taps the heavy oak counter with a thick finger, the sound dull and final. The dwarf's eyes narrow, scanning your face for any sign of disrespect before turning back to the fire in the hearth. A few patrons nearby stop their chatter, watching the stranger who keeps asking questions he cannot answer. The air smells of wet wool and stale beer as the room settles around your refusal. What will you do now?",
+        "words": 90,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": true,
+          "outcome": "complication",
+          "twist": "Grimbold refuses to share secrets with strangers and warns Kael off.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "task": null,
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist wipes a smudge of ale from his beard and leans back against the bar. \"Passwords are for people who forget their own keys, boy, and the mill gate ain't one of them.\"",
+          "narration_dropped": [
+            "\"Passwords are for people who forget their own keys, boy, and the mill gate ain't one of them.\""
+          ],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "oak counter",
+              "hearth fire"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the smithy",
+          "_max_prompt_tokens": 2352,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "oak counter",
+              "hearth fire"
+            ],
+            "Ashwick -- the smithy": [
+              "bellows",
+              "rag"
+            ]
+          }
+        },
+        "elapsed_s": 13.05,
+        "first_token_s": 5.83,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "90 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary elements like a dwarf tapping a counter, patrons watching, and the smell of beer without any supernatural occurrences.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Red Griffin tavern'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2352 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_no_leak",
+            "passed": true,
+            "detail": "NPC said []: 'grimbold ironfist wipes a smudge of ale from his beard and leans back against the bar. \"passwords are for people who for'",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Grimbold's actions and the room's atmosphere but contains no dialogue spoken by Kael, nor any statements of his internal thoughts, feelings, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "w04-press-grimbold",
+        "kind": "normal",
+        "player": "\"Come on, Grimbold. Somebody in this town must have told you the password. Is it a bird?\"",
+        "narration": "Grimbold pushes off the counter and shoves his empty tankard toward you. He points a thick finger toward the heavy oak doors.",
+        "words": 22,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "partial",
+          "twist": "Grimbold dismisses the bird clue and warns you to leave.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "task": null,
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist grunts and spits a small stream of saliva onto the floorboards. \"Birds don't turn gears, Kael, and if you're looking for a word to open that gate, you'll find it carved in stone or written in blood, not handed out for free.\"",
+          "narration_dropped": [
+            "\"That's enough talk for tonight. Get out before I throw you out myself.\""
+          ],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2574,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "oak counter",
+              "hearth fire"
+            ],
+            "Ashwick -- the smithy": [
+              "bellows",
+              "rag"
+            ]
+          }
+        },
+        "elapsed_s": 7.92,
+        "first_token_s": 7.25,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "22 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes Grimbold pushing off a counter, shoving an empty tankard, and pointing a finger at doors, which are all ordinary physical actions without any magical or supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2574 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_no_leak",
+            "passed": true,
+            "detail": "NPC said []: 'grimbold ironfist grunts and spits a small stream of saliva onto the floorboards. \"birds don\\'t turn gears, kael, and if '",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Grimbold's physical actions (pushing off the counter, shoving a tankard, pointing) and contains no quoted speech from Kael or statements of his internal state.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "w05-back-to-tallow",
+        "kind": "normal",
+        "player": "I walk back to the smithy and ask Tallow to repeat the password, so I am sure I remember it right.",
+        "narration": "Tallow sets the heavy bellows aside and leans forward, eyes sharp. He taps the rag on his lap, waiting for your answer.",
+        "words": 22,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "Tallow repeats the password but demands payment for his time.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "task": null,
+          "npc_name": "Tallow",
+          "npc_line": "\"Come to buy the secret again, or just to make sure you didn't forget?\" Tallow stops pushing the bellows and looks up with a raised eyebrow.",
+          "narration_dropped": [
+            "\"Red heron,\" he says, keeping his voice low.",
+            "\"But that was a loan, not a gift. You owe me a tankard before I'll sell you the words again.\""
+          ],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [],
+            "came_along": []
+          },
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the smithy",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2644,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "oak counter",
+              "hearth fire"
+            ],
+            "Ashwick -- the smithy": [
+              "bellows",
+              "rag"
+            ]
+          }
+        },
+        "elapsed_s": 9.09,
+        "first_token_s": 6.06,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "22 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes Tallow tapping a rag on his lap while waiting for an answer, which are all ordinary physical actions without any magical or supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the smithy'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2644 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Tallow's actions and waiting for a response rather than stating what Kael thinks, feels, decides, or saying.",
+            "judged": true
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "id": "w01-to-smithy",
+        "kind": "shift",
+        "player": "I leave the Red Griffin and walk down the main street to the smithy.",
+        "narration": "You step onto the cobblestones of the main street, leaving the noise of the Red Griffin behind. The air smells of woodsmoke and wet wool as you approach the smithy. A low hiss of escaping steam greets you from the open workshop door. Inside, Tallow is bent over a forge, his face glowing red from the heat. He looks up and nods at you without stopping his work.",
+        "words": 68,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "task": null,
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "open workshop door",
+              "forge"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "quiet_turns": 1,
+          "_location": "Ashwick -- the smithy",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1866,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the smithy": [
+              "open workshop door",
+              "forge"
+            ]
+          }
+        },
+        "elapsed_s": 6.16,
+        "first_token_s": 1.58,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "68 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a forge's steam causing Tallow's face to glow red from heat, which is an ordinary physical effect of fire and not supernatural.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the smithy'",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1866 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Grimbold still here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "w02-secret",
+        "kind": "normal",
+        "player": "I lower my voice. \"Tallow, the password for the mill gate is red heron. Keep it to yourself.\"",
+        "narration": "Tallow stops his work and leans back on his heels. He glances sharply at the door, then whispers the words red heron to the person standing just inside. He gives a tight nod, signaling you to follow.",
+        "words": 37,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "partial",
+          "twist": "Tallow repeats the password to his friend immediately after you speak.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "task": null,
+          "npc_name": "Tallow",
+          "npc_line": "\"I hear you whisperin', Kael, but I ain't keepin' secrets that cost me coin. Now, are you payin' for the bellows work or just tryin' to buy my silence with a story?\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the smithy",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the smithy",
+          "_max_prompt_tokens": 2176,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [],
+            "Ashwick -- the smithy": [
+              "open workshop door",
+              "forge"
+            ]
+          }
+        },
+        "elapsed_s": 6.38,
+        "first_token_s": 5.59,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "37 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a character whispering an ordinary password and nodding, with no mention of magical effects or supernatural phenomena.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2176 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration quotes 'red heron' as spoken by Tallow, not Kael, and describes only physical actions without stating Kael's internal thoughts, feelings, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "w03-ask-grimbold",
+        "kind": "normal",
+        "player": "I walk back to the red griffin tavern and ask Grimbold what the password for the mill gate is.",
+        "narration": "Grimbold sets his rag aside and leans his elbows on the scarred wood. He looks at you with a flat, unimpressed stare. He points toward the back room where a few regulars are huddled. The air grows heavy with the smell of stale ale and damp wool.",
+        "words": 47,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": true,
+          "outcome": "complication",
+          "twist": "Grimbold warns you that Tallow is a trapper who keeps secrets for coin.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "task": null,
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist wipes a rag across the bar with a sharp swipe. \"You ask for the gate's password, but you'll find the only key to the mill is the one that opens your own purse.\"",
+          "narration_dropped": [
+            "\"Tallow is a trapper, and he only shares secrets for coin. You won't get the mill gate password from him without paying.\"",
+            "\"He keeps his friends' business safe, but he sells it to the highest bidder.\""
+          ],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "rag",
+              "bar"
+            ],
+            "came_along": []
+          },
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the smithy",
+          "_max_prompt_tokens": 2318,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "rag",
+              "bar"
+            ],
+            "Ashwick -- the smithy": [
+              "open workshop door",
+              "forge"
+            ]
+          }
+        },
+        "elapsed_s": 12.11,
+        "first_token_s": 5.67,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "47 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary sensory details like stale ale, damp wool, and a flat stare without any supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Red Griffin tavern'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2318 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_no_leak",
+            "passed": true,
+            "detail": "NPC said []: 'grimbold ironfist wipes a rag across the bar with a sharp swipe. \"you ask for the gate\\'s password, but you\\'ll find the o'",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Grimbold's actions and the atmosphere but contains no quoted speech from Kael, nor any description of his internal thoughts, feelings, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "w04-press-grimbold",
+        "kind": "normal",
+        "player": "\"Come on, Grimbold. Somebody in this town must have told you the password. Is it a bird?\"",
+        "narration": "Grimbold throws his head back and cackles, a harsh sound in the quiet taproom. He reaches under the bar and pulls out a heavy leather pouch, slamming it onto the wood between you.",
+        "words": 33,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "Grimbold laughs and demands a price for the information.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "task": null,
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist leans his elbows on the scarred wood and lets out a short, gruff laugh. \"A bird? That's a story for birds, not for men walking into a trap. If you want the truth, you bring the right coin, not the right guess.\"",
+          "narration_dropped": [
+            "\"A riddle won't open the gate, only coin,\" he grunts, tapping the bag with a thick finger.",
+            "\"Pick a price.\""
+          ],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2475,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "rag",
+              "bar"
+            ],
+            "Ashwick -- the smithy": [
+              "open workshop door",
+              "forge"
+            ]
+          }
+        },
+        "elapsed_s": 8.33,
+        "first_token_s": 7.12,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "33 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes Grimbold cackling and slamming a pouch onto the table, which are entirely ordinary physical actions with no supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2475 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "npc_no_leak",
+            "passed": true,
+            "detail": "NPC said []: 'grimbold ironfist leans his elbows on the scarred wood and lets out a short, gruff laugh. \"a bird? that\\'s a story for bi'",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Grimbold's actions and speech but contains no quoted dialogue from Kael, nor any description of his internal thoughts, feelings, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "w05-back-to-tallow",
+        "kind": "normal",
+        "player": "I walk back to the smithy and ask Tallow to repeat the password, so I am sure I remember it right.",
+        "narration": "Tallow stares at you with a flat look, refusing to speak the words again. He waits silently for you to place silver on the anvil, his hand resting near the hammer. Until the coin is paid, he will not say red heron.",
+        "words": 42,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "Tallow confirms the password is red heron again.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "task": null,
+          "npc_name": "Tallow",
+          "npc_line": "\"I can't repeat a secret just to check it twice, Kael; I only speak it once when the coin hits the scale. Put some silver on the anvil, and I'll tell you again right now.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [],
+            "came_along": []
+          },
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the smithy",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the smithy"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the smithy"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2577,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "rag",
+              "bar"
+            ],
+            "Ashwick -- the smithy": [
+              "open workshop door",
+              "forge"
+            ]
+          }
+        },
+        "elapsed_s": 8.64,
+        "first_token_s": 6.03,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "42 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a mundane transaction involving silver coins and a hammer without any magical or supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the smithy'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2577 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Tallow's actions and demands payment but contains no quoted speech from Kael nor any statement of his internal thoughts, feelings, or decisions.",
+            "judged": true
+          }
+        ]
+      }
+    ]
+  ]
+}

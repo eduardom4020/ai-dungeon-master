@@ -73,6 +73,8 @@ class Pack:
         """Speech marked with a dash, in quotes. "— pergunta ela." after a
         question is the narrator's, not speech."""
         rest = re.sub(r"^\s*[—–]\s*", "", line)
+        if rest != line and rest[:1] in "\"“":  # both marks: — "Paga bem."
+            return rest
         first = re.match(r"[^\W\d_]+", rest)
         if rest != line and first and first.group(0).lower() in self.stems("speech_verbs"):
             return rest
