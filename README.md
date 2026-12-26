@@ -116,7 +116,7 @@ It saves your answers in `launcher.json` in the project folder. That file is onl
 | Timeline | What happened, day by day |
 | What I know | A map of everything your character knows and how it connects |
 | Notes | Your own notes, saved with your game |
-| Settings | Text speed and size, a plain font, effects, reduced motion, voices and volumes, suggestions on or off |
+| Settings | Language, text speed and size, a plain font, effects, reduced motion, voices and volumes, suggestions on or off |
 
 Drag a panel by its title to move it: to the left, right or bottom edge, onto another panel (they become tabs), or anywhere else to make it float. The game remembers where you put them.
 
@@ -170,6 +170,18 @@ While it works, the steps scroll by and each question appears as a card. When it
 > To design a visual style by hand, see [game/themes/README.md](game/themes/README.md).
 
 ---
+
+### Play in Portuguese (pt-BR)
+
+Choose **Settings > Language > Português (Brasil)** on the start screen. The window changes at once, and the story is in Portuguese from the next game you start or continue. The voices speak English only for now, so a game in Portuguese has no speech.
+
+A world you create after that is translated when it's built. To translate a world you already have, run:
+
+```
+.venv\Scripts\python poc\create_session.py --translate <world id> --lang pt-BR
+```
+
+(with `llama-server` running). It prints any name worth checking. You can change names in the world's `lang\pt-BR\names.json` and run it again.
 
 ## 5. When something goes wrong
 

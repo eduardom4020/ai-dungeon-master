@@ -65,6 +65,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
              on_npc_sentence=None, on_verdict=None, on_meta_answer=None):
     """on_timing(event:str, elapsed_s:float), called at key points in the turn
     (elapsed_s is measured from the start of this call):
+      'judged'      -- the claim judge has ruled (did the player invent a fact?)
       'verdict'     -- the Referee/Router's judgment + routing decision is
                         done (the "thought" behind the scene, never shown to
                         the player)
@@ -196,6 +197,13 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             world.npcs[addressee].location = world.location
             found_npc = addressee
 
+    # Did the player invent something about the world? Asked first, on every
+    # turn (judge.py). An action the player just confirmed was already judged.
+    ruling = None
+    if not move_on:
+        ruling = {"claim": None} if played_pending else agents.judge_claim(world, player_input)
+        mark("judged")
+
     # EXPERIMENTAL -- see CLAUDE.md "Verdict-skip experiment". Skips the
     # Referee/Router call entirely for turns the heuristic judges simple.
     # NPC-addressing is decided separately/deterministically either way, so
@@ -209,7 +217,8 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                    "rationale": "/dm: the player asked the story to move on"}
         mark("verdict")
         judged(verdict)
-    elif not is_meta and not agents.may_end_scene(player_input) and agents.looks_simple(player_input, world):
+    elif (not (ruling and ruling["claim"]) and not agents.may_end_scene(player_input)
+          and agents.looks_simple(player_input, world)):
         addresses_npc_fast = agents.addresses_active_npc(player_input, world)
         verdict = {
             "turn_type": "dialogue" if addresses_npc_fast else "action",
@@ -226,37 +235,8 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             print(f"\n[router+referee] SKIPPED (heuristic: simple) {verdict}\n")
     else:
         verdict = agents.judge_action(world, player_input)
-        # Second opinion: the big Referee call left 'it starts to rain'
-        # unflagged in 3 of 9 eval runs (one field among many). For inputs
-        # that look like statements about the world, ask one narrow
-        # yes/no question instead. Costs one short call, only on suspect turns.
-        if (not verdict.get("player_assertion") and not is_meta
-                and agents.suspects_world_fact(player_input)):
-            claim = agents.check_world_claim(player_input)
-            if claim:
-                verdict.update(
-                    player_assertion=claim["assertion"], not_true=claim["not_true"],
-                    twist="", scene_shift=False,
-                    rationale=str(verdict.get("rationale", "")) + " | world-claim check: flagged",
-                )
-        # A "claim" that only exists inside the player's quoted speech is a
-        # lie or bluff Kael SAID -- his to choose, not an invented world fact.
-        if verdict.get("player_assertion") and agents.claim_is_only_speech(
-                player_input, verdict["player_assertion"]):
-            verdict["rationale"] = (str(verdict.get("rationale", "")) +
-                                    f" | cleared: only in quoted speech ({verdict['player_assertion']!r})")
-            verdict["player_assertion"], verdict["not_true"] = "", ""
-        # Likewise a "claim" that is only what the player ASKS about (Day 5),
-        # or only that a character who IS here is here.
-        for guard, why in ((lambda a: agents.claim_is_only_asked(player_input, a), "only asked about"),
-                           (lambda a: agents.claim_is_only_presence(a, world), "only that someone here is here"),
-                           (lambda a: agents.claim_is_only_travel(player_input, a, world), "only going to a known place"),
-                           (lambda a: agents.claim_names_unmentioned_npc(player_input, a, world),
-                            "about a character the player did not mention")):
-            if verdict.get("player_assertion") and guard(verdict["player_assertion"]):
-                verdict["rationale"] = (str(verdict.get("rationale", "")) +
-                                        f" | cleared: {why} ({verdict['player_assertion']!r})")
-                verdict["player_assertion"], verdict["not_true"] = "", ""
+        verdict = (agents.apply_ruling(verdict, ruling) if ruling
+                   else agents.rule_claim(world, player_input, verdict, is_meta))
         mark("verdict")
         judged(verdict)
         if verbose:

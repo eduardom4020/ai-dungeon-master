@@ -30,6 +30,7 @@ var _tone: Label
 var _where: Label
 var _status: Label
 var _begin: Button
+var _tips: VBoxContainer
 var _dots := 0.0
 var _status_text := ""
 
@@ -69,17 +70,8 @@ func _init() -> void:
 	tips.name = "how_to_play"
 	tips.add_theme_constant_override("separation", 6)
 	box.add_child(tips)
-	for t in HOW_TO_PLAY:
-		var l := RichTextLabel.new()
-		l.bbcode_enabled = true
-		l.fit_content = true
-		l.scroll_active = false
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(580, 0)
-		l.add_theme_font_size_override("normal_font_size", 14)
-		l.add_theme_font_size_override("bold_font_size", 14)
-		l.text = "[b]%s.[/b] %s" % [t[0], t[1].replace("[", "[lb]")]
-		tips.add_child(l)
+	_tips = tips
+	_fill_tips()
 	box.add_child(HSeparator.new())
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
@@ -97,6 +89,24 @@ func _init() -> void:
 	row.add_child(_begin)
 
 
+## How to play, in the window's language (again when it changes).
+func _fill_tips() -> void:
+	for c in _tips.get_children():
+		_tips.remove_child(c)
+		c.queue_free()
+	for t in HOW_TO_PLAY:
+		var l := RichTextLabel.new()
+		l.bbcode_enabled = true
+		l.fit_content = true
+		l.scroll_active = false
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(580, 0)
+		l.add_theme_font_size_override("normal_font_size", 14)
+		l.add_theme_font_size_override("bold_font_size", 14)
+		l.text = "[b]%s.[/b] %s" % [tr(t[0]), tr(t[1]).replace("[", "[lb]")]
+		_tips.add_child(l)
+
+
 func _label(parent: Control, text: String, size: int, color: Color) -> Label:
 	var l := Label.new()
 	l.text = text
@@ -112,6 +122,7 @@ func _label(parent: Control, text: String, size: int, color: Color) -> Label:
 func open(resuming := false) -> void:
 	card = {}
 	ready_now = false
+	_fill_tips()
 	_caption.text = "Resuming your session" if resuming else "Setting up your session"
 	_title.text = ""
 	_tone.text = ""
@@ -132,7 +143,7 @@ func show_card(c: Dictionary) -> void:
 	if bool(c.get("resumed", false)):
 		_where.text = "You're back where you left off."
 	elif place != "":
-		_where.text = "You begin at %s%s." % [place, (", " + clock) if clock != "" else ""]
+		_where.text = tr("You begin at %s%s.") % [place, (", " + clock) if clock != "" else ""]
 	else:
 		_where.text = ""
 
@@ -140,6 +151,7 @@ func show_card(c: Dictionary) -> void:
 func set_status(text: String) -> void:
 	if ready_now or text == "":
 		return
+	text = tr(text)
 	_status_text = text.trim_suffix("...").trim_suffix(".")
 	_status.text = text
 

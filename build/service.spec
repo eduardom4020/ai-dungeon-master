@@ -25,6 +25,8 @@ datas += [("../game/themes/*.json", "themes")]
 # The audio workers (phase 8) are run by the audio models' own Pythons, not
 # imported: they ship as plain files next to the service.
 datas += [("../poc/audio/*.py", "audio")]
+# The languages the game can be played in (poc/language.py).
+datas += [("../poc/lang/*.json", "lang")]
 
 a = Analysis(
     ["../poc/service.py"],
@@ -35,7 +37,8 @@ a = Analysis(
                                    "orchestrator", "world_state", "world_graph", "wikiformats",
                                    "speaker_style", "theme_schema", "knowledge", "suggestions",
                                    "creator_remote", "create_session", "session_dev", "creator_style",
-                                   "sound_plan", "audio_library", "sound_designer", "sound_mix", "pronounce", "speakers"],
+                                   "sound_plan", "audio_library", "sound_designer", "sound_mix", "pronounce", "speakers",
+                                   "language", "wiki_translate", "judge"],
     excludes=["torch", "tensorflow", "chromadb", "sentence_transformers", "phonemizer",
               "espeakng_loader", "tkinter", "matplotlib", "IPython", "pytest"],
     noarchive=False,

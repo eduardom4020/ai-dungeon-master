@@ -85,6 +85,7 @@ def main():
     ap.add_argument("--turns", type=int, default=10)
     ap.add_argument("--out")
     ap.add_argument("--wav-dir")
+    ap.add_argument("--lang", help="play in this language, e.g. pt-BR; the replayed lines are then in it")
     a = ap.parse_args()
     inputs = [json.loads(l)["input"] for l in Path(a.replay).read_text(encoding="utf-8").splitlines()
               if l.strip() and json.loads(l).get("input")][:a.turns]
@@ -95,6 +96,8 @@ def main():
         assert json.loads(ws.recv(timeout=10))["type"] == "hello"
         ready = json.loads(ws.recv(timeout=60))
         print("ready:", ready)
+        if a.lang:
+            ws.send(json.dumps({"type": "settings", "language": a.lang, "voice": False, "suggestions": False}))
         opening = run_turn(ws, {"type": "start", "world": a.world})
         # "start" answers with "opened" first, then the opening turn.
         print(f"opening: first text {opening.get('first_text', 0):.2f}s, first audio "

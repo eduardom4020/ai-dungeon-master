@@ -40,7 +40,7 @@ Plus two **sound models** (ACE-Step 1.5, MOSS-SoundEffect v2) that only run whil
 
 **Testing** (details in `game/README.md`; the release gate runs them all)
 - **No model needed:**
-  - the probes `probe_routing`, `probe_world_state`, `probe_campaign`, `probe_theme`, `probe_knowledge` and `probe_phonetic` (with `.venv`);
+  - the probes `probe_routing`, `probe_world_state`, `probe_campaign`, `probe_theme`, `probe_knowledge`, `probe_language` and `probe_phonetic` (with `.venv`);
   - the Godot demos, e.g. `Godot --path game -- --demo-setup=<dir>`, plus `--demo-mix=<dir> --mix-audio=<a world's audio folder>`, `--demo-creator`, `--demo-reveal`, `--demo-prompt=<dir> --theme=medieval`. Each prints `ALL OK (n checks)`.
   - After adding a `class_name` script, run `Godot --headless --path game --import` once, or other scripts won't see it.
 - **The whole game, muted:** `model-experiment/release/release_gate.ps1`. It plays 50 turns per world through the window (`--autoplay`, plus `--ui-test` or `--voice-test`), saves each run's part of the service log, then runs the eval suite with `-Eval`. Summarise a run with `python poc/evals/godot_report.py <log.jsonl>`.
@@ -60,6 +60,28 @@ Plus two **sound models** (ACE-Step 1.5, MOSS-SoundEffect v2) that only run whil
 - `docs/ai-disclosure.md` must stay true. Content guardrails are still missing (open, the user's decision); they're needed before a Steam page.
 - Tags are annotated `vMAJOR.MINOR.PATCH` (v0.7.0 = milestone 1). `poc/service.py` `VERSION` matches the tag.
 - The repo is public: scan every diff for personal paths or names before pushing.
+
+## Other languages (Dec 2026, `docs/multilingual-plan.md`)
+
+- **The engine stays in English; `poc/language.py` translates at the edge.** Never send player text in another language to `agents.py`: its patterns and the embedding model are English-only (2 of 10 decisions survived Portuguese). The saved game is always English.
+- A language = `poc/lang/<code>.json` (engine side) + `game/lang/<code>.json` (the window). When you add or change a fixed line the service sends, or a label in the window, add it to both packs or it goes through the model (service) or stays English (window).
+- `Game.send` goes through a queue when a language is on (`_translate_out`): messages keep their order; only that thread translates.
+- **What is never translated** (the user, Dec 26): given names, surnames, and invented place names (Ashwick, Winterfell, Blackpine). Titles, trades and places made of ordinary words are ("Capitão John", "Joel Estalajadeiro", "Monte da Destruição").
+  - People: `person_words()`, code only; titles are in `_TITLES`. Characters met in play: `know_people()`.
+  - Other names: the model sorts each word into name or word (`own_words()`), and a dictionary word is never a name. Code then rejects a translation that lost a protected word.
+  - A pack's `terms` are fixed translations of everyday trades and places; add to them when the model invents a word.
+- `poc/wiki_translate.py` is the build step (`create_session.py --lang` / `--translate`). `names.json` can be edited by the Creator; the rest is regenerated.
+- `python evals/probe_language.py` (no model) covers all of it. Add its files to `build/service.spec` if you split a module.
+- Voices are English only, so speech is off in other languages. espeak-ng is GPL: don't add it.
+- Compare a session in both languages with `python evals/lang_play.py --out x.json` (needs the model).
+
+## The claim judge (Dec 25, 2026, `poc/judge.py`)
+
+- **It decides what is an invented fact, on every turn** (not `/dm` lines or a confirmed "yes"). Same model as the DM, own settings: short prompt with no story, temperature 0, schema-forced. The model labels the parts of the line; `judge.decide()` rules.
+- The old chain (`agents.rule_claim`: Referee flag, `suspects_world_fact`, `check_world_claim`, the `claim_is_only_*` guards) runs only if the judge fails, or with `ADM_JUDGE=off`.
+- Still code: who is addressed, movement, time, yes/no, the narration filter.
+- `evals/probe_judge.py` (no model); `evals/judge_bench.py` (model). `judge_lines.json`: tune on `dev` only, never on `heldout`.
+- Run any script against the game's own model settings with `model-experiment/release/with_llama.ps1 evals\judge_bench.py`.
 
 ## Running the PoC (the terminal version)
 

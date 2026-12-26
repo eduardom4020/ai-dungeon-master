@@ -89,7 +89,7 @@ func _refill() -> void:
 		if kids.is_empty():
 			continue
 		var head := tree.create_item(root)
-		head.set_text(0, "%s (%d)" % [g[1], kids.size()])
+		head.set_text(0, "%s (%d)" % [tr(g[1]), kids.size()])
 		head.set_selectable(0, false)
 		head.set_custom_color(0, pc["title"])
 		kids.sort_custom(func(a, b): return str(entries[a]["name"]).naturalnocasecmp_to(str(entries[b]["name"])) < 0)
@@ -101,7 +101,7 @@ func _refill() -> void:
 			it.set_tooltip_text(0, str(e.get("short", "")))
 			if e.get("level") == "player":
 				it.set_custom_color(0, pc["muted"])
-				it.set_text(0, str(e["name"]) + "  (only you know)")
+				it.set_text(0, str(e["name"]) + "  " + tr("(only you know)"))
 			if id == current:
 				it.select(0)
 	if current != "" and not entries.has(current):
@@ -144,20 +144,20 @@ func _render(id: String) -> void:
 				  "player": "only you, the player, know this: your character doesn't"}.get(str(e.get("level", "")), "")
 	var t := "[font_size=%d][color=#%s]%s[/color][/font_size]\n" % [(pack.size() + 5) if pack else 22,
 		(pc["title"] as Color).to_html(), LinkText.esc(str(e["name"]))]
-	t += "[color=#%s]%s · %s[/color]\n" % [muted, kind, level]
+	t += "[color=#%s]%s · %s[/color]\n" % [muted, tr(kind), tr(level)]
 	for s in e.get("status", []):
 		t += LinkText.esc(str(s)) + "\n"
 	if str(e.get("text", "")) != "":
 		t += "\n" + LinkText.esc(str(e["text"])) + "\n"
 	var others: Array = e.get("names", []).filter(func(n): return str(n).to_lower() != str(e["name"]).to_lower())
 	if not others.is_empty():
-		t += "\n[color=#%s]Also called:[/color] %s\n" % [muted, LinkText.esc(", ".join(others))]
+		t += "\n[color=#%s]%s[/color] %s\n" % [muted, tr("Also called:"), LinkText.esc(", ".join(others))]
 	var seen: Array = e.get("seen", [])
 	if not seen.is_empty():
-		t += "\n[color=#%s]What you saw and heard[/color]\n" % muted
+		t += "\n[color=#%s]%s[/color]\n" % [muted, tr("What you saw and heard")]
 		for s in seen:
 			var where := " · ".join([str(s.get("clock", "")), str(s.get("place", ""))].filter(func(x): return x != ""))
-			var ooc := "  (out of character)" if s.get("level") == "player" else ""
+			var ooc := "  " + tr("(out of character)") if s.get("level") == "player" else ""
 			t += "[color=#%s][font_size=%d]%s%s[/font_size][/color]\n%s\n" % [muted, (pack.size() - 3) if pack else 13,
 				LinkText.esc(where), ooc, LinkText.esc(str(s.get("text", "")))]
 	detail.text = t

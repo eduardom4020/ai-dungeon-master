@@ -232,6 +232,21 @@ def sound_step(world_id: str, io: RemoteInterviewer) -> None:
         _generate(wd, io, regen)
 
 
+def translate_step(world_id: str, io: RemoteInterviewer, lang: str) -> bool:
+    """The world in the player's language. False if the person stopped it."""
+    import create_session
+    import language
+    import wiki_translate
+    if language.pack(lang) is None:
+        return True
+    try:
+        create_session.translate(world_id, lang, io, cancel=io.stopped)
+    except wiki_translate.Cancelled:
+        io.say("Stopped the translation. What was already translated is kept, and the game does the rest as you play.")
+        return False
+    return True
+
+
 def names_step(world_id: str, io: RemoteInterviewer, voice_on: bool) -> None:
     """How the narrator says the world's names: a respelling for each name the
     voice's dictionary doesn't know, to hear (▶) and fix."""
@@ -293,8 +308,10 @@ def _generate(wd, io: RemoteInterviewer, only) -> None:
 
 
 def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world: str = "",
-        voice_on: bool = False) -> str:
+        voice_on: bool = False, lang: str = "") -> str:
     """Make a world (mode "new" or "wiki"), or restyle one ("style").
+    lang: the player's language; the world is translated into it too (before
+    the sounds: that step stops the story model). "translate" only does that.
     Returns the world id. A world left half-made by a cancel is removed."""
     import shutil
     from pathlib import Path
@@ -306,6 +323,10 @@ def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world:
     if mode == "style":
         camp = campaign.load(world)
         creator_style.choose_style(camp, io, camp.canon_text())
+        io.done(world)
+        return world
+    if mode == "translate":
+        translate_step(world, io, lang)
         io.done(world)
         return world
     if mode == "names":
@@ -338,6 +359,9 @@ def run(mode: str, io: RemoteInterviewer, name: str = "", wiki: str = "", world:
         raise
     finally:
         io.hold_done = False
+    if not translate_step(world_id, io, lang):  # stopped: the world itself is kept
+        io.done(world_id)
+        return world_id
     try:
         sound_step(world_id, io)
     except Cancelled:  # the world itself is finished and kept, with what's made of its library

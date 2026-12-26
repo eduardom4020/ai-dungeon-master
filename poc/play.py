@@ -13,6 +13,7 @@ of the world's wiki (campaigns/<world>/sessions/<session>/), so the world
 itself stays exactly as the Creator left it and can be replayed from there.
 """
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -66,6 +67,9 @@ def seed_world(campaign_name: str = "") -> WorldState:
     return world
 
 
+_SENTENCE = re.compile(r'.+?(?:[.!?…]+["”’]?(?=\s|$)|$)', re.S)
+
+
 def print_help():
     print(
         "\nCommands:\n"
@@ -102,8 +106,15 @@ def main():
     ap.add_argument("--campaign", help=argparse.SUPPRESS)  # the Day 5 name of --world
     ap.add_argument("--no-campaign", action="store_true", help="the original hand-written seed")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--lang", metavar="CODE", help="play in this language, e.g. pt-BR (language.py)")
     args = ap.parse_args()
     verbose = args.verbose
+    lang = None
+    if args.lang:
+        import language
+        lang = language.pack(args.lang)
+        if lang is None and args.lang.lower() != "en":
+            ap.error(f"no language {args.lang!r}; there is: {', '.join(language.codes()[1:])}")
     if args.sessions is not None:
         if args.sessions:
             print("\n".join(campaign.sessions(args.sessions)) or f"no sessions in {args.sessions}")
@@ -182,11 +193,31 @@ def main():
 
             def show(p):
                 pieces.append(p)
-                print(p, end="", flush=True)
+                if not tr:
+                    print(p, end="", flush=True)
             orchestrator.open_session(world, stream_cb=show)
+            if tr:
+                show_translated("".join(pieces))
+                tr.save()
             print()
             transcript("DM", "".join(pieces))
             world.save(state["path"])
+
+    def translator():
+        import wiki_translate
+        if world.campaign and not wiki_translate.has_names(world.campaign, lang.code):
+            print(f"[{lang.preparing}]")
+            wiki_translate.translate_world(world.campaign, lang.code, names_only=True)
+        return language.Translator(lang, campaign.world_dir(world.campaign) if world.campaign else None,
+                                   Path(state["path"]).parent / f"language-{lang.code}.json")
+
+    tr = translator() if lang else None
+
+    def show_translated(text: str, speaker: str = ""):
+        """The terminal shows a finished text at once, translated a few sentences per call."""
+        parts = [s.strip() for s in _SENTENCE.findall(text) if s.strip()]
+        tr.prime([(s, speaker) for s in parts])
+        print(" ".join(tr.text(s, speaker) for s in parts))
 
     open_if_new()
 
@@ -222,6 +253,7 @@ def main():
                 # with a fresh copy of its wiki (this one stays saved).
                 print(f"[session {state['ref']} saved; resume it with --resume {state['ref']}]")
                 world = new_session(world_id)
+            tr = translator() if lang else None
             open_if_new()
             continue
         if player_input == "/session":
@@ -247,23 +279,38 @@ def main():
         print()
 
         def on_token(piece):
-            print(piece, end="", flush=True)
+            if not tr:
+                print(piece, end="", flush=True)
 
         def on_thinking():
             print("[thinking...]\n")
 
         def on_note(note):
-            print(f"[DM, out of character] {note}\n")
+            print(f"[DM, out of character] {tr.text(note) if tr else note}\n")
 
         def on_npc_line(name, line):
-            print(f"{name}: {line}\n")
+            if tr:
+                print(f"{tr.name(name) or name}: ", end="")
+                show_translated(line, name)
+                print()
+            else:
+                print(f"{name}: {line}\n")
+
+        said = player_input
+        if tr:
+            if world.graph.node("C0").get("awaiting_character"):
+                tr.own["about"] = player_input[:240]
+            player_input = tr.to_engine(player_input)
 
         dm_text, verdict = orchestrator.run_turn(
             world, player_input, stream_cb=on_token, verbose=verbose,
             on_thinking=on_thinking, on_note=on_note, on_npc_line=on_npc_line,
         )
+        if tr:
+            show_translated(dm_text or "")
+            tr.save()
         print()
-        transcript("PLAYER", player_input)
+        transcript("PLAYER", player_input if said == player_input else f"{player_input}  ({said})")
         npc = f"{verdict.get('npc_name')}: {verdict.get('npc_line')}\n" if (verdict or {}).get("npc_line") else ""
         transcript("DM", npc + (dm_text or ""))
         world.save(state["path"])

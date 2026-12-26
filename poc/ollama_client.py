@@ -85,7 +85,8 @@ def _chat_llamacpp(messages, stream, options, json_format, on_token, role):
         if k in _LLAMACPP_OPTS:
             payload[_LLAMACPP_OPTS[k]] = v
     if json_format:
-        payload["response_format"] = {"type": "json_object"}
+        payload["response_format"] = {"type": "json_object"} if json_format is True else \
+            {"type": "json_schema", "json_schema": {"name": "reply", "schema": json_format, "strict": True}}
     if USE_SLOTS:
         payload["id_slot"] = SLOT_OF_ROLE.setdefault(role, len(SLOT_OF_ROLE) % N_SLOTS)
     req = urllib.request.Request(LLAMACPP_URL + "/v1/chat/completions", data=json.dumps(payload).encode("utf-8"),
@@ -130,7 +131,8 @@ def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
 
     options: dict of generation params (temperature, top_k, top_p, ...) --
         left to the caller so each agent role can carry its own tuning.
-    json_format: request strict JSON output (Ollama's `format: "json"`).
+    json_format: request strict JSON output (Ollama's `format: "json"`), or a
+        JSON schema (a dict) the reply is forced to follow.
     on_token: callback(piece:str) invoked per chunk when stream=True. If it
         returns True, generation stops early (the connection is closed, which
         makes Ollama stop generating) and the content so far is returned.
@@ -152,7 +154,7 @@ def chat(messages, model=DEFAULT_MODEL, stream=False, options=None,
     }
     payload["options"] = {"num_ctx": NUM_CTX, **LOAD_OPTIONS, **(options or {})}
     if json_format:
-        payload["format"] = "json"
+        payload["format"] = "json" if json_format is True else json_format
 
     req = urllib.request.Request(
         OLLAMA_URL,

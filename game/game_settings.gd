@@ -5,6 +5,7 @@ extends RefCounted
 ## GameSettings.get_value("text_speed"). The Settings panel edits them.
 
 const DEFAULTS := {
+	"language": "en",         # the window and the story (game/lang, poc/lang)
 	"text_speed": 1.0,        # the reveal's speed, times each delivery's own pace
 	"text_scale": 1.0,        # text size, times the theme's
 	"plain_font": false,      # one plain, readable font everywhere, over every theme

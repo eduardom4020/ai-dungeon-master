@@ -1739,6 +1739,96 @@ def claim_is_only_travel(player_input: str, assertion: str, world: WorldState) -
     return not rest
 
 
+def rule_claim(world: WorldState, player_input: str, verdict: dict, is_meta: bool = False) -> dict:
+    """The Referee's ruling on invented facts, after the second opinion and
+    the guards that clear a wrongly flagged line. Changes and returns verdict."""
+    # Second opinion: the big Referee call left 'it starts to rain'
+    # unflagged in 3 of 9 eval runs (one field among many). For inputs
+    # that look like statements about the world, ask one narrow
+    # yes/no question instead. Costs one short call, only on suspect turns.
+    if (not verdict.get("player_assertion") and not is_meta
+            and suspects_world_fact(player_input)):
+        claim = check_world_claim(player_input)
+        if claim:
+            verdict.update(
+                player_assertion=claim["assertion"], not_true=claim["not_true"],
+                twist="", scene_shift=False,
+                rationale=str(verdict.get("rationale", "")) + " | world-claim check: flagged",
+            )
+    # A "claim" that only exists inside the player's quoted speech is a
+    # lie or bluff Kael SAID -- his to choose, not an invented world fact.
+    if verdict.get("player_assertion") and claim_is_only_speech(
+            player_input, verdict["player_assertion"]):
+        verdict["rationale"] = (str(verdict.get("rationale", "")) +
+                                f" | cleared: only in quoted speech ({verdict['player_assertion']!r})")
+        verdict["player_assertion"], verdict["not_true"] = "", ""
+    # Likewise a "claim" that is only what the player ASKS about (Day 5),
+    # or only that a character who IS here is here.
+    for guard, why in ((lambda a: claim_is_only_asked(player_input, a), "only asked about"),
+                       (lambda a: claim_is_only_presence(a, world), "only that someone here is here"),
+                       (lambda a: claim_is_only_travel(player_input, a, world), "only going to a known place"),
+                       (lambda a: claim_names_unmentioned_npc(player_input, a, world),
+                        "about a character the player did not mention")):
+        if verdict.get("player_assertion") and guard(verdict["player_assertion"]):
+            verdict["rationale"] = (str(verdict.get("rationale", "")) +
+                                    f" | cleared: {why} ({verdict['player_assertion']!r})")
+            verdict["player_assertion"], verdict["not_true"] = "", ""
+    return verdict
+
+
+# The claim judge (judge.py, Dec 25) decides what is an invented fact, on
+# every turn. On 40 lines neither side was tuned on it caught 18 of 20 invented
+# facts; the chain above (fast path, Referee flag, second opinion, guards)
+# caught 8; no false alarms from either. ADM_JUDGE=off = the old chain, which
+# is also the fallback when the judge gives no usable answer.
+JUDGE_ON = os.environ.get("ADM_JUDGE", "on") != "off"
+
+
+def judge_claim(world: WorldState, player_input: str):
+    """{"claim": {"assertion", "not_true"} or None}, or None if the judge is
+    off or failed: then the old chain rules."""
+    if not JUDGE_ON:
+        return None
+    import judge
+    try:
+        ruling = judge.read_claim(world, player_input, chat=chat)
+    except ValueError as e:
+        print(f"[{e}] -- the old checks rule this turn", flush=True)
+        return None
+    if ruling["claim"]:
+        claim = ruling["claim"]
+        claim["assertion"] = _name_the_subject(world, player_input, claim["assertion"])
+        if not claim["not_true"]:  # only for the wording: what the player is told did not happen
+            claim["not_true"] = (check_world_claim(claim["assertion"]) or {}).get("not_true", "")
+    return ruling
+
+
+def _name_the_subject(world: WorldState, player_input: str, assertion: str) -> str:
+    """The judge quotes the line, so a claim can start with a pronoun ("he
+    tells me everything"). Put in the character it stands for, the last one
+    here named before it: whether the NPC refuses in the story depends on it."""
+    out = []
+    for part in assertion.split("; "):
+        m = re.match(r"(?:(?:so|and|then)\s+)?(?:he|she|they)\b", part, re.IGNORECASE)
+        before = player_input.lower().split(part.lower(), 1)[0]
+        named = [(max(pos), n.name) for n in world.present_npcs() if (pos := _mention_positions(before, n))]
+        out.append(max(named)[1] + part[m.end():] if m and named else part)
+    return "; ".join(out)
+
+
+def apply_ruling(verdict: dict, ruling: dict) -> dict:
+    """The judge's word replaces the Referee's own flag, both ways."""
+    claim, flagged = ruling["claim"], verdict.get("player_assertion")
+    if claim:
+        verdict.update(player_assertion=claim["assertion"], not_true=claim["not_true"], twist="",
+                       scene_shift=False, scene_over=False)
+    else:
+        verdict.update(player_assertion="", not_true="")
+    verdict["rationale"] = str(verdict.get("rationale", "")) + (
+        " | judge: invented" if claim else f" | judge cleared: {flagged!r}" if flagged else " | judge: nothing invented")
+    return verdict
+
+
 # --- Keeping refused claims out of the story ----------------------------
 # Even with the PLAYER OVERSTEP block, the DM sometimes narrated the refused
 # claim as true ("The rain falls in sheets..."), roughly 1 in 10-25 invented

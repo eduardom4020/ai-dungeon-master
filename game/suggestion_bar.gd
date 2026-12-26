@@ -76,7 +76,7 @@ func show_actions(actions: Array) -> void:
 		c.number = i
 		c.label = str(a.get("label", ""))
 		c.reduced_motion = reduced_motion
-		c.tooltip_text = "Put \"%s\" in your prompt, to send or change" % str(a.get("text", ""))
+		c.tooltip_text = tr("Put \"%s\" in your prompt, to send or change") % str(a.get("text", ""))
 		c.size_flags_horizontal = Control.SIZE_SHRINK_END
 		var text := str(a.get("text", ""))
 		c.chosen.connect(func(): picked.emit(text))

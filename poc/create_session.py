@@ -10,6 +10,10 @@ the Creator in the loop (the user's Day 5 design). See session_dev.py.
     python create_session.py --wiki path/to/wiki --name x --yes
     # Change only the look of an existing world (creator_style.py):
     python create_session.py --style <world id>
+    # Play in another language: translate the world too (wiki_translate.py),
+    # when it is made or later (only what changed since is translated again):
+    python create_session.py --wiki path/to/wiki --name x --lang pt-BR
+    python create_session.py --translate <world id> --lang pt-BR
 
 It ends by printing the WORLD ID (e.g. lanternfall-3f9a). Play it with:
     python play.py --world <world id>
@@ -221,6 +225,20 @@ def develop(name: str, source_wiki: Path, io: Interviewer, quick: bool = False) 
     return out_dir
 
 
+def translate(world_id: str, code: str, io, cancel=None):
+    """The world's names and wiki in the player's language (wiki_translate.py).
+    A failure never loses the world: it can be run again."""
+    import wiki_translate
+    try:
+        return wiki_translate.translate_world(world_id, code, log=io.say, cancel=cancel)
+    except wiki_translate.Cancelled:
+        raise
+    except Exception as e:  # noqa: BLE001
+        io.say(f"The translation stopped ({type(e).__name__}: {e}). The world is kept; run it again with "
+               f"--translate {world_id} --lang {code}")
+        return None
+
+
 def say_world_id(io, world_id: str):
     io.done(world_id)
 
@@ -388,14 +406,28 @@ def main():
     ap.add_argument("--yes", action="store_true", help="accept every proposal without questions")
     ap.add_argument("--style", metavar="WORLD_ID", help="only change the look of an existing world "
                     "(play sessions started after it use it)")
+    ap.add_argument("--lang", metavar="CODE", help="also translate the world into this language, e.g. pt-BR")
+    ap.add_argument("--translate", metavar="WORLD_ID", help="only translate an existing world (needs --lang)")
     args = ap.parse_args()
     io = Interviewer(auto=args.yes)
+    if args.lang:
+        import language
+        if language.pack(args.lang) is None:
+            ap.error(f"no language {args.lang!r}; there is: {', '.join(language.codes()[1:])}")
+    if args.translate:
+        if not args.lang:
+            ap.error("--translate needs --lang, e.g. --lang pt-BR")
+        if args.translate not in campaign_mod.worlds():
+            ap.error(f"no world called {args.translate!r}")
+        if translate(args.translate, args.lang, io) is None:
+            raise SystemExit(1)
+        return
     if args.style:
         camp = campaign_mod.load(args.style)
         creator_style.choose_style(camp, io, camp.canon_text())
         return
     if not (args.wiki or args.new):
-        ap.error("give --wiki PATH, --new or --style WORLD_ID")
+        ap.error("give --wiki PATH, --new, --style WORLD_ID or --translate WORLD_ID")
     name = args.name or (Path(args.wiki).name if args.wiki else "quick")
     world_id = args.id or new_world_id(name)
     if args.id and campaign_mod.world_dir(world_id).exists():
@@ -409,6 +441,8 @@ def main():
         new_without_wiki(world_id, io)
     else:
         ap.error("give --wiki PATH or --new")
+    if args.lang:
+        translate(world_id, args.lang, io)
 
 
 if __name__ == "__main__":
