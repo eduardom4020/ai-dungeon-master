@@ -208,6 +208,8 @@ def sound_step(world_id: str, io: RemoteInterviewer) -> None:
         io.say("The Sound Designer is listening to the world: its instruments, places and sounds...")
         plan = sound_designer.plan_world(wd, settings=settings, references=refs)
         sound_plan.save_plan(wd, plan)
+    elif sound_designer.add_opening(wd, plan):  # planned before the opening was part of the library
+        sound_plan.save_plan(wd, plan)
     io.say(f"Music in this style: {plan['music_style']}.")
     lib = audio_library.load_library(wd)
     missing = audio_library.todo(plan, lib)

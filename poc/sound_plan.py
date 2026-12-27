@@ -37,6 +37,8 @@ STINGERS = {
     "success": "a short bright rising chime flourish, a small victory",
 }
 
+OPENING = "sting-opening"  # heard when a new session opens; made once, with the rest of the library
+
 MAX_PLACE_KINDS = 6
 MAX_THINGS = 14
 
@@ -268,11 +270,19 @@ def apply_score(plan: dict) -> dict:
             role = "cinematic game score, main theme" if mood == "theme" else "background game score, loopable"
             c["prompt"] = ", ".join(["instrumental", style, words, *extra, role, f"{c['bpm']} bpm",
                                      c["key"].lower()] + ([] if st["voices"] == "choir" else ["no vocals"]))
-        elif c["kind"] == "stinger":
+        elif c["kind"] == "stinger" and c["id"] != OPENING:  # (the opening is about the story, not the score)
             words = sc.get("stingers", {}).get(c["id"].removeprefix("sting-"))
             c["prompt"] = (f"{words}, short musical sting" if words
                            else f"{STINGERS.get(c['id'].removeprefix('sting-'), 'a short musical sting')}, {style}")
     return plan
+
+
+def set_opening(plan: dict, words: str = "", premise: str = "") -> None:
+    """The world's opening sound, in the Sound Designer's words (else a default)."""
+    plan["clips"] = [c for c in plan["clips"] if c["id"] != OPENING] + [{
+        "id": OPENING, "kind": "stinger", "loop": False, "seconds": 5, "label": "Opening sound",
+        "prompt": words or (f"a short, striking opening sting for a story, {plan.get('music_style', '')}"
+                            + (f", the mood of: {_short(premise, 110)}" if premise else ""))}]
 
 
 def clean_plan(raw: dict, places: dict, start_place: str = "", settings: dict | None = None) -> dict:

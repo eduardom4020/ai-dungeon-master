@@ -480,8 +480,12 @@ class Mix:
         self.mood = "theme"
         self.ambience = self.ambience_for(world)
         out = {"music": self.music, "ambience": self.ambience, "mood": self.mood}
-        if fresh and self.files.get(f"sting-hook-{session_id}"):
-            out["sting"] = self.files[f"sting-hook-{session_id}"]
+        if fresh:  # one made for this session, the world's own, or (older worlds) the last session's
+            older = [cid for cid in self.files if cid.startswith("sting-hook-")]
+            sting = next((self.files[c] for c in (f"sting-hook-{session_id}", sound_plan.OPENING, *sorted(older, reverse=True))
+                          if c in self.files), "")
+            if sting:
+                out["sting"] = sting
         return out
 
     def on_verdict(self, verdict: dict, challenge: bool) -> str:

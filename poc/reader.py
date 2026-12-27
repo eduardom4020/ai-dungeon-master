@@ -30,7 +30,9 @@ Return ONLY JSON with these keys, in this order, only from what the MESSAGE says
 - along [none]: people who travel along because the message says so: "with Otto", "Otto and I", "eu e o Otto vamos", following Otto out.
 - left [none]: people who are told to wait here, or whom the character leaves behind or goes without. Not someone who is given something: "I leave Otto a coin and go" leaves a coin behind, not Otto.
 - until [no]: only if the character themself waits, sleeps, rests, hides or travels until a time of day: that time (dusk, sunset, anoitecer are evening; nightfall, "até a noite" are night; sunrise, amanhecer are dawn). Not when a time is only spoken about ("I'll be back by dawn").
-- next [false]: true only if they sleep through the night or the next day comes.
+- next [false]: true only if they go to sleep for the night ("vou dormir"), or do something until the next day.
+- hours [false]: true only if what they do NOW takes hours: a nap, hours of work or training, a journey to a distant place, exploring a whole big city or forest. Not a talk, a meal, a look around or a walk in a small town.
+- days [0]: only if they let two days or more go by NOW (wait, stay, work, travel): how many days; a week is 7, a month 30. Not for the past ("I slept in forests for months") or for what is only talked about.
 - look [false]: true if they look around, search or examine something.
 - risk [false]: true if it could fail or someone could resist: force, threats, theft, stealth, persuading, bribing, lying, danger.
 - intent [plays on]: if the DM ASKED something, "says yes" when the message only agrees ("ok, do it", "tá, pode fazer") and "says no" when it only declines ("no, never mind", "deixa pra lá"); a message that agrees AND does something more "plays on". "asks what happens next" if the PLAYER hands the story back ("what now?", "continue", "e agora?"), not when the character asks someone about the future. "ends the scene" for a goodbye, a good night, settling up, going to bed. Else "plays on".
@@ -59,11 +61,15 @@ MESSAGE: "Come on, Otto, the chapel is this way." I leave the innkeeper two coin
 MESSAGE: Durmo a noite toda.
 {"next":true,"intent":"ends the scene"}
 MESSAGE: Nos vemos amanhã, Otto. Vou dormir.
-{"to":"Otto","until":"morning","next":true,"intent":"ends the scene"}"""
+{"to":"Otto","until":"morning","next":true,"intent":"ends the scene"}
+MESSAGE: Tiro um cochilo perto do fogo.
+{"hours":true}
+MESSAGE: Fico duas semanas na vila, ajudando o Otto na colheita.
+{"days":14}"""
 
 
 # What the model writes is short on purpose: the player waits for every token.
-SHORT = {"to": "talks_to", "go": "goes_to", "along": "goes_with", "left": "stays_behind", "next": "next_day",
+SHORT = {"to": "talks_to", "go": "goes_to", "along": "goes_with", "left": "stays_behind", "next": "next_day", "hours": "takes_hours",
          "look": "looks", "risk": "risky"}
 
 
@@ -82,18 +88,18 @@ def schema(people: list, places: list) -> dict:
     one = lambda choices: {"type": "string", "enum": choices}
     props = {"to": one([*people, NOBODY]), "go": one([STAYS, *places, ELSEWHERE]),
              **({"along": some, "left": some} if people else {}), "until": one(["no", *PARTS_OF_DAY]),
-             "next": yes, "look": yes, "risk": yes, "intent": one(INTENTS[1:])}
+             "next": yes, "hours": yes, "days": {"type": "integer", "minimum": 0, "maximum": 400}, "look": yes, "risk": yes, "intent": one(INTENTS[1:])}
     return {"type": "object", "properties": props, "required": [], "additionalProperties": False}
 
 
 DEFAULTS = {"talks_to": NOBODY, "goes_to": STAYS, "goes_with": [], "stays_behind": [], "until": "no",
-            "next_day": False, "looks": False, "risky": False, "intent": INTENTS[0]}  # left out by the model: fewer tokens
+            "next_day": False, "takes_hours": False, "days": 0, "looks": False, "risky": False, "intent": INTENTS[0]}  # left out by the model: fewer tokens
 
 
 def neutral() -> dict:
     """When the model gave no usable answer twice: the line is simply played."""
     return {"talks_to": "", "goes_to": "", "goes_with": [],
-            "stays_behind": [], "until": "", "next_day": False, "looks": False, "risky": True, "intent": "plays on"}
+            "stays_behind": [], "until": "", "next_day": False, "takes_hours": False, "days": 0, "looks": False, "risky": True, "intent": "plays on"}
 
 
 def _pronoun(low: str) -> bool:
@@ -134,6 +140,10 @@ def checked(world, line: str, r: dict, parts: list) -> dict:
     if r["intent"] == INTENTS[3] and (r["talks_to"] or len(line.split()) > 8):
         r["intent"] = INTENTS[0]  # the character asks someone; the player isn't handing the story back
     r["next_day"] = bool(r["next_day"]) and own and r["until"] in ("", "morning")
+    r["days"] = int(r["days"]) if own else 0
+    if r["days"] == 1:
+        r["days"], r["next_day"] = 0, True
+    r["takes_hours"] = bool(r["takes_hours"]) and own
     r["goes_with"] = [n for n in dict.fromkeys(r["goes_with"]) if n in here and n not in r["stays_behind"]]
     r["stays_behind"] = [n for n in dict.fromkeys(r["stays_behind"]) if n in here]
     return r

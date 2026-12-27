@@ -51,6 +51,8 @@ def install_sample(world_id: str) -> bool:
     """A sample world (campaigns/<id>) is copied into the data folder the
     first time it is used, so play never writes inside the code."""
     src, dst = SAMPLES_DIR / world_id, world_dir(world_id)
+    if dst.exists() and (src / "audio" / "library.json").exists() and not (dst / "audio" / "library.json").exists():
+        shutil.copytree(src / "audio", dst / "audio", dirs_exist_ok=True)  # installed before it came with sounds
     if dst.exists() or world_id.startswith((".", "_")) or not (src / "wiki").is_dir():
         return dst.exists()
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".chroma", ".vectors", "sessions", "plays"))

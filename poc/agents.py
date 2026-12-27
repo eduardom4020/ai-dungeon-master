@@ -13,6 +13,8 @@ import urllib.error
 import numpy as np
 
 import embeddings as _emb
+import repeats
+import timeflow
 
 from ollama_client import chat as _ollama_chat
 from world_state import NPC, NPC_THREAD_CHARS, WorldState, trim_to_budget
@@ -296,9 +298,14 @@ def npc_style_note(world: "WorldState") -> str:
 
 
 NPC_STYLE_NOTE = (
-    "\n\n(How to answer: plain, modern English anyone reads at once, with your own turns of phrase "
-    "and the odd saying of your trade and time. What you do: one short sentence, no comparisons "
-    "or metaphors.)"
+    "\n\n(How to answer: react to what was just said, as a real person would, in plain, modern English "
+    "with your own turns of phrase. No proverbs, no wise one-liners. To someone you barely know, never mention "
+    "your debts, crimes or fears, nor the people behind them: complain about something ordinary instead. What you do: "
+    "one short sentence, no comparisons or metaphors.\n"
+    "Like this -- told 'You look awful, bad night?': \"Awful? Ha! My roof leaked till four, thank you for noticing. "
+    "And you, what's your excuse?\" Told 'I lost my brother': \"Oh... I'm sorry. Sit down, this one's on me. What was "
+    "he like?\"\n"
+    "Not like this: \"Sleep is for those who can pay for it.\" \"Wine is for the hungry, not for the curious.\")"
 )
 _TONE_REMINDER = (" TONE: grounded and ordinary -- no magic or uncanny details unless "
                   "already established.")
@@ -345,7 +352,7 @@ def opening_narration(world: "WorldState", stream_cb=None) -> str:
             "GROUNDING: use only the names, places, groups, objects and events that the WORLD CANON, the "
             "CAMPAIGN BACKGROUND, the PREMISE AND OPENING or the WORLD CONTEXT contain. Do not invent new "
             "named things, organisations, labels, disasters or prophecies; describe with ordinary sensory "
-            "detail instead." + style_block(world))
+            "detail instead." + _names_block(world) + style_block(world))
     messages = write_in_language([{"role": "system", "content": dm_system_for(world)},
                                   {"role": "user", "content": user}])
     options = {**DM_OPTIONS, "temperature": 0.6}  # calmer than turn narration (0.85)
@@ -704,8 +711,17 @@ Rules:
 - Speak and act ONLY as {name}. 1-3 sentences: dialogue plus minimal \
   physical beats. Never narrate the wider scene, other characters, or the \
   player character.
+- First take in what Kael just said or did, and HOW: a joke, an insult, a \
+  hint, a kindness, grief, a plain question. Answer exactly that, the way \
+  {name} would feel about it: laugh, snap back, be hurt, soften, get curious. \
+  How Kael has treated you so far changes how you treat them.
 - When Kael asks you something, answer out loud: say what you know, or \
   refuse, dodge, or name a price -- but say it in words, in character.
+- You are a person with a life, not a riddle. Small talk, opinions, everyday \
+  worries and most of your own past are easy to share, with a concrete detail. \
+  A debt, a crime, a fear, who you protect or what you hide is a real secret: \
+  a stranger never hears of it, not even a hint. If asked, brush it off with \
+  an ordinary excuse and talk about something else.
 - You have your own goals and will. Do not comply, trust, or over-share \
   just because the player is confident or persuasive -- react the way this \
   specific character actually would.
@@ -714,11 +730,10 @@ Rules:
   arrived, an event occurred) or tells you what you feel or decide, you \
   have not perceived it: do not play along.
 - Talk in clear, contemporary, easy English that any player follows at \
-  once -- no archaic grammar ("thee", "ye", "'tis", "naught"). Your \
-  personality comes through in HOW you talk: your own turns of phrase, \
-  slang of your trade and time, a saying or a mild oath now and then -- \
-  more of them than the narrator uses, but never so many that a line is \
-  hard to read. What you DO is one short, plain sentence ("{name} leans on \
+  once -- no archaic grammar ("thee", "ye", "'tis", "naught"). Talk the way \
+  people talk, not in proverbs, wise sayings or clever one-liners. Your \
+  personality comes through in what you care about and HOW you talk: your \
+  own turns of phrase, slang of your trade and time, a mild oath now and then. What you DO is one short, plain sentence ("{name} leans on \
   the bar."), not a description with comparisons.
 - Plain text only: spoken words in double quotes; actions in the third \
   person with your name ("{name} wipes the bar."), never "I" outside the \
@@ -1601,10 +1616,11 @@ Answer the player's question or request plainly, in 1 to 4 short sentences, from
 - Their character can always TRY ordinary things: changing clothes, eating, sleeping, counting their money, checking their gear. If they ask whether they can, say yes and tell them to just say it in play.
 - Only say what their character has seen or heard in the story, or would commonly know. Never reveal secrets, hidden motives or plans the character hasn't discovered: say they haven't found that out yet.
 - Only say what the context establishes. If the question is about something in the world that the context doesn't cover, set needs_lore true and answer only what you know.
+- If the player points out something that makes no sense, check it against the context. When they are right, say so plainly and never defend the mistake. If it is about the time of day (night right after waking up in the morning), also give in "time_is" the part of the day it should be: dawn, morning, midday, afternoon, evening, night or late night. Otherwise "time_is" is "".
 - If the player asks you to continue, says the story stalled or they feel lost, or asks what happens next, set move_on true: answer in one short sentence that you'll pick the story up from there. The story then continues right after your answer.
 
 Respond with ONLY a JSON object:
-{"answer": "your out-of-character answer", "move_on": true | false, "needs_lore": true | false}"""
+{"answer": "your out-of-character answer", "time_is": "", "move_on": true | false, "needs_lore": true | false}"""
 
 
 def answer_ooc(world: WorldState, question: str, new_lore: str = "") -> dict:
@@ -1629,7 +1645,9 @@ def answer_ooc(world: WorldState, question: str, new_lore: str = "") -> dict:
             # the model tends to narrate the next scene right here, in the
             # out-of-character card: the story itself does that next
             answer = say("Fair point. Let's move the story on.")
-        return {"answer": answer, "move_on": bool(d.get("move_on")), "needs_lore": bool(d.get("needs_lore"))}
+        time_is = str(d.get("time_is") or "").strip().lower()
+        return {"answer": answer, "move_on": bool(d.get("move_on")), "needs_lore": bool(d.get("needs_lore")),
+                "time_is": time_is if time_is in timeflow.PARTS_OF_DAY else ""}
     except Exception:  # noqa: BLE001 -- never break a turn
         return {"answer": say("Fair point. Let's move the story on."), "move_on": True, "needs_lore": False}
 
@@ -1986,19 +2004,18 @@ def correction_note(verdict: dict) -> str:
 
 
 def refusal_question(verdict: dict, action: str) -> str:
-    """What the DM says instead of narrating when a claim was refused: what
-    did not happen, then -- if the line also had the character's own action
-    -- whether to still do it. Nothing is narrated on that turn, so the
-    refused claim can't leak into the story at all."""
+    """What the DM says when a claim was refused: what is not so, then what is
+    left of the line, which is played at once, or that the line has to be written
+    again. There is no yes to type (the user, Dec 27): it brought the refused
+    part back in."""
     reason = verdict.get("not_true") or f'"{verdict["player_assertion"]}" did not happen'
     reason = re.sub(r"^([^A-Za-z]*)([a-z])", lambda m: m.group(1) + m.group(2).upper(),
                     reason.strip().rstrip("."))
     text = f"{reason}. Only the DM decides what happens in the world."
     who = PLAYER_NAME.split()[0]
     if not action:
-        return f"{text} What does {who} do?"
-    return (f"{text} Do you still want {who} to do this? {action}\n"
-            f"(Type yes to go ahead, or write what {who} does instead.)")
+        return f"{text} What does {who} do? Write it again without that part."
+    return f"{text} Only this counts: {action}"
 
 
 def refusal_stays_in_world(player_input: str, verdict: dict, world: WorldState, action: str) -> bool:
@@ -2056,9 +2073,39 @@ def npc_view_of_turn(player_input: str, verdict: dict) -> str:
     if verdict.get("outcome") in ("partial", "complication", "failure"):
         notes.append(f"The referee ruled this attempt a {verdict['outcome']}: do not "
                      "simply give Kael what he wants.")
+    if verdict.get("called_by_name"):
+        notes.append(f'Kael just called you "{verdict["called_by_name"]}", but you never told Kael your name and nobody '
+                     "introduced you. That surprises you: ask, in your own way, how they know it, before anything else. Only ask: "
+                     "their answer comes after your line, so don't guess it or go on as if they had none.")
     if not notes:
         return player_input
     return f"{player_input}\n(Out of character, for you only: {' '.join(notes)})"
+
+
+def _unnamed(world: WorldState):
+    import knowledge
+    return lambda sentence: knowledge.unnamed(world, sentence)
+
+
+def _names_block(world: WorldState) -> str:
+    """People here whose name the player's character hasn't heard: the narration
+    calls them by what can be seen."""
+    import knowledge
+    who = knowledge.nameless(world)
+    if not who:
+        return ""
+    return (" NAMES: nobody has told the player's character these names, so never write them; call the people as shown: "
+            + "; ".join(f"{name} = {as_seen}" for name, as_seen in list(who.items())[:6]) + ".")
+
+
+def _already_said(npc: NPC) -> str:
+    """Their own last lines, named as spent: with only the thread to go by, the
+    model kept giving the same answer in other words (playtest Dec 27)."""
+    mine = [m["content"] for m in npc.thread if m.get("role") == "assistant"]
+    said = [s for s in (repeats.speech(c).strip('"“” ') for c in mine[-4:]) if s]
+    did = [s for c in mine[-4:] for s in repeats.sentences(c)]
+    return (("\n(Used up -- you already said: " + " / ".join(said) + " Say something with another idea AND another sentence shape.)" if said else "")
+            + ("\n(Used up -- you already did: " + " / ".join(did) + " Do something else, with other things, or nothing.)" if did else ""))
 
 
 def npc_reply(npc: NPC, world: WorldState, player_line: str, on_sentence=None, assertion: str = "") -> str:
@@ -2084,6 +2131,7 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str, on_sentence=None, a
         f"  - {n.name}: {n.persona[:120]}" for n in list(world.npcs.values())[:8]
         if n.name != npc.name
     ) or "  (none yet)"
+    import invention
     template = NPC_SYSTEM_TEMPLATE_CACHED if "prompt_order" in PERF else NPC_SYSTEM_TEMPLATE
     extra = {"canon": (world_canon(world) + "\n") if world_canon(world) else ""} if "prompt_order" in PERF else {}
     system = template.format(**extra,
@@ -2096,7 +2144,7 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str, on_sentence=None, a
         recent=recent,
         background=campaign_block(world, player_line, npc=npc,
                                   title=f"What {npc.name} knows about the world (true; say only what "
-                                        f"{npc.name} would share)"),
+                                        f"{npc.name} would share)") + invention.told(world),
     )
     style = language_style(world)
     if style:  # the world's own language style replaces the plain-English rule
@@ -2107,15 +2155,41 @@ def npc_reply(npc: NPC, world: WorldState, player_line: str, on_sentence=None, a
     # The style note rides on this line only (not kept in the thread): in the
     # system prompt alone, the 8B model kept writing "voice light as a sigh".
     messages = [{"role": "system", "content": system}] + npc.thread + [
-        {"role": "user", "content": player_line + npc_style_note(world)}
+        {"role": "user", "content": player_line + npc_style_note(world) + _already_said(npc)}
     ]
     messages = write_in_language(messages)
     if "npc_stream" in PERF:
         sim = _claim_similarity(assertion) if assertion else None
-        line = NarrationFilter(emit=on_sentence, budget_words=NPC_MAX_WORDS,
-                               reject=(lambda t: sim(t) >= _emb.limits().claim_sentence) if sim else None)
-        chat(messages, options={**writing(NPC_OPTIONS), "num_predict": NPC_MAX_TOKENS}, stream=True, on_token=line.feed)
+        # Their own earlier actions are in the thread, and the model copies them
+        # word for word (playtest Dec 27: the same cup wiped twice).
+        mine = [m["content"] for m in npc.thread if m.get("role") == "assistant"]
+        done, said = [s for c in mine for s in repeats.sentences(c)], [s for c in mine for s in repeats.spoken_lines(c)]
+        echoes = []
+
+        def reject(t):
+            if sim and sim(t) >= _emb.limits().claim_sentence:
+                return True
+            spoken = repeats.speech(t)
+            if not spoken:
+                return repeats.told_before(t, done, npc.name)
+            # the player's own words said back to them, or an answer already given
+            if repeats.same_words(spoken, player_line) or any(
+                    repeats.same_words(x, s) for x in (spoken, *repeats.spoken_lines(t)) for s in said):
+                echoes.append(t)
+                return True
+            return False
+        line = NarrationFilter(emit=on_sentence, budget_words=NPC_MAX_WORDS, reject=reject, speaker=npc.name, rename=_unnamed(world))
+        options = {**writing(NPC_OPTIONS), "num_predict": NPC_MAX_TOKENS, "temperature": 0.55}  # (0.4: the same answer every time)
+        chat(messages, options=options, stream=True, on_token=line.feed)
         content = line.finish()
+        for last in (False, True):  # nothing said yet: again, with other words (the second time, whatever comes)
+            if not echoes or repeats.speech(content):
+                break
+            messages[-1]["content"] += f"\n(Not this, it was said already: {echoes.pop()})"
+            line = NarrationFilter(emit=on_sentence, budget_words=NPC_MAX_WORDS, speaker=npc.name, rename=_unnamed(world),
+                                   reject=(lambda t: bool(sim and sim(t) >= _emb.limits().claim_sentence)) if last else reject)
+            chat(messages, options={**options, "temperature": 0.9}, stream=True, on_token=line.feed)
+            content = (content + " " + line.finish()).strip()
         if content.count('"') % 2:
             content += '"'
     else:
@@ -2153,6 +2227,47 @@ def _other_script(text: str) -> bool:
     return bool(latin(LANG.name) and re.search(r"[\u0400-\u04ff\u0590-\u06ff\u0900-\u0dff\u0e00-\u0e7f\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", text))
 
 
+def _only_a_tag(text: str) -> bool:
+    import speakers
+    return bool(speakers._rx()[0].match(text)) and len(text.split()) <= 6
+
+
+def _explains(text: str) -> bool:
+    """"You say that a farmer told you...": the character's account, in indirect speech."""
+    import speakers
+    you = {"you"} | set(LANG.stems("you") if LANG else [])
+    return repeats.about(text, you) and bool(speakers._rx()[1].search(text)) and len(text.split()) >= 7
+
+
+def _told_by_themself(npc: NPC):
+    """"You say that the dwarf told you his name": the one asking can't be the source."""
+    names = [re.escape(x.lower()) for x in {*npc.name_tokens(), *(re.sub(r"^(?:the|an?)\s+", "", a.lower()) for a in npc.aliases)} if x]
+    # whatever the verb: "o anão lhe passou", "the dwarf told you"
+    tells = "|".join(map(re.escape, LANG.stems("to_you"))) or r"(?!)" if LANG else r"\w+\s+you"
+    rx = re.compile(rf"(?<!\w)(?:{'|'.join(names) or '(?!)'})\s+(?:{tells})(?!\w)", re.I)
+    return lambda text: bool(rx.search(text))
+
+
+_TOLD_ME = ("told me", "tells me", "mentioned you", "spoke of you", "talked about you", "i heard")
+
+
+def answers_how(world: WorldState, line: str) -> bool:
+    """Somebody just asked the character something, and the line says who told
+    them: "It was a villager who told me about you". The character's account,
+    said aloud without quotes; not a fact the player makes up."""
+    last = world.recent_history[-1][1].partition("\n")[0] if world.recent_history else ""
+    name = last.partition(": ")[0]
+    asked = name in world.npcs and world.is_present(world.npcs[name]) and "?" in repeats.speech(last)
+    low = line.lower()
+    return asked and any(p in low for p in (LANG.stems("told_me") if LANG else _TOLD_ME))
+
+
+# How the character knows a name nobody told them, when the model gives no account.
+HOW_KNOWN = ("You say that a villager mentioned the name when you asked for directions in town.",
+             "You say that a traveller you met on the road spoke of this place and the people in it.",
+             "You say that you heard the name from two people talking in the street on your way here.")
+
+
 class NarrationFilter:
     """Sits between the DM model's token stream and the player, one sentence
     at a time (quoted speech is never split). Each finished sentence is
@@ -2167,7 +2282,14 @@ class NarrationFilter:
     CLAUDE.md); doing them in code makes them hold every time."""
 
     def __init__(self, emit=None, budget_words=NARRATION_BUDGET_TIGHT, drop_speech=False,
-                 reject=None, fallback=None):
+                 reject=None, fallback=None, speaker="", rename=None, first=None):
+        self.cut_quote = False  # the last sentence was speech, and dropped
+        # (test, sentence, never): the sentence is shown before the first one
+        # unless that passes the test, and instead of it if never(first one)
+        self.first = first
+        self.rename = rename or (lambda s: s)  # a name the character hasn't heard, taken out (knowledge.unnamed)
+        self.no_quotes = False  # an NPC's line that forgot its quotes, still being spoken
+        self.speaker = speaker  # an NPC's own line: their name, to tell what they do from what they say
         self.emit = emit or (lambda s: None)
         self.budget = budget_words
         self.drop_speech = drop_speech
@@ -2196,6 +2318,15 @@ class NarrationFilter:
                     return True
         return False
 
+    def _unquoted_speech(self, raw: str) -> bool:
+        """An NPC's line that opens with what they say, its quotes forgotten: it
+        starts neither with them nor like a description."""
+        first = re.match(r"\W*([^\W\d_]+)", raw)
+        them = {*(w.lower() for w in self.speaker.split()), *LANG.stems("pronouns")}
+        if not self.no_quotes:  # once they are speaking, "The smoke won't clear" is speech too
+            them |= {*LANG.article_words, *LANG.stems("small")}
+        return bool(first) and '"' not in raw and first[1].lower() not in them
+
     def _short_title(self) -> bool:
         """"Sra. " before a name isn't a sentence end (the pack's titles)."""
         last = self.buf.split()[-1:] if LANG and self.buf[-1:].isspace() else []
@@ -2206,6 +2337,12 @@ class NarrationFilter:
         raw = re.sub(r"(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,}|—{2,})[ \t]*(?:\n|$)", "", raw)
         if LANG and re.match(r"\s*(?:[—–]|\"[^\"]+[.!?…]\s+[—–])", raw):  # speech opened with a dash, as many languages print it
             raw = LANG.quotes(raw.strip()) + (" " if raw[-1:].isspace() else "")
+        if self.speaker:
+            raw = repeats.deed_out_of_quotes(raw, self.speaker)
+            if LANG and (not self.kept or self.no_quotes) and self._unquoted_speech(raw):
+                raw, self.no_quotes = f'"{raw.strip()}" ', True
+            else:
+                self.no_quotes = False
         if LANG:  # a line break after every sentence is the model's habit, not a paragraph
             raw = re.sub(r"(?<!\n)\n(?!\n)", " ", raw)
         text = raw.strip()
@@ -2224,12 +2361,27 @@ class NarrationFilter:
             return
         if self.drop_speech and re.search(r'["“”]', text):
             self.dropped.append(text)
+            self.cut_quote = True
             return
+        if self.cut_quote and _only_a_tag(text):  # '"I heard it in town." you say.': the quote is gone, so is its tag
+            self.dropped.append(text)
+            return
+        self.cut_quote = False
+        if self.first and not self.kept:
+            must, instead, never = self.first
+            if never(text) or not must(text):
+                self.kept.append(instead + " ")
+                self.words += len(instead.split())
+                self.emit(instead + " ")
+                if never(text):
+                    self.rejected.append(text)
+                    return
         n = max(len(text.split()), len(text) // 12)  # (languages written without spaces)
         if self.kept and self.words + n > self.budget:
             self.stopped = True
             self.dropped.append(text)
             return
+        raw = self.rename(raw)
         out = raw if self.kept else raw.lstrip()
         self.kept.append(out)
         self.words += n
@@ -2274,9 +2426,12 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
         # (on_npc_line). Until that existed, play.py only printed it in
         # verbose mode, so the DM was told the player had read a line they
         # never saw -- and NPC answers silently vanished.
+        speaker = npc_name or world.active_npc
+        did = repeats.deeds(npc_line) if repeats.speech(npc_line) else ""  # (no quotes at all: it may be speech)
         npc_block = (
-            f"\n{npc_name or world.active_npc} just said, in character: \"{npc_line}\"\n"
-            "The player has already read this line. Continue the scene from it."
+            f"\n{speaker} just said, in character: {repeats.speech(npc_line) or npc_line}\n"
+            + (f"ALREADY SHOWN, {speaker}'s action this turn: {did}\n" if did else "")
+            + "The player has already read this. Continue the scene from it."
         )
     lore_block = ""
     if new_lore:
@@ -2328,6 +2483,9 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
             f"only actions and reactions, and never change or add to what "
             f"{speaker} said (names, places, directions, prices)."
         )
+        if repeats.speech(npc_line) and repeats.deeds(npc_line):
+            length_block += (f" Do NOT narrate {speaker}'s ALREADY SHOWN action again, in any words: "
+                             "start with what happens right after it.")
     # The Referee's twist sat mid-message and was often ignored: in play the
     # Referee ruled a hidden note "blank except for a hound's paw print" and
     # the narration never said what the note showed. End placement, like
@@ -2375,6 +2533,9 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
             "story appears. Do not describe the room, their belongings or "
             "anything from the last turns again."
         )
+    elif verdict.get("stays") and not assertion:
+        length_block += (f" {who} stays in this same place the whole time: narrate how the time passes here, then what is "
+                         "different now, ending on something that needs their choice.")
     elif verdict.get("follow_through") and not assertion:
         length_block += (
             f" FOLLOW THROUGH: the player said what {who} does next (going "
@@ -2385,12 +2546,13 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
             "here stops them. Don't leave them standing where they were."
         )
     elif verdict.get("scene_over") and not assertion:
+        cuts = ("'Later that night...', 'Upstairs...', 'By morning...', 'An hour later...'" if verdict.get("time_step")
+                else "'Outside...', 'Upstairs...', 'A few minutes later...'")
         length_block += (
             " SCENE OVER: with this turn the scene has run its course, so this "
             "narration must END it and START the next one. Structure: (1) one "
             "sentence for the reaction to the player's line; (2) one sentence "
-            "that cuts forward and begins with the cut itself -- 'Later that "
-            "night...', 'Upstairs...', 'By morning...', 'An hour later...' -- "
+            f"that cuts forward and begins with the cut itself -- {cuts} -- "
             f"taking {who} where they were heading, or, if nowhere, to the next "
             "moment that matters; (3) the new situation, ending on something "
             "that needs their choice. No food, fire, weather or room details "
@@ -2403,6 +2565,15 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
             "someone arrives or speaks up, a noise, news, a clue to one of the "
             "story's threads -- and it gives the player a fresh choice."
         )
+    step, free = verdict.get("time_step"), bool(verdict.get("move_on"))
+    length_block += timeflow.block(world, step, free) + _names_block(world)
+    # What the people here did in the last turns, named as spent: the innkeeper
+    # wiped something with a dirty cloth in every turn of a playtest.
+    them = {"you", "your"} | set(LANG.stems("you") if LANG else []) | _player_tokens()
+    spent = [s.strip() for _, dm in world.recent_history[-3:] for s in repeats.sentences(dm) if not repeats.about(s, them)][-7:]
+    if spent and verdict.get("turn_type") != "info_request":
+        length_block += (" USED UP: these were just narrated; no gesture, object or smell from them again, find other things "
+                         "people do: " + " / ".join(spent))
     # Every turn: the player's own voice belongs to the player. The eval
     # harness (no_puppeting) caught the DM writing quoted lines for the
     # player's character -- worst on overreach / invented-fact turns, where
@@ -2416,6 +2587,17 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
         + (_TONE_REMINDER_CANON if world_canon(world) else _TONE_REMINDER)
         + " Plain text, no asterisks." + style_block(world)
     )
+    called = verdict.get("called_by_name") if npc_line else None
+    if called:
+        # The one exception to PLAYER'S VOICE (the user, Dec 27): the question
+        # "how do you know my name?" needs an account, or the scene reads broken.
+        length_block += (
+            f" HOW {who.upper()} KNOWS THE NAME (an exception to PLAYER'S VOICE): {npc_name or world.active_npc} asked how {who} "
+            f"knows the name \"{called}\". Your FIRST sentence gives {who}'s answer in INDIRECT speech, without quotation marks: "
+            "\"You say that ...\". If the PLAYER line already explains it, use that. Else one ordinary, convincing source that fits "
+            "this place and contradicts nothing. Say WHO told them, WHAT about, and WHEN, for example: a villager told you a little "
+            "about this place and its owner when you asked for directions in town. Never a vague rumour, nothing secret, no "
+            "other names. Then show how they take that answer.")
     if assertion:
         # Never show the DM the refused claim as the player's line: it tended
         # to continue it. Only the character's own attempt is passed on.
@@ -2440,13 +2622,38 @@ def narrate(world: WorldState, player_input: str, verdict: dict,
     claim_sim = _claim_similarity(assertion) if assertion else None
     absent = absent_actor_check(world)
 
+    # The NPC's action, shown just before, narrated once more; and a sentence of
+    # the last turns copied nearly word for word (repeats.py). A player who asks
+    # for a recap or a description gets the same words again if need be.
+    did = repeats.deeds(npc_line) if npc_line else ""
+    you = {"you", "your"} | set(LANG.stems("you") if LANG else []) | _player_tokens()
+    before = [] if verdict.get("turn_type") == "info_request" else [
+        s for _, dm in world.recent_history for s in repeats.sentences(dm)]
+    told = verdict["narration_repeated"] = []
+
+    ends_in = timeflow.target(world, step)[0] if step else world.clock["part"]
+    out_of_time = verdict["narration_out_of_time"] = []
+
     def reject(s):
-        return bool((claim_sim and claim_sim(s) >= _emb.limits().claim_sentence) or absent(s))
+        if (claim_sim and claim_sim(s) >= _emb.limits().claim_sentence) or absent(s):
+            return True
+        if not free and timeflow.jumps(s, ends_in, step, LANG):
+            out_of_time.append(s)
+            return True
+        if repeats.retells(s, did, npc_name or world.active_npc, you) or repeats.told_before(s, before):
+            told.append(s)
+            if npc_line:  # their line is this turn's text: no filler needed after it
+                narration.fallback = None
+            return True
+        return False
     narration = NarrationFilter(
         emit=stream_cb,
         budget_words=NARRATION_BUDGET_FULL if full else NARRATION_BUDGET_TIGHT,
         drop_speech=bool(npc_line) and DROP_SPEECH_ON_NPC_TURNS,
-        reject=reject,
+        reject=reject, rename=_unnamed(world),
+        # (a long line of the player's may hold its own explanation: nothing is put before the model's then)
+        first=(_explains, say(HOW_KNOWN[len(world.recent_history) % len(HOW_KNOWN)]),
+               _told_by_themself(world.npcs[npc_name or world.active_npc])) if called and len(player_input.split()) <= 15 else None,
         fallback=say(REFUSED_FALLBACK_LINE),  # only if every sentence was rejected
     )
     # Always streamed internally, so the filter can stop the model early.

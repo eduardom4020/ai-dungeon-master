@@ -31,7 +31,7 @@ Not covered yet: Chinese has no voice, and languages written without spaces (Chi
   - A new world from a few questions, or notes already written in the language, are **written in it from the start**. `campaign.json` says so (`"lang"`), and nothing is translated. `create_session.writing_in()` sets it up.
   - Notes in English are developed in English, then translated once, as above.
   - The world's look is chosen by the model (`create_session.pick_look`), because `ui_theme.py` matches English words.
-  - The step for how the narrator says names is only for the English voice.
+  - The step for how the narrator says names is only for the English voice. In the other voices, a name from another language is said with that language's sounds ("Ironfist" as in English), and an invented one by the spelling of the story's language. The model says which language each name is from, once; the answers are in the world's `lang/<code>/name_languages.json`, where the author can correct them (`"en"`, `"pt"`, `"es"`, `"fr"`, `"de"`, `"it"`, or `""` for invented).
   - A world written in Portuguese can't be translated into English yet: played in English, its names and notes stay in Portuguese.
 - **The code's own lines** (the timeline, the panels, the DM's fixed answers) come from the language's pack, through `agents.say()`. No model call.
 
@@ -39,7 +39,7 @@ Not covered yet: Chinese has no voice, and languages written without spaces (Chi
 
 1. Check the table above.
 2. With llama-server running, draft the files: `python poc/lang_pack.py es "Español" "Spanish"`. It writes two files and never overwrites what is already in them:
-   - `poc/lang/<code>.json`: the code's own lines, the Creator's questions, the voice, and word lists for the bubbles' effects, the music's mood and who is speaking.
+   - `poc/lang/<code>.json`: the code's own lines, the Creator's questions, the voice, and word lists for the bubbles' effects, the music's mood, who is speaking, and the phrases that move time or introduce someone (`night_falls`, `day_breaks`, `time_skips`, `introduces`, `you`).
    - `game/lang/<code>.json`: the window's labels.
 3. Have someone who speaks the language correct the draft. `python poc/lang_pack.py es --check` lists what is missing.
 4. Play it: `python poc/play.py --world ashwick --lang es`.

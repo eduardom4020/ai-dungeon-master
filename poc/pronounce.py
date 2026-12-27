@@ -326,6 +326,104 @@ def set_say(world_dir: Path, word: str, say: str) -> dict:
     return {"say": say, "phonemes": from_say(say), "unknown": _bad(say)}
 
 
+# ---- in another language (voice_multi.py) ---------------------------------------
+# That voice needs no spellings, only to know which names aren't of the story's
+# language: "Ironfist" is said as in English in a Portuguese game too.
+LANGUAGES_FILE = "name_languages.json"  # in <world>/lang/<code>: {"Ironfist": "en", "Kael": ""}; the author can edit it
+_ORIGINS = {"English": "en", "Portuguese": "pt", "Spanish": "es", "French": "fr", "German": "de", "Italian": "it"}
+LANGUAGES_SYSTEM = """You help a narrator pronounce the words found in the names of a fictional world. For each \
+numbered word, shown with the name it is in, say which language it is written in, so that it is read as in that language:
+- an ordinary word of a language, or two of its words joined together: that language (Stonebridge, Nightfall: \
+English; Moinho: Portuguese; Schwarzwald: German);
+- a real given name or surname: the language it comes from (Whitaker: English; Jacques: French; Joaquim: Portuguese);
+- a made-up word that no language has (Zorvath, Quenlir): "invented".
+Return ONLY JSON: an object with each number as a key and the language as its value."""
+
+
+def _story_names(world) -> dict:
+    """{name word: the name it is in}: the people, places and lore of a session."""
+    out: dict = {}
+    for t in ("Character", "Place", "Lore"):
+        for nid in world.graph.nodes(t):
+            node = world.graph.node(nid)
+            for name in (node.get("name"), *(node.get("aliases") or [])):
+                for w in _name_words(name):
+                    out.setdefault(w.removesuffix("'s"), str(name))
+    return out
+
+
+def _two_english_words(word: str) -> bool:
+    """"Blackpine" = black + pine. Four letters each: in shorter ones chance finds
+    English everywhere ("Marcos" = mar + cos)."""
+    w = word.lower()
+    try:
+        return any(known(w[:i]) and known(w[i:]) for i in range(4, len(w) - 3))
+    except ImportError:  # no English voice here
+        return False
+
+
+def _english_reading(word: str) -> bool:
+    """Is there an English word in it to say as in English? The model called
+    "Kael" and "Vexin" English in one run and invented in the next."""
+    try:
+        return bool(known(word.lower()) or split_compound(word))
+    except ImportError:
+        return True
+
+
+def _translated_words(world_dir: Path, world) -> set:
+    """Words that are only in the translation of the world's names, so they are
+    in the story's language: "Serra" in "Serra Blackpine" (Blackpine Ridge)."""
+    f = Path(world_dir) / "lang" / (getattr(world, "lang", "") or "-") / "names.json"
+    try:
+        names = json.loads(f.read_text(encoding="utf-8")).values()
+    except (OSError, ValueError):
+        return set()
+    words = lambda k: {w.lower() for e in names for w in re.findall(r"[^\W\d_]+", str(e.get(k, "")))}
+    return words("to") - words("en")
+
+
+def languages(world_dir: Path, world, ask=None) -> dict:
+    """{name word: the code of its language, "" if invented or unknown}. The model
+    is asked once per word; the answers are kept with the world's translation."""
+    f = Path(world_dir) / "lang" / (getattr(world, "lang", "") or "en") / LANGUAGES_FILE
+    try:
+        have = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    except ValueError:
+        have = {}
+    names = _story_names(world)
+    todo = sorted(w for w in names if w not in have)
+    if not todo:
+        return have
+    from language import _numbered, pack, translate_call
+    ask = ask or translate_call
+    p = pack(getattr(world, "lang", ""))
+    here, translated = p.voice.get("lang", "") if p else "", _translated_words(world_dir, world)
+    new = {w: here for w in todo if w.lower() in translated}
+    todo = [w for w in todo if w not in new]
+    for i in range(0, len(todo), 15):
+        part = todo[i:i + 15]
+        try:
+            data = json.loads(ask(LANGUAGES_SYSTEM, "\n".join(f'{j + 1}. {w} (in "{names[w]}")' for j, w in enumerate(part)),
+                                  max_tokens=40 + 8 * len(part), temperature=0.0,
+                                  json_format=_numbered(len(part), [*_ORIGINS, "another language", "invented"])))
+            new.update({w: _ORIGINS.get(data[str(j + 1)], "") for j, w in enumerate(part) if str(j + 1) in data})
+        except Exception as e:  # noqa: BLE001 -- read as the story's language; asked again next time
+            print(f"[voice] name languages failed: {type(e).__name__}: {e}", flush=True)
+    for w, lang in new.items():
+        if w.lower() in translated:
+            continue
+        if lang != "en" and _two_english_words(w):  # Blackpine: "German"
+            new[w] = "en"
+        elif lang == "en" and not _english_reading(w):
+            new[w] = ""
+    if new:
+        have.update(new)
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(have, indent=1, ensure_ascii=False, sort_keys=True), encoding="utf-8")
+    return have
+
+
 def ask_json_local(system: str, user: str) -> dict:
     """The game's model, with room for a list of names ({} on failure)."""
     from agents import chat

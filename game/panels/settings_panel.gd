@@ -49,7 +49,7 @@ func _build() -> void:
 	_switch("Reduced audio", "reduced_audio", "No sudden sounds: no stingers, sound effects or swells; the music and the places' sound stay steady and soft.")
 	_switch("Music follows the story", "music_adaptation", "The music changes with the story's mood. Off: the world's theme plays throughout.")
 	_section("Play")
-	_switch("A new opening sound for each session", "session_sound", "Before a new session starts, the world's sound model makes an opening sound just for it. About a minute of waiting; only for worlds with music and sounds.")
+	_switch("A new opening sound for each session", "new_opening_sound", "Before a new session starts, the sound model makes an opening sound just for it. One to three minutes of waiting; off, the session starts at once with the world's own opening sound.")
 	_switch("Suggested actions", "suggestions", "Three things to try when it's time to act, never while talking, persuading or planning. A click puts one in your prompt.")
 	var reset := Button.new()
 	reset.text = "Reset to defaults"

@@ -13,8 +13,12 @@ Two ways to answer them:
   every other language. A new language needs nothing here.
 """
 import agents
+import invention
 import judge
+import knowledge
 import reader
+import repeats
+import timeflow
 
 
 def of(world, line: str, asked: str = ""):
@@ -26,13 +30,18 @@ def nothing(world, line: str):
     if not agents.LANG:
         return EnglishRules(world, line)
     u = ModelReading.__new__(ModelReading)
-    u.raw, u.line, u.r, u.j = line, line, reader.neutral(), {"claim": None, "parts": []}
+    u.raw, u.line, u.r, u.j, u.invented = line, line, reader.neutral(), {"claim": None, "parts": []}, []
     return u
+
+
+def own_account(world, line: str) -> bool:
+    """Said to someone's face, about how the character knows them: speech."""
+    return agents.answers_how(world, line) or any(called for *_, called in knowledge.names_used(world, line))
 
 
 class EnglishRules:
     def __init__(self, world, line, asked=""):
-        self.raw, self.line = line, line
+        self.raw, self.line, self.invented = line, line, []  # invented: what the line adds to the world (invention.py)
 
     def confirm(self) -> str:
         return agents.confirm_reply(self.raw)
@@ -52,7 +61,12 @@ class EnglishRules:
         return agents.resolve_addressee(self.line, world)
 
     def ruling(self, world):
-        return agents.judge_claim(world, self.line)
+        r = agents.judge_claim(world, self.line)
+        if r is not None:
+            if r["claim"] and own_account(world, self.line):
+                r["claim"] = None
+            r["claim"], self.invented = invention.settle(world, self.line, r["claim"], parts=r.get("parts") or [])
+        return r
 
     def simple(self, world):
         return not agents.may_end_scene(self.line) and agents.looks_simple(self.line, world)
@@ -74,6 +88,11 @@ class EnglishRules:
     def scene_over(self, verdict):
         return bool(verdict.get("scene_over")) or self.wraps_up
 
+    @property
+    def leaves(self):
+        """Does the line itself take the character somewhere?"""
+        return self.goes_on or agents.player_may_move(self.line, {})
+
     def own_action(self, assertion):
         return agents.strip_claim(self.line, assertion)
 
@@ -92,6 +111,12 @@ class EnglishRules:
     def brings(self, world, old_location, were_here):
         return agents.bring_companions(world, self.line, old_location, were_here)
 
+    def passing(self):
+        """How far this line moves the clock: a timeflow step, or None."""
+        said = agents.time_passed(self.line, "")
+        far = timeflow.english(agents._unquoted(self.line).lower())
+        return far if far and (far["days"] or not said) else timeflow.step(*said) if said else None
+
     def time(self, action, narration, update):
         return agents.time_passed(action, narration)
 
@@ -99,8 +124,13 @@ class EnglishRules:
 class ModelReading:
     def __init__(self, world, line, asked=""):
         self.raw = self.line = agents.LANG.quotes(line)
+        self.invented = []
         try:
             self.j = judge.read_claim(world, self.raw, chat=agents.chat, native=True)
+            if self.j["claim"] and (self._said_to_them(self.j["claim"]["assertion"]) or own_account(world, self.raw)):
+                self.j["claim"] = None
+            if not asked:  # (a yes or a no invents nothing)
+                self.j["claim"], self.invented = invention.settle(world, self.raw, self.j["claim"], parts=self.j["parts"])
         except ValueError as e:
             print(f"[{e}] -- the line is played as it is", flush=True)
             self.j = {"claim": None, "parts": []}
@@ -108,6 +138,13 @@ class ModelReading:
             reader.read(world, self.raw, asked, parts=self.j["parts"])
         print(f"[reader] {self.raw[:80]!r}: " + ", ".join(
             f"{k}={v}" for k, v in {**self.r, "claim": self.j["claim"]}.items() if v), flush=True)
+
+    @staticmethod
+    def _said_to_them(assertion: str) -> bool:
+        """"You've been watching me since yesterday", without quotes: the player's
+        "you" is whoever the character talks to, so it is speech, true or not."""
+        you = agents.LANG.stems("you")
+        return bool(you) and all(repeats.about(part, you) for part in assertion.split("; "))
 
     def _only_asked_about(self, world):
         """Refused with a question: nothing of the line is played now, so there is
@@ -166,8 +203,12 @@ class ModelReading:
         return verdict
 
     asks_to_move_on = property(lambda self: self.r["intent"] == "asks what happens next")
-    goes_on = property(lambda self: bool(self.r["goes_to"] or self.r["until"] or self.r["next_day"]))
+    goes_on = property(lambda self: bool(self.r["goes_to"] or self.passing()))
     wraps_up = property(lambda self: self.r["intent"] == "ends the scene")
+
+    @property
+    def leaves(self):
+        return bool(self.r["goes_to"])
 
     def scene_over(self, verdict):
         return self.wraps_up  # read from the line itself; the Referee ended scenes over a cloak put on
@@ -206,6 +247,15 @@ class ModelReading:
                 world.join_party(name, by="player")
                 moved.append(name)
         return moved
+
+    def passing(self):
+        """How far this line moves the clock: a timeflow step, or None."""
+        r = self.r
+        if r["days"]:
+            return timeflow.step(days=r["days"])
+        if r["until"] or r["next_day"]:
+            return timeflow.step(r["until"] or "morning", r["next_day"])
+        return timeflow.step() if r["takes_hours"] else None
 
     def time(self, action, narration, update):
         """From the player's line, else from the tracker, which read the narration."""

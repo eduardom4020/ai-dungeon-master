@@ -1,4 +1,4 @@
-# The Godot client (milestone 1, v0.8.1)
+# The Godot client (milestone 1, v0.8.2)
 
 The game window. It:
 - starts llama-server and the game service, and stops them when it closes;
@@ -59,7 +59,7 @@ Godot_v4.7.2-stable_win64.exe --path game -- --config=<launcher.json> --world=<w
   - master, voice, music, ambience and effects volumes, on their own audio buses;
   - "music follows the story" (off: the theme plays throughout);
   - Reduced audio (no stingers, effects or swells; steady, softer music);
-  - a new opening sound for each session (the top-up before a new session's first turn).
+  - a new opening sound for each session (off by default: it takes one to three minutes before the first turn).
 - **Play:** suggested actions.
 
 The voice, "music follows the story", the opening sound and suggested actions are sent to the service (`settings`), which acts on them.

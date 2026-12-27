@@ -16,7 +16,11 @@ character actually saw or heard in play, plus the world's common knowledge:
 - **character**: names, places, things and lore mentioned in the narration
   and the characters' lines the character heard, characters who spoke to
   them, the places they've been.
-- **player**: learned out of character only (answers to `/dm` questions).
+- **player**: learned out of character only (answers to `/dm` questions), and
+  a person's or a little-known place's name that only the NARRATION gave
+  ("the dwarf Grimbold Ironfist wipes the bar", the user, Dec 27): the
+  character learns a name when somebody says it aloud. Until then they are
+  "the dwarf". Places the character is in, and common knowledge, have a sign.
   Shown only when the player asks for it, drawn dashed and dimmed.
 - **neither**: everything else. Never shown, never linked, and a name the
   character hasn't heard stays hidden ("the man in the black coat" stays
@@ -199,16 +203,18 @@ def prepare(world, camp=None):
             name, colon, line = first.partition(": ")
             if colon and name in world.npcs:  # "Name: line" (history_dm), the name isn't said aloud
                 speaker, dm = name, line + sep + rest
-            observe(world, dm, "player" if ooc else "character", speaker=speaker, matcher=m)
+            observe(world, dm, "player" if ooc else "character", speaker=speaker, matcher=m, narrated=not ooc)
 
 
 def observe(world, text: str, level: str = "character", speaker: str = "", turn: int = 0,
-            matcher=None, only=None) -> tuple:
+            matcher=None, only=None, narrated: bool = False) -> tuple:
     """The character (or, out of character, the player) read or heard `text`.
     Marks what it mentions as known and returns (matches, ids whose entry
     changed: newly known, or a name heard for the first time).
     speaker: the NPC who said it (they are met, even before their name is).
-    only: look only at these node ids (a sentence seen again)."""
+    only: look only at these node ids (a sentence seen again).
+    narrated: the DM's own words, not somebody's: outside quotes, a name in
+    them is only the player's until the character hears it."""
     g = world.graph
     m = matcher or Matcher(world)
     hits = [h for h in m.find(text) if only is None or h[2] in only]
@@ -219,9 +225,16 @@ def observe(world, text: str, level: str = "character", speaker: str = "", turn:
         _know(g.node(here), "character", g.node(here).get("name", ""), turn)
     clean = " ".join(text.split())
     ids = []
+    told = narrated and _introduces(text)
     for s, e, n, form, real in hits:
         d = g.node(n)
-        if _know(d, level, form, turn):
+        if narrated and not told and real and level != "player" and d["type"] != "Item" and n != here and not _spoken_at(text, s):
+            seen_now = d["type"] == "Character" and _is_here(world, n)
+            fresh = _know(d, "character", "", turn) if seen_now else False
+            fresh = _know(d, "player", form, turn) or fresh
+        else:
+            fresh = _know(d, level, form, turn)
+        if fresh:
             newly.append(n)
         if n not in ids:
             ids.append(n)
@@ -256,6 +269,111 @@ def observe(world, text: str, level: str = "character", speaker: str = "", turn:
     return hits, newly
 
 
+def _is_here(world, node_id: str) -> bool:
+    return any(x.id == node_id for x in world.present_npcs())
+
+
+_INTRODUCES = re.compile(r"\b(?:(?:his|her|their)\s+name\s+is|introduces?\s+(?:him|her|them)sel(?:f|ves)|"
+                         r"gives?\s+(?:you\s+)?(?:his|her|their)\s+name)\b", re.I)
+
+
+def _introduces(text: str) -> bool:
+    """"He says his name is Vexin": told in the narration, but the character heard it."""
+    if not agents.LANG:
+        return bool(_INTRODUCES.search(text))
+    low = text.lower()
+    return any(re.search(rf"(?<!\w){re.escape(p)}", low) for p in agents.LANG.stems("introduces"))
+
+
+def _spoken_at(text: str, at: int) -> bool:
+    """Is this position inside double quotes?"""
+    before = text[:at]
+    return before.count("“") > before.count("”") or before.count('"') % 2 == 1
+
+
+# ---- names the character hasn't heard (the user, Dec 27) -----------------------------
+def tracked(world) -> bool:
+    """Is what the character knows kept for this session? (Not in the evals'.)"""
+    return "knowledge_v" in world.graph.node(PLAYER_ID)
+
+
+def knows_name(world, node_id: str) -> bool:
+    """Has the character heard any of its real names?"""
+    d = world.graph.node(node_id)
+    if d.get("known") == "common":
+        return True
+    real = {f.lower() for f, _, r in _forms(world, node_id) if r}
+    return any(f.lower() in real and _rank(lv) >= _rank("character") for f, lv in (d.get("known_names") or {}).items())
+
+
+def description(world, node_id: str) -> str:
+    """How to call someone whose name isn't known, inside a sentence: "the
+    dwarf", "o anão"."""
+    label = display_name(world, node_id)
+    label = label[:1].lower() + label[1:]
+    if not agents.LANG or agents.LANG.articles is None or agents.LANG.articles.match(label):
+        return label
+    npc = next((x for x in world.npcs.values() if x.id == node_id), None)
+    words = set(re.findall(r"\w+", f"{npc.persona} {label}".lower())) if npc else set()
+    she = len(words & set(agents.LANG.stems("she"))) > len(words & set(agents.LANG.stems("he")))
+    arts = agents.LANG.article_words  # (the pack lists "he" first, then "she")
+    return f"{arts[1] if she and len(arts) > 1 else arts[0]} {label}"
+
+
+def unnamed(world, sentence: str) -> str:
+    """An NPC's action opens with their name ("Grimbold Ironfist wipes the bar"):
+    until the character has heard it, with what they look like."""
+    if not tracked(world):
+        return sentence
+    lead = sentence[:len(sentence) - len(sentence.lstrip())]
+    body = sentence.lstrip()
+    for npc in world.present_npcs():
+        if not npc.id or knows_name(world, npc.id):
+            continue
+        forms = sorted((f for f, _, real in _forms(world, npc.id) if real), key=len, reverse=True)
+        m = re.match("(?:" + "|".join(map(re.escape, forms)) + r")(?!\w)(?!\s*[,:])", body) if forms else None
+        if m:
+            d = description(world, npc.id)
+            return lead + d[:1].upper() + d[1:] + body[m.end():]
+    return sentence
+
+
+def nameless(world) -> dict:
+    """{name: what to call them} for everyone here whose name the character hasn't heard."""
+    if not tracked(world):
+        return {}
+    return {x.name: description(world, x.id) for x in world.present_npcs() if x.id and not knows_name(world, x.id)}
+
+
+def names_used(world, line: str) -> list:
+    """[(node id, form, "player" | "", called)]: people and groups the player's
+    line names although the character hasn't heard the name. "player": the
+    narration gave it to the player; "": nobody ever did. called: said to
+    their face ("Good morning, Grimbold")."""
+    if not tracked(world):
+        return []
+    out = []
+    for s, e, n, form, real in Matcher(world).find(line):
+        d = world.graph.node(n)
+        said = line[s:e]
+        if not real or d["type"] not in ("Character", "Lore") or not said[:1].isupper() or knows_name(world, n):
+            continue
+        if d["type"] == "Lore" and re.search(r"(?:^|[.!?…\"“]\s*)$", line[:s]):
+            continue  # a capital that only opens the sentence: "Guards! ..."
+        titles = _TITLES | set(agents.LANG.stems("titles") if agents.LANG else [])
+        before = re.findall(r"[\w'’-]+", line[:s])[-1:]
+        called = _is_here(world, n) and (_spoken_at(line, s) or bool(re.search(r",\s*$", line[:s])) or line[e:e + 1] in (",", "!")
+                                         or bool(before) and before[0].lower() in titles)
+        level = "player" if d.get("known_names") and any(f.lower() in form.lower() or form.lower() in f.lower() for f in d["known_names"]) else ""
+        out.append((n, said, level, called))
+    return out
+
+
+def heard(world, node_id: str, form: str):
+    """The character knows this name from now on."""
+    _know(world.graph.node(node_id), "character", form)
+
+
 # ---- reading it back ---------------------------------------------------------------
 def visible(d: dict, view: str = "character") -> bool:
     """Is this node shown in this view ("character" = what the character
@@ -283,8 +401,10 @@ def display_name(world, node_id: str, view: str = "character") -> str:
         best = max(names, key=len)  # "Grimbold" < "the man in the black coat": the fuller name
         return best[:1].upper() + best[1:]
     if d["type"] == "Character":
-        descr = [a for a in d.get("aliases") or [] if a.lower().startswith(("the ", "a ", "an "))
-                 or (agents.LANG and a[:1].islower())]
+        titles = _TITLES | set(agents.LANG.stems("titles") if agents.LANG else [])
+        own = {w for w in re.findall(r"[\w'’-]+", d.get("name", "").lower()) if w not in titles}  # "mira" gives her away
+        descr = [a for a in d.get("aliases") or [] if (a.lower().startswith(("the ", "a ", "an "))
+                 or (agents.LANG and a[:1].islower())) and not own & set(re.findall(r"[\w'’-]+", a.lower()))]
         return (min(descr, key=len)[:1].upper() + min(descr, key=len)[1:]) if descr else agents.say("A stranger")
     return agents.say({"Place": "A place", "Item": "A thing"}.get(d["type"], "Something"))
 
@@ -387,6 +507,7 @@ def glossary(world, camp=None) -> list:
     me = g.node(PLAYER_ID)
     you = {"id": PLAYER_ID, "kind": "you", "name": world.player_name, "level": "common",
            "names": [], "text": me.get("summary", "") or _lead(camp, me.get("wiki", "")), "seen": []}
+    you["text"] = "\n\n".join(x for x in (you["text"], *(me.get("past") or [])) if x)  # what the player told of their past
     you["short"] = _short(you["text"]) or agents.say("You.")
     out.append(you)
     canon = ((camp.config.get("canon") if camp is not None else None) or {})

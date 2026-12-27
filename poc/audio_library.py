@@ -311,7 +311,8 @@ def generate(world_dir: Path, progress=None, cancel: threading.Event | None = No
 
 
 def topup_jobs(world_dir: Path, session_id: str, hook: str = "") -> list:
-    """Before a new session's first turn (plan, section 3): the session's own
+    """Only when the player asked for a new opening sound in each session (off
+    by default: a session starts with what the Creator made). The session's own
     opening stinger, and the opening place's beds if the library lacks them.
     Nothing if the world has no library yet or the sound model isn't here.
     hook: the Sound Designer's opening sound for this session (else a default)."""

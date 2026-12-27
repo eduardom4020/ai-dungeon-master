@@ -39,7 +39,7 @@ a = Analysis(
                                    "creator_remote", "create_session", "session_dev", "creator_style",
                                    "sound_plan", "audio_library", "sound_designer", "sound_mix", "pronounce", "speakers",
                                    "language", "wiki_translate", "judge", "reader",
-                                   "understanding", "voice_multi"],
+                                   "understanding", "voice_multi", "repeats", "timeflow", "invention"],
     excludes=["torch", "tensorflow", "chromadb", "sentence_transformers", "phonemizer",
               "espeakng_loader", "tkinter", "matplotlib", "IPython", "pytest"],
     noarchive=False,

@@ -33,12 +33,18 @@ word: the words a {language} novel would use. Lower case. Return ONLY JSON: {{"w
 JOBS = {"small": "articles and prepositions that say nothing in a name", "titles": "titles, trades and roles put before or instead of a name",
         "abbreviations": "abbreviated titles whose full stop doesn't end a sentence, without the full stop",
         "he": "words that show a described person is a man", "she": "words that show a described person is a woman",
-        "pronouns": "he, she, they", "speech_verbs": "verbs that report speech after a quote, present and past, third person",
+        "pronouns": "he, she, they", "you": "you and your, as the narrator addresses the player's character", "speech_verbs": "verbs that report speech after a quote, present and past, third person",
+        "night_falls": "the narration says that evening or night comes", "day_breaks": "the narration says that the day begins",
+        "to_you": "the pronoun for 'to you' placed next to the verb (lhe, te)", "told_me": "somebody told me something, in the first person (me contou)",
+        "uncanny": "things no ordinary traveller has or does: magic, divine powers, legendary or out-of-period objects",
+        "about_me": "how someone starts telling something of their own life: I am, I was, I have, I live, my father",
+        "introduces": "the narration reports that someone says what their name is",
+        "time_skips": "the narration jumps ahead by hours or days",
         "whisper": "someone speaks very low", "shout": "someone shouts", "sounds": "onomatopoeias",
         "written": "something written is being read", "thought": "the reader's own thoughts, addressed as you",
         "stronger": "something gets more intense", "violence": "violent actions", "not_things": "smells, light, weather, sounds: not objects",
         "fear": "fear", "anger": "anger", "sorrow": "sorrow", "joy": "joy", "tension": "tension"}
-WHOLE = {"small", "titles", "abbreviations", "he", "she", "pronouns", "speech_verbs", "not_things"}
+WHOLE = {"small", "titles", "abbreviations", "he", "she", "pronouns", "you", "speech_verbs", "not_things", "night_falls", "day_breaks", "time_skips", "to_you", "about_me"}
 
 
 def _load(f: Path) -> dict:

@@ -1,4 +1,4 @@
-# Architecture (milestone 1, v0.8.1)
+# Architecture (milestone 1, v0.8.2)
 
 ![The game window, the game service and llama-server, and what they send each other](architecture.svg)
 
@@ -9,7 +9,7 @@ The game is three programs on the player's own PC, talking through simple messag
 | **1. The game window** | Our Godot project, `game/` | Everything the player sees and hears: bubbles, panels, the prompt, the voice, the music and sounds, the setup screen and the Creator's cards |
 | **2. The game service** (`service.exe`) | Our Python code, `poc/`, frozen with PyInstaller | The DM's brain: the Referee, the NPCs, the narration, the world's memory, what the character knows, suggestions, the Creator, what music and sounds play, saving |
 | **3. llama-server** | llama.cpp, running Ministral 3 8B on the GPU | Turns prompts into text, word by word. It knows nothing about the game. |
-| **4. The sound models** (optional) | ACE-Step 1.5 (music) and MOSS-SoundEffect v2 (ambience and effects), each in its own Python environment | Make a world's library of music and sounds, in the Creator and in the short top-up before a new session. Never during a turn. |
+| **4. The sound models** (optional) | ACE-Step 1.5 (music) and MOSS-SoundEffect v2 (ambience and effects), each in its own Python environment | Make a world's library of music and sounds, in the Creator (and before a new session, only if the player asks for a new opening sound each time). Never during a turn. |
 
 ## What happens when you play
 
@@ -17,7 +17,7 @@ The game is three programs on the player's own PC, talking through simple messag
 2. **It starts llama-server**, then asks `/health` every quarter second until the model is loaded (15–30 s the first time).
 3. **It starts `service.exe`** with a port and a random secret token, so no other program can talk to it.
 4. **They connect through a WebSocket** on `127.0.0.1`: the window sends `hello` with the token, and the service answers `ready`.
-5. **You choose a game.** The setup screen covers the window: the service sends the world's card (name, tone, where and when you begin), and a new session in a world with its own music first makes this session's opening sound (about a minute, see below). The opening then streams in behind the screen, and waits until you press **Begin**.
+5. **You choose a game.** The setup screen covers the window: the service sends the world's card (name, tone, where and when you begin), and the opening streams in behind the screen, and waits until you press **Begin**.
 6. **You send a turn:** `{"type": "turn", "text": "I climb the wall"}`.
 7. **The service plays it.** It asks llama-server for the Referee's verdict, the NPC's reply and the narration, which streams in word by word. As soon as a sentence is complete, the service:
    - sends it with its tag (whisper, shout, emotion) and its glossary links;

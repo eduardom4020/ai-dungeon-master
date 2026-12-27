@@ -75,9 +75,16 @@ answer["text"] = json.dumps(reply(("I look out of the window", "own"), ("see the
 referee, agents.judge_action = agents.judge_action, lambda world, line: {
     "turn_type": "action", "outcome": "success", "addresses_npc": False, "player_assertion": "", "not_true": ""}
 notes = []
+said = []
+agents.narrate = lambda world, line, v, **k: said.append(line) or "Snow falls on the street."
+agents.track_scene = lambda *a, **k: None
 text, v = orchestrator.run_turn(w, window, on_note=notes.append)
-check("it is refused with a question, nothing narrated",
-      (text, bool(notes), v["player_assertion"], v["awaiting_player"]), ("", True, "see the mill burning", True))
+check("the claim is refused, the rest of the line is played",
+      (text, len(notes), v["player_assertion"], said, v.get("awaiting_player")),
+      ("Snow falls on the street.", 1, "see the mill burning", ["I look out of the window."], None))
+answer["text"] = json.dumps(reply(("The mill is burning", "world"), not_true="the mill is not burning"))
+text, v = orchestrator.run_turn(w, "The mill is burning.", on_note=notes.append)
+check("nothing left of the line: it has to be written again", (text, v["awaiting_player"], w.pending_action, "again" in notes[-1]), ("", True, "", True))
 v = agents.apply_ruling({"player_assertion": "Grimbold is here", "not_true": "x", "rationale": ""}, {"claim": None})
 check("the judge also clears a wrong Referee flag", (v["player_assertion"], v["not_true"]), ("", ""))
 agents.chat, agents.judge_action = real, referee

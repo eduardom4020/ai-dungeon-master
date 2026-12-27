@@ -311,9 +311,14 @@ class WorldState:
         c = self.clock
         return f"{c['year']}, {_ordinal(int(c['day']))} of {c['month']}, {c['part']}"
 
-    def advance_clock(self, part: str = "", next_day: bool = False):
+    def advance_clock(self, part: str = "", next_day: bool = False, days: int = 0):
         """Move time forward to `part` of the day (the next day if that part
-        is not later today, or if next_day)."""
+        is not later today, or if next_day). days: that many days on, at the
+        same part of the day unless one is given (timeflow.py)."""
+        if days:
+            self.clock["day"] = int(self.clock["day"]) + int(days)
+            self.clock["part"] = part if part in PARTS_OF_DAY else self.clock["part"]
+            return
         cur = PARTS_OF_DAY.index(self.clock["part"]) if self.clock["part"] in PARTS_OF_DAY else 0
         new = PARTS_OF_DAY.index(part) if part in PARTS_OF_DAY else (cur + 1) % len(PARTS_OF_DAY)
         if next_day or new <= cur:

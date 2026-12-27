@@ -349,13 +349,13 @@ for line, claim, action, want in [
 ]:
     check(f"stays in world: {line[:60]}", agents.refusal_stays_in_world(
         line, {"player_assertion": claim}, w, action), want)
-check("question with an action",
+check("what is left of the line counts",
       agents.refusal_question({"player_assertion": "it is raining", "not_true": "it is not raining"}, "I go inside."),
-      "It is not raining. Only the DM decides what happens in the world. Do you still want Kael to do "
-      "this? I go inside.\n(Type yes to go ahead, or write what Kael does instead.)")
+      "It is not raining. Only the DM decides what happens in the world. Only this counts: I go inside.")
 check("question for a pure claim",
       agents.refusal_question({"player_assertion": "it snows", "not_true": ""}, ""),
-      '"It snows" did not happen. Only the DM decides what happens in the world. What does Kael do?')
+      '"It snows" did not happen. Only the DM decides what happens in the world. What does Kael do? '
+      'Write it again without that part.')
 for line, want in [("yes", "yes"), ("Yes!", "yes"), ("go ahead", "yes"), ("ok, do it", "yes"),
                    ("continue", "yes"), ("still yes please", "yes"), ("no", "no"), ("No, never mind.", "no"),
                    ("nope, thanks", "no"), ("yes, and I order an ale", ""), ("I go inside", ""),

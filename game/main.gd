@@ -357,7 +357,7 @@ func _send_settings() -> void:
 			   "suggestions": bool(GameSettings.get_value("suggestions")),
 			   "music_adaptation": bool(GameSettings.get_value("music_adaptation")),
 			   "language": str(GameSettings.get_value("language")),
-			   "session_sound": bool(GameSettings.get_value("session_sound"))})
+			   "new_opening_sound": bool(GameSettings.get_value("new_opening_sound"))})
 
 
 # ---- the panels (phase 4) --------------------------------------------------------

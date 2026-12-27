@@ -100,10 +100,10 @@ check("last seen", say("Last seen at Velho moinho, Ano 200, 2nd of Mês da Geada
       "Último lugar onde foi visto: Velho moinho (Ano 200, 2 de Mês da Geada, amanhecer).")
 check("two names", say("Kael and Capitã Mira Hale arrived."), "Na chegada: Kael e Capitã Mira Hale.")
 check("what the player typed stays as typed", say('Kael (in the player\'s words): "Vou ao moinho."'), 'Kael: "Vou ao moinho."')
-check("the yes question, two lines", say("Não está chovendo. Only the DM decides what happens in the world. Do you still want "
-      "Kael to do this? Entro.\n(Type yes to go ahead, or write what Kael does instead.)"),
-      'Não está chovendo. Só o Mestre decide o que acontece no mundo. Você ainda quer que Kael faça isto? Entro.\n'
-      '(Digite "sim" para seguir em frente ou escreva o que Kael faz em vez disso.)')
+check("a refusal", say("Não está chovendo. Only the DM decides what happens in the world. Only this counts: Entro."),
+      "Não está chovendo. Só o Mestre decide o que acontece no mundo. Fica valendo só isto: Entro.")
+check("... with nothing left", say("Não está chovendo. Only the DM decides what happens in the world. What does Kael do? Write it again without that part."),
+      "Não está chovendo. Só o Mestre decide o que acontece no mundo. O que Kael faz? Escreva de novo sem essa parte.")
 check("a story line is never touched", say("Grimbold limpa o balcão."), "Grimbold limpa o balcão.")
 for line in ("sim", "Sim, pode ser!", "beleza"):
     check(line, p.yes_or_no(line), "yes")
@@ -272,14 +272,17 @@ check("an invented fact", u.ruling(world)["claim"], {"assertion": "Começa a cho
 check("what's left of the line", u.own_action("Começa a chover"), "Então entro na taverna.")
 notes = []
 agents.judge_action = lambda w, line: {"turn_type": "action", "outcome": "success", "addresses_npc": False, "player_assertion": "", "not_true": ""}
-orchestrator.run_turn(world, "Começa a chover, então entro na taverna.", on_note=notes.append)
-check("refused in the language", notes[0].split("\n")[0], "Não está chovendo. Só o Mestre decide o que acontece no mundo. "
-      "Você ainda quer que Kael faça isto? Então entro na taverna.")
-check("... and waiting for the answer", world.pending_action, "Então entro na taverna.")
-agents.narrate = lambda w, line, v, **k: "Grimbold acena com a cabeça."
+agents.narrate = lambda w, line, v, **k: played.append(line) or "Grimbold acena com a cabeça."
 agents.track_scene = lambda *a, **k: None
+played = []
+text, v = orchestrator.run_turn(world, "Começa a chover, então entro na taverna.", on_note=notes.append)
+check("refused in the language, and what is left", notes, ["Não está chovendo. Só o Mestre decide o que acontece no mundo. "
+      "Fica valendo só isto: Então entro na taverna."])
+check("... which is played at once", (played, text, world.pending_action), (["Então entro na taverna."], "Grimbold acena com a cabeça.", ""))
+understood("sim")
+played.clear()
 text, v = orchestrator.run_turn(world, "sim")
-check("sim plays it", (v.get("played_pending"), text), ("Então entro na taverna.", "Grimbold acena com a cabeça."))
+check("sim brings nothing back", (played, v.get("played_pending")), (["sim"], None))
 agents.chat = lambda messages, **k: ("not json", {})
 u = understanding.of(world, "Abro a porta.")
 check("no usable reading: the line is simply played", (u.ruling(world)["claim"], u.simple(world)), (None, False))

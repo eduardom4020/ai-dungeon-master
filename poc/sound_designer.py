@@ -281,7 +281,18 @@ def plan_world(world_dir: Path, ask=sound_designer, settings: dict | None = None
     _scored(world_dir, plan, ask)
     inspire(plan, ask)
     write_cues(plan, ask)  # each sound's sources and actions, for the live mix's sound cues
+    add_opening(world_dir, plan, ask)
     return plan
+
+
+def add_opening(world_dir: Path, plan: dict, ask=sound_designer) -> bool:
+    """The world's opening sound, in a plan that has none (worlds planned before
+    27 Dec made a new one for every session: three minutes of waiting)."""
+    if any(c["id"] == sound_plan.OPENING for c in plan["clips"]):
+        return False
+    sound_plan.set_opening(plan, session_hook(world_dir, ask, plan),
+                           str(sound_plan.camp_config(world_dir).get("premise", "")))
+    return True
 
 
 def _scored(world_dir: Path, plan: dict, ask) -> dict:
@@ -303,10 +314,10 @@ def update(world_dir: Path, plan: dict, settings: dict, references: list | None 
     inspire(plan, ask)
 
 
-def session_hook(world_dir: Path, ask=sound_designer) -> str:
-    """This session's opening sound, from its opening (place, who's there, premise). "" if none."""
+def session_hook(world_dir: Path, ask=sound_designer, plan: dict | None = None) -> str:
+    """An opening sound, from how the story opens (place, who's there, premise). "" if none."""
     world_dir = Path(world_dir)
-    plan = sound_plan.load_plan(world_dir) or {}
+    plan = plan or sound_plan.load_plan(world_dir) or {}
     camp = sound_plan.camp_config(world_dir)
     pages = {}
     ent = world_dir / "entities.json"

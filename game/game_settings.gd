@@ -19,7 +19,7 @@ const DEFAULTS := {
 	"vol_effects": 0.8,
 	"music_adaptation": true, # the music follows the story (with the sound library, phase 8-9)
 	"suggestions": true,      # suggested actions in task situations (phase 6)
-	"session_sound": true,    # a new opening sound for each new session (about a minute first; phase 8)
+	"new_opening_sound": false, # a new opening sound for each new session (1 to 3 minutes first); off: the world's own
 	"reduced_audio": false,   # no sudden sounds: no stingers, effects, swells; steady soft music (phase 9)
 }
 

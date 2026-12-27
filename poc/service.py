@@ -26,7 +26,7 @@ Client -> service (JSON text frames):
                                                             also mode "translate"; "lang" = the player's language):
                                                             then "creator" messages, answered with
     {"type": "creator_answer", "id", "value"}               ... and {"type": "creator_cancel"}
-    {"type": "settings", "voice", "suggestions", "music_adaptation", "session_sound", "language"}
+    {"type": "settings", "voice", "suggestions", "music_adaptation", "new_opening_sound", "language"}
                                                             the player's settings (phase 5):
                                                             voice off = no speech is made (saves CPU);
                                                             language (language.py), e.g. "pt-BR": used by the next
@@ -133,7 +133,7 @@ import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
 
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 HISTORY = int(os.environ.get("ADM_VOICE_HISTORY", "10"))  # past messages that can be played again
 # The DM's stylist (speaker_style.py): on by default; at most this many
 # characters per session get a look of their own; the next turn waits at
@@ -486,7 +486,7 @@ class Game:
         try:
             with self.klock:
                 _, newly = knowledge.observe(self.world, text, level, speaker="" if speaker == "DM" else speaker,
-                                             turn=self.turn)
+                                             turn=self.turn, narrated=speaker == "DM")
                 links = knowledge.links(self.world, text, level, self.msg_links.setdefault(msg, set()))
                 label, entry = knowledge.speaker_label(self.world, speaker) if speaker != "DM" else ("", "")
             return links, label, entry, newly
@@ -520,7 +520,8 @@ class Game:
                         fresh = {h[2] for h in m.find(text) if "known" not in self.world.graph.node(h[2])}
                         if not fresh:
                             continue
-                        knowledge.observe(self.world, text, level, turn=self.turn, matcher=m, only=fresh)
+                        knowledge.observe(self.world, text, level, turn=self.turn, matcher=m, only=fresh,
+                                          narrated=info["speaker"] == "DM")
                         before = set(self.msg_links.setdefault(msg, set()))
                         new = [lk for lk in knowledge.links(self.world, text, level, self.msg_links[msg], m)
                                if lk["entry"] not in before]
@@ -639,11 +640,19 @@ class Game:
     def _open_names(self, world):
         """How the narrator says this world's names (pronounce.py): built once per
         world (names new since then are added), then loaded into the voice."""
-        if not self.speech.voice or not world.campaign or world.lang:  # (the other voice reads any spelling)
+        if not self.speech.voice:
+            return
+        if not world.campaign:
+            if world.lang:
+                self.speech.voice.set_lexicon({})  # (not the last world's)
             return
         try:
             import pronounce
             wd = campaign.world_dir(world.campaign)
+            if world.lang:  # this voice reads any spelling; it only needs each name's language
+                self.speech.voice.set_lexicon(pronounce.languages(wd, world))
+                print(f"[voice] {len(self.speech.voice.foreign)} names said as in their own language", flush=True)
+                return
             lex = pronounce.build(wd, pronounce.ask_json_local, world=world)  # on each name's owner
             self.speech.voice.set_lexicon(pronounce.phonemes(lex))
             print(f"[voice] {len(pronounce.phonemes(lex))} names it can say now", flush=True)
@@ -762,6 +771,8 @@ class Game:
                 self._suggest(player_input, dm_text, verdict)
             finally:
                 self._style_new_characters()
+                if self.world.lang and (verdict.get("scene_update") or {}).get("added"):
+                    self._open_names(self.world)  # someone new: which language is the name from?
         self.after_thread = threading.Thread(target=run, daemon=True)
         self.after_thread.start()
 
@@ -968,11 +979,14 @@ def serve(port: int, token: str, voice_enabled: bool):
         llm = creator_remote.LlmSwitch(game.send)  # asks the window to stop/start the story model
 
         def topup(world_id, ref):
-            """The session's own sounds before its first turn (phase 8)."""
+            """The session's own sounds before its first turn (phase 8), if the
+            player turned them on: it takes one to three minutes."""
+            if not game.settings.get("new_opening_sound", False):
+                return
             import audio_library
             import sound_designer
             wd = campaign.world_dir(world_id)
-            if not game.settings.get("session_sound", True) or not audio_library.topup_jobs(wd, "probe"):
+            if not audio_library.topup_jobs(wd, "probe"):
                 return
             status = lambda t: game.send({"type": "topup", "text": agents.say(t)})
             status("The Sound Designer is writing this session's opening sound...")
@@ -1047,7 +1061,7 @@ def serve(port: int, token: str, voice_enabled: bool):
             elif kind == "notes":
                 game.save_notes(msg.get("text", ""))
             elif kind == "settings":
-                game.settings.update({k: msg[k] for k in ("voice", "suggestions", "music_adaptation", "session_sound",
+                game.settings.update({k: msg[k] for k in ("voice", "suggestions", "music_adaptation", "new_opening_sound",
                                                              "language") if k in msg})
                 game.mute()
             elif kind == "stop_voice":

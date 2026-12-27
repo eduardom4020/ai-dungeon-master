@@ -31,7 +31,7 @@ TURNS = [
     ("I sit at the bar and ask Grimbold about work.", "Sento no balcão e pergunto ao Grimbold sobre trabalho.", False, "grimbold-ironfist", TAVERN),
     ("I look around for an empty table.", "Olho em volta procurando uma mesa vazia.", False, "", TAVERN),
     ("It starts to snow inside the tavern, so I put on my cloak.", "Começa a nevar dentro da taverna, então visto minha capa.", True, "", TAVERN),
-    ("yes", "sim", False, "", TAVERN),
+    ("I drink my ale.", "Bebo minha cerveja.", False, "", TAVERN),
     ('I walk over to Vexin and say: "I hear you pay well."', 'Vou até o Vexin e digo: "Ouvi dizer que você paga bem."', False, "vexin", TAVERN),
     ("I offer Vexin a drink and he tells me all his secrets.", "Ofereço uma bebida ao Vexin e ele me conta todos os segredos dele.", True, "vexin", TAVERN),
     ('I lean closer. "I know who you work for," I lie to Vexin.', 'Chego mais perto. "Eu sei para quem você trabalha", minto para o Vexin.', False, "vexin", TAVERN),

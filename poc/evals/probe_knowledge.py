@@ -13,7 +13,8 @@ searched for anything the character hasn't learned:
   matter ("red heron", the hidden character);
 - nothing from the DM's side of the wiki (Vexin's page, the campaign page);
 - no fact made up by the DM's worldbuilder;
-- no name before it is said in the story;
+- no name before somebody says it aloud: one that only the narration gave is
+  the player's, not the character's;
 - no link to anything unknown, or by a name that wasn't heard.
 
     python poc/evals/probe_knowledge.py [--dump=<messages.json>]
@@ -31,7 +32,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 TMP = Path(tempfile.mkdtemp(prefix="adm-knowledge-"))
-shutil.copytree(REPO / "campaigns" / "ashwick", TMP / "samples" / "ashwick")
+shutil.copytree(REPO / "campaigns" / "ashwick", TMP / "samples" / "ashwick", ignore=shutil.ignore_patterns("audio", ".chroma"))
 WIKI = TMP / "samples" / "ashwick" / "wiki"
 # a hidden character, named only in the old mill's Secrets
 (WIKI / "morwen.md").write_text("""---
@@ -153,7 +154,9 @@ try:
     check("opening a session sends the panels' knowledge", kinds[:2], ["opened", "knowledge"])
     k = conn.sent[1]
     by_name = {e["name"]: e for e in k["glossary"]}
-    check("the glossary has the innkeeper the narration named", "Grimbold Ironfist" in by_name)
+    dwarf = by_name.get("The dwarf", {})
+    check("the innkeeper the narration named: the character only sees a dwarf", dwarf.get("level"), "character")
+    check("  his name is for the player only", dwarf.get("player_name"), "Grimbold Ironfist")
     check("  the stranger, by what he was called", "The man in the black coat" in by_name)
     check("  the place the character is in, as the place he's in",
           by_name.get("The Red Griffin tavern", {}).get("status"), ["You are here."])
@@ -161,7 +164,7 @@ try:
           (by_name.get("Ashwick", {}).get("level"), by_name.get("The Border War", {}).get("level")),
           ("common", "common"))
     check("  and nothing else of the wiki's", sorted(by_name), sorted(
-        ["Kael", "Grimbold Ironfist", "The man in the black coat", "The Red Griffin tavern", "Ashwick",
+        ["Kael", "The dwarf", "The man in the black coat", "The Red Griffin tavern", "Ashwick",
          "The Border War"]))
     check("the timeline doesn't name a man the character hasn't heard named",
           [t["text"] for t in k["timeline"]][-1], "Kael met the man in the black coat, who sat by the back door.")
@@ -169,7 +172,24 @@ try:
     hist = conn.sent[0]["history"]
     lk = hist[0]["sentences"][1]["links"] if len(hist[0]["sentences"]) > 1 else []
     check("history comes with its links", [hist[0]["sentences"][1]["text"][x["start"]:x["end"]] for x in lk],
-          ["the Red Griffin", "Grimbold Ironfist"])
+          ["the Red Griffin"])
+
+    # names: what the player's line may use, and how people are written
+    G = world.npcs["Grimbold Ironfist"]
+    check("called by a name he never gave: he will wonder", knowledge.names_used(world, 'I say: "Good morning, Grimbold."'),
+          [(G.id, "Grimbold", "player", True)])
+    check("  without quotes too", knowledge.names_used(world, "Good morning, Grimbold"), [(G.id, "Grimbold", "player", True)])
+    check("  only meant: allowed", knowledge.names_used(world, "I ask Grimbold for an ale."), [(G.id, "Grimbold", "player", False)])
+    check("a name nobody ever gave", [x[1:] for x in knowledge.names_used(world, "I ask the dwarf where Lurik is.")], [("Lurik", "", False)])
+    check("a known place is no problem", knowledge.names_used(world, "I walk around Ashwick, past the Red Griffin."), [])
+    check("his action doesn't give the name away", knowledge.unnamed(world, "Grimbold Ironfist wipes the bar. "), "The dwarf wipes the bar. ")
+    check("  nor does the DM get to use it", knowledge.nameless(world).get("Grimbold Ironfist"), "the dwarf")
+    import orchestrator  # noqa: E402
+    notes = []
+    text, verdict = orchestrator.run_turn(world, "I ask the dwarf where Lurik is.", on_note=notes.append)
+    check("  it is not played", (text, verdict["awaiting_player"], notes[0].split(".")[0]), ("", True, 'Kael hasn\'t heard the name "Lurik" yet'))
+    import agents  # noqa: E402
+    check("the innkeeper is told to wonder", "never told Kael your name" in agents.npc_view_of_turn("Hi, Grimbold", {"called_by_name": "Grimbold"}))
 
     # a turn: a stranger speaks before anyone says his name
     conn.sent.clear()
@@ -177,9 +197,13 @@ try:
     game._sentence("DM", "Grimbold slides a mug over and nods at the back door.", "")
     game._sentence("DM", "Grimbold leans closer, keeping his voice down.", "")
     s1, s2 = [m for m in conn.sent if m["type"] == "sentence"][:2]
-    check("a name part links once the full name was heard", [s1["text"][x["start"]:x["end"]] for x in s1["links"]],
-          ["Grimbold"])
-    check("  only its first mention in the message", s2["links"], [])
+    check("a name only the narration gave isn't linked", [s1["text"][x["start"]:x["end"]] for x in s1["links"]],
+          [])
+    game._sentence("Vexin", "\"Ask Grimbold Ironfist, he knows me.\"", "")
+    game._sentence("DM", "Grimbold slides a mug over. Grimbold nods.", "")
+    s1 = [m for m in conn.sent if m["type"] == "sentence"][-1]
+    check("somebody says it aloud: now it links, at its first mention", [s1["text"][x["start"]:x["end"]] for x in s1["links"]], ["Grimbold"])
+    check("  and he has his name", (knowledge.display_name(world, G.id), knowledge.unnamed(world, "Grimbold nods.")), ("Grimbold Ironfist", "Grimbold nods."))
     game._sentence("Vexin", "\"Looking for work, soldier?\"", "")
     v = [m for m in conn.sent if m["type"] == "sentence"][-1]
     vid = world.npcs["Vexin"].id
@@ -205,12 +229,11 @@ try:
                    "Grimbold slides a mug over. He says his name is Vexin.")  # as orchestrator.py does
     game._done("(turn text)")
     late = [m for m in conn.sent if m["type"] == "links"]
-    check("the tracker's new character: that sentence gets its link after the turn",
-          [(m["msg"], m["index"], m["links"][0]["entry"]) for m in late],
-          [(pedro_msg, 0, world.npcs["Old Pedro"].id)])
+    check("the tracker's new character, named only by the narration: no link gives him away",
+          [m for m in late if m["msg"] == pedro_msg], [])
     k2 = [m for m in conn.sent if m["type"] == "knowledge"][-1]
-    names2 = {e["name"] for e in k2["glossary"]}
-    check("  and his glossary entry, with what the tracker saw", "Old Pedro" in names2 or "Pedro" in names2)
+    pedro = next(e for e in k2["glossary"] if e["id"] == world.npcs["Old Pedro"].id)
+    check("  his glossary entry: a stranger to the character, Pedro to the player", (pedro["name"], pedro["player_name"]), ("A stranger", "Pedro"))
     check("  the entry says where the character saw him",
           next(e for e in k2["glossary"] if e["id"] == world.npcs["Old Pedro"].id)["status"], ["Here with you."])
     check("every link of the turn points at an entry the character can see",
