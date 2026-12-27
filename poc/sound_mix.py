@@ -21,6 +21,7 @@ Every decision is a file path (or "" for silence) sent to the window as a
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -81,7 +82,7 @@ _DANGER_WORDS = re.compile(r"\b(attack(s|ed|ing)?|lung(e|es|ed|ing)|stab(s|bed|b
                            r"hurl(s|ed|ing)|slam(s|med|ming)? into|tear(s|ing)? (at|free|into)|tore (at|free|into)|"
                            r"kick(s|ed|ing)|chok(es|ed|ing)|strangl\w+|struggl(es|ed|ing)|wrestl\w+|smash(es|ed|ing)|"
                            r"crack(s|ed)? into|claw(s|ed|ing)? at|bit(es|ing)? (into|down)|throttl\w+)\b", re.I)
-_proto = None
+_proto = {}  # the search model in use -> its vectors
 SWITCH_TURNS = 2       # a new mood must lead this many turns in a row ...
 DANGER_MARGIN = 0.05   # ... except danger, which cuts in at once when it leads this clearly, with violence words
 ESCALATE_MARGIN = 0.05  # ... and any escalation (calm < mystery < tense < danger) that leads this clearly
@@ -97,10 +98,20 @@ def _embed(texts):
 
 
 def _proto_vecs():
-    global _proto
-    if _proto is None:
-        _proto = {m: _embed(lines) for m, lines in PROTOTYPES.items()}
-    return _proto
+    import embeddings
+    key = embeddings.MODEL_NAME
+    if key not in _proto:  # the multilingual one compares these lines to a story in any language
+        _proto[key] = {m: _embed(lines) for m, lines in PROTOTYPES.items()}
+    return _proto[key]
+
+
+def _violence():
+    """Violent actions, in the session's language (its pack's "violence" stems)."""
+    import agents
+    if agents.LANG is None:
+        return _DANGER_WORDS
+    stems = agents.LANG.stems("violence")
+    return re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, stems)) + r")", re.I) if stems else re.compile(r"(?!)")
 
 
 def _mood_scores(text: str) -> dict:
@@ -135,7 +146,7 @@ def classify_mood(player_input: str, dm_text: str, verdict: dict | None = None) 
     out = (verdict or {}).get("outcome")
     if out in ("complication", "failure"):
         scores["tense"] += 0.03
-    hits = len(_DANGER_WORDS.findall(text))
+    hits = len(_violence().findall(text))
     scores["danger"] += min(0.06, 0.02 * hits)
     best = max(scores, key=scores.get)
     if best == "danger" and not hits:  # no violent action: not a fight -- the next mood
@@ -309,6 +320,28 @@ class SourceAction:
         return best
 
 
+class StemCue:
+    """SourceAction for another language: the translated world lists, for each
+    sound, stems of what makes it and of what it does (wiki_translate.sounds)."""
+
+    def __init__(self, sources: list, actions: list):
+        rx = lambda ws: re.compile(r"(?<!\w)(?:" + "|".join(re.escape(w.lower()) for w in ws) + r")\w*")
+        self.ok = bool(sources and actions)
+        if self.ok:
+            self.sources, self.actions = rx(sources), rx(actions)
+
+    def score(self, text: str) -> float:
+        if not self.ok:
+            return 0.0
+        for clause in re.split(r'(?<=[;:—–.])\s*|"', text.lower()):
+            starts = [len(clause[:m.start()].split()) for m in self.sources.finditer(clause)]
+            acts = [len(clause[:m.start()].split()) for m in self.actions.finditer(clause)]
+            near = [abs(i - j) for i in starts for j in acts if i != j and abs(i - j) <= 6]
+            if near:
+                return 2.0 + 1.0 / (1 + min(near))
+        return 0.0
+
+
 def cue_pattern(phrase: str):
     c = Cue(phrase)
     if len(c.words) < 2 or any(c.words[0].startswith(b[:4]) for b in _BODY):
@@ -349,7 +382,13 @@ class Mix:
         self._changed_at = 0
         self._place_kind_cache: dict = {}
         self.cues = []
-        for c in self.plan.get("clips", []):
+        import agents
+        if agents.LANG:
+            f = self.world_dir / "lang" / agents.LANG.code / "sounds.json"
+            words = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+            self.cues = [(cid, [StemCue(w.get("sources", []), w.get("actions", []))])
+                         for cid, w in words.items() if cid in self.files]
+        for c in [] if agents.LANG else self.plan.get("clips", []):
             if c["kind"] == "sfx" and c["id"] in self.files:
                 pats = []
                 if c.get("sources") and c.get("actions"):  # the Sound Designer's sources and actions,
@@ -441,8 +480,12 @@ class Mix:
         self.mood = "theme"
         self.ambience = self.ambience_for(world)
         out = {"music": self.music, "ambience": self.ambience, "mood": self.mood}
-        if fresh and self.files.get(f"sting-hook-{session_id}"):
-            out["sting"] = self.files[f"sting-hook-{session_id}"]
+        if fresh:  # one made for this session, the world's own, or (older worlds) the last session's
+            older = [cid for cid in self.files if cid.startswith("sting-hook-")]
+            sting = next((self.files[c] for c in (f"sting-hook-{session_id}", sound_plan.OPENING, *sorted(older, reverse=True))
+                          if c in self.files), "")
+            if sting:
+                out["sting"] = sting
         return out
 
     def on_verdict(self, verdict: dict, challenge: bool) -> str:

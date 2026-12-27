@@ -132,7 +132,7 @@ func start_message(id: int, speaker: String, ooc: bool, style_key := "", label :
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
 	# the narration is named too: the story reads as alternating DM / character blocks (playtest Dec 8)
-	var shown := "DM (out of character)" if ooc else ("DM" if speaker == "DM" else (label if label != "" else speaker))
+	var shown := tr("DM (out of character)") if ooc else (tr("DM") if speaker == "DM" else (label if label != "" else speaker))
 	var ncol := Color(str(own["name"])) if own.has("name") else pack.name_color()
 	var name_label: Control = _name_link(shown, ncol, entry) if entry != "" and not ooc else _name_label(shown, ncol)
 	header.add_child(name_label)

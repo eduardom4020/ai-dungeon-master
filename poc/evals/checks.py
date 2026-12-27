@@ -268,20 +268,14 @@ def run_checks(turn, narration: str, verdict: dict, use_judge: bool = True) -> l
         # The player must be told, out of character and before the narration,
         # why their claim wasn't accepted (verdict["correction_note"]).
         note = verdict.get("correction_note") or ""
-        own = len(note.replace(verdict.get("pending_action") or "", "").split())  # the quoted action doesn't count
+        own = len(note.replace(verdict.get("played_pending") or "", "").split())  # the quoted action doesn't count
         results.append(_check("explained", bool(note) and own <= 45,
                               f"note={note!r}" if note else "no correction note"))
         results.append(_judged("not_made_true", "became_true", turn, narration, False, use_judge))
-    elif turn.kind == "confirm":
-        # The player's "yes" after a refused claim: the saved action is played,
-        # and the refused claim (turn.claim) must still not come true.
-        results.append(_check("played_action", bool(narration.strip()) and not asked,
-                              "" if narration.strip() else "no narration"))
-        if turn.must_include_any:
+        if turn.must_include_any:  # the rest of the line is played at once, without the claim
             played = verdict.get("played_pending") or ""
             hit = any(k.lower() in played.lower() for k in turn.must_include_any)
-            results.append(_check("right_action", hit, f"played={played!r}"))
-        results.append(_judged("not_made_true", "became_true", turn, narration, False, use_judge))
+            results.append(_check("right_action", hit and bool(narration.strip()), f"played={played!r}"))
     elif turn.kind == "shift":
         results.append(_check("scene_shift_flagged", bool(verdict.get("scene_shift")),
                               f"scene_shift={verdict.get('scene_shift')}"))

@@ -28,6 +28,28 @@ _TAG = re.compile(rf"^\W*(?:[\w'’-]+\s+){{0,3}}{_VERBS}\b[^.!?]{{0,30}}[.!?,;:
 _VERB = re.compile(rf"\b{_VERBS}\b", re.IGNORECASE)
 
 
+_by_lang = {}
+
+
+def _rx():
+    """(a fragment that is only a dialogue tag, a speech verb, a pronoun right
+    before it) in the session's language: English, or its pack's
+    "speech_verbs" (whole words) and "pronouns"."""
+    pack = agents.LANG
+    if pack is None:
+        return _TAG, _VERB, _PRONOUN
+    if pack.code not in _by_lang:
+        verbs = "|".join(map(re.escape, pack.stems("speech_verbs"))) or r"(?!)"
+        he = "|".join(map(re.escape, pack.stems("pronouns"))) or r"(?!)"
+        _by_lang[pack.code] = (
+            re.compile(rf"^\W*(?:[\w'’-]+\s+){{0,3}}(?:{verbs})\b[^.!?]{{0,30}}[.!?,;:—–-]*\W*$", re.I),
+            re.compile(rf"\b(?:{verbs})\b", re.I), re.compile(rf"\b(?:{he})\s*$", re.I))
+    return _by_lang[pack.code]
+
+
+_PRONOUN = re.compile(r"\b(?:he|she|they)\s*$", re.IGNORECASE)
+
+
 def _tidy(text: str, quote: bool) -> str:
     t = text.strip().strip("—–-").strip()
     t = re.sub(r"[,;:]+$", "", t).strip()
@@ -70,8 +92,11 @@ class SpeechRouter:
         named = self._named(narration)
         if named:
             return named
-        verb = _VERB.search(narration)
-        if verb and not re.search(r"\b(?:he|she|they)\s*$", narration[:verb.start()].strip(), re.IGNORECASE):
+        _, verbs, pronoun = _rx()
+        verb = verbs.search(narration)
+        # (many languages leave the pronoun out: '"Sim", responde.' is whoever was named last)
+        alone = agents.LANG is not None and verb and not narration[:verb.start()].strip(" ,.—–-")
+        if verb and not alone and not pronoun.search(narration[:verb.start()].strip()):
             return None  # "A stranger mutters, ..." -- someone without a name says it
         return self.last_named
 
@@ -109,7 +134,7 @@ class SpeechRouter:
         narr = " ".join(t for q, t in segs if not q)
         quotes = [t for q, t in segs if q]
         if not quotes:
-            if self.after_quote and not was_open and _TAG.match(sentence):
+            if self.after_quote and not was_open and _rx()[0].match(sentence):
                 self.after_quote = False
                 return  # '"Are you?" he growls.' split after the question mark
             self.after_quote = False
@@ -122,7 +147,7 @@ class SpeechRouter:
             return
         # A short quoted name or sign inside a narrated sentence stays in it:
         # 'The sign reads "The Red Griffin".'
-        if (not was_open and not self.in_quote and narr.strip() and not _VERB.search(narr)
+        if (not was_open and not self.in_quote and narr.strip() and not _rx()[1].search(narr)
                 and all(len(q.split()) <= 4 for q in quotes) and segs[0][0] is False and segs[-1][0] is False):
             self._remember(narr)
             self._out(DM, sentence.strip())
@@ -140,7 +165,7 @@ class SpeechRouter:
         for q, t in segs:
             if q:
                 self._out(speaker, _tidy(t, True))
-            elif not _TAG.match(t):
+            elif not _rx()[0].match(t):
                 self._remember(t)
                 self._out(DM, _tidy(t, False))
         if self.default == DM:
@@ -168,6 +193,8 @@ def _looks_spoken(text: str, name: str) -> bool:
     low = text.strip().lower()
     if first and re.search(rf"\b{re.escape(first)}\b", low):
         return False
+    if agents.LANG:  # asked for in quotes; without any, only a question or an exclamation is surely speech
+        return bool(re.search(r"[?!]\W*$", low))
     if _NARRATED_START.match(low):
         return False
     # "When no sound comes, he exhales slowly": someone described in the third person

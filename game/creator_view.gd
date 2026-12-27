@@ -91,6 +91,7 @@ func show_start(world_list: Array) -> void:
 	_body.add_child(intro)
 	var name_row := HBoxContainer.new()
 	var name_label := _text("Name of the world:")
+	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF  # (it broke after every letter beside the box)
 	name_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	name_label.add_theme_color_override("font_color", _on_window(true))
 	name_row.add_child(name_label)
@@ -130,6 +131,8 @@ func show_start(world_list: Array) -> void:
 		srow.add_child(b)
 	sounds.get_child(0).add_child(srow)
 	_body.add_child(sounds)
+	if GameLanguage.current() != "en":  # (the respellings are for the English voice)
+		return
 	var voices := _choice_card("How the narrator says a world's names",
 		"The narrator's voice only knows English words: invented and foreign names get a respelling you can hear and fix.", Callable())
 	var vrow := HFlowContainer.new()
@@ -150,7 +153,7 @@ func _pick_folder(name_edit: LineEdit) -> void:
 		_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
 		_dialog.access = FileDialog.ACCESS_FILESYSTEM
 		_dialog.use_native_dialog = true
-		_dialog.title = "The folder with your world's pages"
+		_dialog.title = tr("The folder with your world's pages")
 		add_child(_dialog)
 	for c in _dialog.dir_selected.get_connections():
 		_dialog.dir_selected.disconnect(c["callable"])
@@ -199,7 +202,7 @@ func on_message(m: Dictionary) -> void:
 		"done":
 			_card_done(str(m.get("world", "")))
 		"error":
-			_card_end("Something went wrong: %s" % str(m.get("text", "")), true)
+			_card_end(tr("Something went wrong: %s") % str(m.get("text", "")), true)
 		"cancelled":
 			_card_end("Stopped. Nothing was kept of this world.", false)
 	asked.append({"kind": str(m.get("kind", "")), "id": int(m.get("id", 0))})
@@ -226,7 +229,7 @@ func _card_ask(m: Dictionary) -> void:
 	edit.name = "answer"
 	edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var dflt := str(m.get("default", ""))
-	edit.placeholder_text = ("Enter keeps: " + dflt) if dflt != "" else "Type your answer, or press Enter to let the DM decide"
+	edit.placeholder_text = (tr("Enter keeps: %s") % dflt) if dflt != "" else "Type your answer, or press Enter to let the DM decide"
 	edit.text_submitted.connect(func(t): answer(id, t))
 	row.add_child(edit)
 	var ok := Button.new()
@@ -251,7 +254,7 @@ func _card_choose(m: Dictionary) -> void:
 		b.name = "opt_" + str(k)
 		b.focus_mode = Control.FOCUS_NONE
 		if str(k) == str(m.get("default", "")):
-			b.text += "  (suggested)"
+			b.text += "  " + tr("(suggested)")
 		var key := str(k)
 		b.pressed.connect(func(): answer(id, key))
 		row.add_child(b)
@@ -275,10 +278,10 @@ func _card_review(m: Dictionary) -> void:
 	box.add_child(head)
 	var src: Array = c.get("sources", []) if c.get("sources") is Array else []
 	if not src.is_empty():
-		box.add_child(_text("From: " + ", ".join(src), true))
+		box.add_child(_text(tr("From: %s") % ", ".join(src), true))
 	var proposal := str(c.get("proposal", ""))
 	if proposal != "":
-		box.add_child(_text("These don't agree: %s" % str(c.get("note", "")), false, true))
+		box.add_child(_text(tr("These don't agree: %s") % str(c.get("note", "")), false, true))
 		var sides := HBoxContainer.new()
 		sides.add_theme_constant_override("separation", 12)
 		sides.add_child(_side("Your wiki says", str(c.get("answer", ""))))
@@ -332,12 +335,12 @@ func _card_gap(m: Dictionary) -> void:
 	var c: Dictionary = m.get("card", {})
 	var card := _card()
 	var box: VBoxContainer = card.get_child(0)
-	box.add_child(_text("Missing: " + str(c.get("kind", ""))))
+	box.add_child(_text(tr("Missing: %s") % str(c.get("kind", ""))))
 	box.add_child(_text(str(c.get("why", "")), true))
 	var row := HFlowContainer.new()
 	for o in [["g", "Write it"], ["o", "Leave it a mystery"], ["s", "Skip"]]:
 		var b := Button.new()
-		b.text = o[1] + ("  (suggested)" if o[0] == str(m.get("default", "")) else "")
+		b.text = tr(o[1]) + ("  " + tr("(suggested)") if o[0] == str(m.get("default", "")) else "")
 		b.name = "gap_" + o[0]
 		b.focus_mode = Control.FOCUS_NONE
 		var pick: String = o[0]
@@ -357,10 +360,10 @@ func _card_theme(m: Dictionary) -> void:
 	_log.add_child(card)  # in its place now, before the question that follows it
 	await get_tree().process_frame  # the window's theme is applied first
 	var speakers: Dictionary = pack.data.get("speakers", {}) if pack else {}
-	var who: String = speakers.keys()[0] if not speakers.is_empty() else "A character"
-	for s in [["narration", "The fog comes up from the harbour like a slow tide.", {}, ""],
-			  ["npc", "\"You're late. The others left an hour ago.\"", {}, who],
-			  ["npc", "\"Keep your voice down.\"", {"delivery": "whisper"}, who]]:
+	var who: String = speakers.keys()[0] if not speakers.is_empty() else tr("A character")
+	for s in [["narration", tr("The fog comes up from the harbour like a slow tide."), {}, ""],
+			  ["npc", tr("\"You're late. The others left an hour ago.\""), {}, who],
+			  ["npc", tr("\"Keep your voice down.\""), {"delivery": "whisper"}, who]]:
 		if s[3] != "":
 			box.add_child(_text(s[3], true))
 		var b := Bubble.new()
@@ -451,27 +454,45 @@ func _sound_progress(m: Dictionary) -> void:
 	bar.value = done
 	match stage:
 		"start":
-			now.text = "%d pieces to make." % int(m.get("total", 0))
+			now.text = tr("%d pieces to make.") % int(m.get("total", 0))
 		"loading":
-			now.text = "Loading the %s model..." % ("music" if str(m.get("worker", "")) == "music" else "sound")
+			now.text = tr("Loading the music model...") if str(m.get("worker", "")) == "music" else tr("Loading the sound model...")
 		"loaded":
-			now.text = "Model ready (%ss)." % str(m.get("s", ""))
+			now.text = tr("Model ready (%ss).") % str(m.get("s", ""))
 		"clip":
 			var rec: Dictionary = m.get("record", {})
-			now.text = "%d of %d: %s%s" % [done, total, str(rec.get("label", m.get("id", ""))).capitalize(),
-					"" if m.get("ok", false) else " (failed)"]
+			now.text = tr("%d of %d: %s") % [done, total, _piece(str(rec.get("label", m.get("id", ""))))]
+			if not m.get("ok", false):
+				now.text += " (%s)" % tr("failed")
 		"skipped":
-			now.text = "%d of %d: skipped, %s" % [done, total, str(m.get("why", ""))]
+			now.text = tr("%d of %d: skipped, %s") % [done, total, str(m.get("why", ""))]
 		"fatal":
-			now.text = "A model failed to start: %s" % str(m.get("error", ""))
+			now.text = tr("A model failed to start: %s") % str(m.get("error", ""))
 			now.add_theme_color_override("font_color", Color(0.85, 0.3, 0.25))
 		"done":
-			now.text = "Finished: %d pieces in %s." % [done, _mins(float(m.get("elapsed", 0)))]
+			now.text = tr("Finished: %d pieces in %s.") % [done, _mins(float(m.get("elapsed", 0)))]
 			eta.text = ""
 			return
 	var spent := (Time.get_ticks_msec() - int(_progress.get_meta("t0"))) / 1000.0
 	if done > 0 and done < total:
-		eta.text = "%s so far, about %s left" % [_mins(spent), _mins(spent / done * (total - done))]
+		eta.text = tr("%s so far, about %s left") % [_mins(spent), _mins(spent / done * (total - done))]
+
+
+## A piece's name, as sound_plan.py writes it ("Music: tense", "Stinger: reveal",
+## "tavern (night)", "One piece: tense"), in the window's language.
+func _piece(label: String, title := true) -> String:
+	if GameLanguage.current() == "en":
+		return label.capitalize() if title else label
+	var t := tr(label)
+	if t != label:
+		return t
+	var i := label.find(": ")
+	if i > 0:
+		return "%s: %s" % [tr(label.substr(0, i)), _piece(label.substr(i + 2), false)]
+	if label.ends_with(" (day)") or label.ends_with(" (night)"):
+		i = label.rfind(" (")
+		t = "%s (%s)" % [label.substr(0, i), tr(label.substr(i + 2).trim_suffix(")"))]
+	return t.substr(0, 1).to_upper() + t.substr(1) if title else t
 
 
 func _mins(sec: float) -> String:
@@ -486,11 +507,11 @@ func _card_library(m: Dictionary) -> void:
 	var box: VBoxContainer = card.get_child(0)
 	var clips: Array = m.get("clips", [])
 	var made := clips.filter(func(c): return c.get("status") == "ok").size()
-	box.add_child(_text("The world's music and sounds: %d of %d made. Listen, and mark any to make again." % [made, clips.size()]))
+	box.add_child(_text(tr("The world's music and sounds: %d of %d made. Listen, and mark any to make again.") % [made, clips.size()]))
 	var chosen := {}       # music piece -> the version picked (file name), sent with the answer
 	var current := {}      # piece -> the file ▶ plays
 	var style_row := HBoxContainer.new()
-	var style_l := _text("Music style: %s" % str(m.get("music_style", "")), true)
+	var style_l := _text(tr("Music style: %s") % str(m.get("music_style", "")), true)
 	style_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	style_row.add_child(style_l)
 	var set_b := Button.new()
@@ -531,7 +552,7 @@ func _card_library(m: Dictionary) -> void:
 			else:
 				_play(cid, str(current[cid])))
 		row.add_child(play)
-		var name_l := _text(str(c.get("label", cid)).capitalize())
+		var name_l := _text(_piece(str(c.get("label", cid))))
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_l.tooltip_text = str(c.get("prompt", ""))
 		name_l.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -548,7 +569,7 @@ func _card_library(m: Dictionary) -> void:
 				tb.toggle_mode = true
 				tb.button_group = group
 				tb.focus_mode = Control.FOCUS_NONE
-				tb.tooltip_text = "Listen to version %d and use it" % (i + 1)
+				tb.tooltip_text = tr("Listen to version %d and use it") % (i + 1)
 				tb.button_pressed = str(takes[i]).get_file() == path.get_file()
 				var tp := str(takes[i])
 				tb.pressed.connect(func():
@@ -570,7 +591,7 @@ func _card_library(m: Dictionary) -> void:
 			else:
 				marked.erase(cid)
 			regen.disabled = marked.is_empty()
-			regen.text = ("Make the %d marked again" % marked.size()) if not marked.is_empty() else "Make the marked ones again")
+			regen.text = (tr("Make the %d marked again") % marked.size()) if not marked.is_empty() else "Make the marked ones again")
 		row.add_child(again)
 		box.add_child(row)
 		if path != "":
@@ -757,7 +778,7 @@ func _card_names(m: Dictionary) -> void:
 		nl.custom_minimum_size.x = 150
 		var owners: Array = r.get("owners", [])
 		if not owners.is_empty():  # whose name it is: the spelling is kept with them
-			nl.tooltip_text = "The name of: " + ", ".join(owners)
+			nl.tooltip_text = tr("The name of: %s") % ", ".join(owners)
 			nl.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(nl)
 		var say := LineEdit.new()
@@ -837,8 +858,8 @@ func _pick_references() -> void:
 		_ref_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
 		_ref_dialog.access = FileDialog.ACCESS_FILESYSTEM
 		_ref_dialog.use_native_dialog = true
-		_ref_dialog.title = "Music or sounds you like"
-		_ref_dialog.filters = PackedStringArray(["*.wav, *.ogg, *.mp3, *.flac ; Audio files"])
+		_ref_dialog.title = tr("Music or sounds you like")
+		_ref_dialog.filters = PackedStringArray(["*.wav, *.ogg, *.mp3, *.flac ; " + tr("Audio files")])
 		_ref_dialog.files_selected.connect(func(paths):
 			for p in paths:
 				add_reference(p))
@@ -885,7 +906,7 @@ func _ref_row(r: Dictionary) -> void:
 	tgt.name = "ref_target"
 	tgt.focus_mode = Control.FOCUS_NONE
 	for i in _ref_targets.size():
-		tgt.add_item(str(_ref_targets[i][1]), i)
+		tgt.add_item(_piece(str(_ref_targets[i][1]), false), i)
 		if str(_ref_targets[i][0]) == str(r.get("target", "")):
 			tgt.select(i)
 	tgt.item_selected.connect(func(i): r["target"] = str(_ref_targets[i][0]))

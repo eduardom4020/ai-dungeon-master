@@ -10,6 +10,10 @@ the Creator in the loop (the user's Day 5 design). See session_dev.py.
     python create_session.py --wiki path/to/wiki --name x --yes
     # Change only the look of an existing world (creator_style.py):
     python create_session.py --style <world id>
+    # Play in another language: translate the world too (wiki_translate.py),
+    # when it is made or later (only what changed since is translated again):
+    python create_session.py --wiki path/to/wiki --name x --lang pt-BR
+    python create_session.py --translate <world id> --lang pt-BR
 
 It ends by printing the WORLD ID (e.g. lanternfall-3f9a). Play it with:
     python play.py --world <world id>
@@ -23,6 +27,7 @@ wiki's theme.json (the look of the game). Every play session then copies this
 world's wiki again, so the world stays as the Creator left it.
 """
 import argparse
+import contextlib
 import json
 import re
 import secrets
@@ -216,9 +221,73 @@ def develop(name: str, source_wiki: Path, io: Interviewer, quick: bool = False) 
     world.save(out_dir / "initial_state.json")
     io.say(f"\n== Saved the initial state in {out_dir} ({round(time.time() - t0)} s)")
     io.say(f"   start: {world.location} | {world.clock_text()} | here: {[n.name for n in world.present_npcs()]}")
+    camp = pick_look(name, camp.canon_text())
     creator_style.choose_style(camp, io, summary)
     say_world_id(io, name)
     return out_dir
+
+
+def wiki_is_english(folder: Path) -> bool:
+    """Is this wiki written in English? (Its first pages, by the commonest words.)"""
+    text = " ".join(f.read_text(encoding="utf-8", errors="ignore")[:3000] for f in sorted(
+        f for f in Path(folder).rglob("*") if f.suffix.lower() in campaign_mod.WIKI_SUFFIXES)[:12])
+    # (not language.looks_english: that one is for a line of speech, and called
+    # three English wikis foreign. Here: English pages 0.15 and more, Portuguese 0)
+    words = re.findall(r"[^\W\d_]+", campaign_mod.plain(text).lower())
+    return sum(w in _ENGLISH_PAGE_WORDS for w in words) > 0.1 * len(words)
+
+
+_ENGLISH_PAGE_WORDS = {"the", "of", "and", "is", "are", "was", "were", "with", "that", "to", "in", "it", "by", "from", "who", "for", "his", "her", "their"}
+
+
+@contextlib.contextmanager
+def writing_in(code: str):
+    """Make a world in this language ("" = English): the model writes it so,
+    and the pages are searched with the model that knows the language."""
+    import agents
+    import language
+    before, sd.WRITE_IN = agents.LANG, language.pack(code)
+    agents.set_language(code if sd.WRITE_IN else "")
+    try:
+        yield sd.WRITE_IN
+    finally:
+        sd.WRITE_IN = None
+        agents.set_language(before.code if before else "")
+
+
+def pick_look(world_id: str, about: str):
+    """The built-in look for a world written in another language: the model
+    chooses it (ui_theme matches English words). Kept in campaign.json."""
+    import ui_theme
+    if sd.WRITE_IN and about.strip():
+        got = sd.ask_json('Choose the visual style that fits this story best. Return ONLY JSON: {"look": "..."}, one of these names:\n'
+                          + "\n".join(f"- {k}: {v}" for k, v in ui_theme.ABOUT.items()), f"THE STORY: {about[:1200]}", native=False)
+        if got.get("look") in ui_theme.THEMES:
+            f = campaign_mod.world_dir(world_id) / "campaign.json"
+            f.write_text(json.dumps({**json.loads(f.read_text(encoding="utf-8")), "look": got["look"]}, indent=2, ensure_ascii=False), encoding="utf-8")
+            campaign_mod.load.cache_clear()
+    return campaign_mod.load(world_id)
+
+
+def mark_language(world_id: str, code: str):
+    """campaign.json says the world itself is written in it: nothing to translate."""
+    f = campaign_mod.world_dir(world_id) / "campaign.json"
+    f.write_text(json.dumps({**json.loads(f.read_text(encoding="utf-8")), "lang": code}, indent=2, ensure_ascii=False), encoding="utf-8")
+    campaign_mod.load.cache_clear()
+
+
+def translate(world_id: str, code: str, io, cancel=None):
+    """The world's names and wiki in the player's language (wiki_translate.py).
+    A failure never loses the world: it can be run again."""
+    import wiki_translate
+    try:
+        return wiki_translate.translate_world(world_id, code, log=io.say, cancel=cancel)
+    except wiki_translate.Cancelled:
+        raise
+    except Exception as e:  # noqa: BLE001
+        io.say(f"The translation stopped ({type(e).__name__}: {e}). The world is kept; run it again with "
+               f"--translate {world_id} --lang {code}")
+        return None
 
 
 def say_world_id(io, world_id: str):
@@ -269,6 +338,35 @@ places (the place's title). The FIRST place is where the story opens, and one ch
 - title: the plain name only, e.g. "Elara Vex" or "The Blind Corridor" (no roles, \nnotes or brackets; normal capitals).
 - about: one sentence each. Make everything fit the player's wishes exactly."""
 
+_CANON_KEYS = ("narrative", "premise", "time", "society", "economy", "technology", "geography")
+_QUICK_OUTLINE_SCHEMA = {
+    "type": "object", "required": ["title", "canon", "pages"], "additionalProperties": False,
+    "properties": {
+        "title": {"type": "string"},
+        "canon": {"type": "object", "required": list(_CANON_KEYS), "additionalProperties": False,
+                  "properties": {k: {"type": "string"} for k in _CANON_KEYS}},
+        "pages": {"type": "array", "minItems": 5, "maxItems": 5, "items": {
+            "type": "object", "required": ["title", "type", "at", "about"], "additionalProperties": False,
+            "properties": {"title": {"type": "string"}, "type": {"enum": ["lore", "place", "character"]},
+                           "at": {"type": "string"}, "about": {"type": "string"}}}}}}
+
+
+def _quick_outline(wish_text: str) -> tuple:
+    """(the outline, its pages). Asked for freely, the model sometimes closed its
+    reply before the pages (25 Dec, a player's first world; 2 of 18 when
+    measured), and one bad reply ended the Creator: now the reply must have every
+    part, and it is asked for again if it still can't be used."""
+    outline, pages = {}, []
+    for attempt in range(3):
+        outline = sd.ask_json(_QUICK_OUTLINE_SYSTEM, wish_text, temperature=0.8, schema=_QUICK_OUTLINE_SCHEMA)
+        pages = [p for p in outline.get("pages") or [] if isinstance(p, dict) and str(p.get("title") or "").strip()][:9]
+        if len(pages) >= 3 and any(p.get("type") == "place" for p in pages):
+            return outline, pages
+        print(f"[creator] outline {attempt + 1} not usable: {json.dumps(outline, ensure_ascii=False)[:600]}", flush=True)
+    raise SystemExit("The story model couldn't plan this world, after several tries. Go back to the start and try "
+                     "again, or describe your world in other words.")
+
+
 _QUICK_PAGE_SYSTEM = """You are the Dungeon Master writing ONE page of a small campaign wiki. \
 60-120 words of plain prose, no headings, no markdown except links. Link to the other pages \
 of the wiki where it is natural, with Markdown links exactly like [Title](file.md) using the \
@@ -317,12 +415,9 @@ def new_without_wiki(name: str, io: Interviewer) -> Path:
     io.say("\n== Writing a quick wiki (minimal, so you can start soon)...")
     t0 = time.time()
     wish_text = "PLAYER'S WISHES:\n" + "\n".join(f"- {k}: {v}" for k, v in wishes.items() if v)
-    outline = sd.ask_json(_QUICK_OUTLINE_SYSTEM, wish_text, temperature=0.8)
-    pages = [p for p in outline.get("pages") or [] if isinstance(p, dict) and p.get("title")][:9]
+    outline, pages = _quick_outline(wish_text)
     for p in pages:  # the model wrapped titles in **bold**, which broke the place links
         p["title"], p["at"] = _plain_title(p["title"]), _plain_title(p.get("at", ""))
-    if len(pages) < 3:
-        raise SystemExit("The model did not return a usable outline; try again.")
     _place_characters(pages)
     wiki_dir = campaign_mod.world_dir(name) / "wiki"
     wiki_dir.mkdir(parents=True, exist_ok=True)
@@ -337,7 +432,7 @@ def new_without_wiki(name: str, io: Interviewer) -> Path:
         if p.get("at") and p["at"] in files:
             head.append(f"at: {sd.slugify(p['at'])}")
         (wiki_dir / files[p["title"]]).write_text(
-            "---\n" + "\n".join(head) + f"\n---\n# {p['title']}\n\n> {sd.GENERATED}.\n\n{text}\n", encoding="utf-8")
+            "---\n" + "\n".join(head) + f"\n---\n# {p['title']}\n\n{sd._marker(sd.GENERATED)}{text}\n", encoding="utf-8")
     io.say(f"   {len(pages)} pages in {round(time.time() - t0)} s: {', '.join(p['title'] for p in pages)}")
     # The Player is waiting: no re-analysis of a wiki the DM just wrote. The
     # outline already holds the canon, and the pages' types and places.
@@ -348,9 +443,9 @@ def new_without_wiki(name: str, io: Interviewer) -> Path:
     for item in sd.CORE:
         text = sd._clean((outline.get("canon") or {}).get(item["key"], ""))
         if text:
-            canon[item["key"]] = {"key": item["key"], "title": item["title"], "answer": text,
+            canon[item["key"]] = {"key": item["key"], "title": sd._t(item["title"]), "answer": text,
                                   "short": text[:160], "sources": [], "provenance": sd.GENERATED}
-            sd.write_generated_page(wiki_dir, f"core-{item['key']}", item["title"], text, sd.GENERATED,
+            sd.write_generated_page(wiki_dir, f"core-{item['key']}", sd._t(item["title"]), text, sd.GENERATED,
                                     {"core": item["key"]})
     places = [p for p in pages if p.get("type") == "place"]
     start = places[0]["title"] if places else ""
@@ -374,6 +469,7 @@ def new_without_wiki(name: str, io: Interviewer) -> Path:
     world.save(out_dir / "initial_state.json")
     io.say(f"\n== Ready in {round(time.time() - t0)} s")
     io.say(f"   start: {world.location} | {world.clock_text()} | here: {[n.name for n in world.present_npcs()]}")
+    camp = pick_look(name, wish_text + "\n" + camp.canon_text())
     creator_style.choose_style(camp, io, (canon.get("narrative") or {}).get("answer", "") or wish_text)
     say_world_id(io, name)
     return out_dir
@@ -388,14 +484,28 @@ def main():
     ap.add_argument("--yes", action="store_true", help="accept every proposal without questions")
     ap.add_argument("--style", metavar="WORLD_ID", help="only change the look of an existing world "
                     "(play sessions started after it use it)")
+    ap.add_argument("--lang", metavar="CODE", help="make the world in this language, e.g. pt-BR (an English wiki is translated)")
+    ap.add_argument("--translate", metavar="WORLD_ID", help="only translate an existing world (needs --lang)")
     args = ap.parse_args()
     io = Interviewer(auto=args.yes)
+    if args.lang:
+        import language
+        if language.pack(args.lang) is None:
+            ap.error(f"no language {args.lang!r}; there is: {', '.join(language.codes()[1:])}")
+    if args.translate:
+        if not args.lang:
+            ap.error("--translate needs --lang, e.g. --lang pt-BR")
+        if args.translate not in campaign_mod.worlds():
+            ap.error(f"no world called {args.translate!r}")
+        if translate(args.translate, args.lang, io) is None:
+            raise SystemExit(1)
+        return
     if args.style:
         camp = campaign_mod.load(args.style)
         creator_style.choose_style(camp, io, camp.canon_text())
         return
     if not (args.wiki or args.new):
-        ap.error("give --wiki PATH, --new or --style WORLD_ID")
+        ap.error("give --wiki PATH, --new, --style WORLD_ID or --translate WORLD_ID")
     name = args.name or (Path(args.wiki).name if args.wiki else "quick")
     world_id = args.id or new_world_id(name)
     if args.id and campaign_mod.world_dir(world_id).exists():
@@ -403,12 +513,18 @@ def main():
         if keep.exists() and any(keep.iterdir()):
             ap.error(f"world {world_id} has play sessions; pick another --id")
         shutil.rmtree(campaign_mod.world_dir(world_id))
-    if args.wiki:
-        develop(world_id, Path(args.wiki).resolve(), io)
-    elif args.new:
-        new_without_wiki(world_id, io)
-    else:
-        ap.error("give --wiki PATH or --new")
+    # In another language: a new world, or a wiki already written in it, is made in
+    # it; an English wiki is translated.
+    native = args.lang if args.lang and (args.new or not wiki_is_english(args.wiki)) else ""
+    with writing_in(native):
+        if args.wiki:
+            develop(world_id, Path(args.wiki).resolve(), io)
+        else:
+            new_without_wiki(world_id, io)
+    if native:
+        mark_language(world_id, native)
+    elif args.lang:
+        translate(world_id, args.lang, io)
 
 
 if __name__ == "__main__":

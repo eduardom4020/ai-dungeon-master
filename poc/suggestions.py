@@ -31,6 +31,8 @@ ACTION moments only:
 import json
 import re
 
+import agents
+
 TASK_WORDS = re.compile(r"\b(" + "|".join([
     "climb\\w*", "ledge", "roof\\w*", "wall", "drainpipe", "rope", "jump\\w*", "leap\\w*", "fall\\w*", "cliff",
     "sneak\\w*", "hide", "hiding", "hidden", "shadows?", "creep\\w*", "crouch\\w*", "stealth\\w*", "patrol\\w*",
@@ -99,6 +101,8 @@ def worth_asking(player_input: str, dm_text: str, verdict: dict | None = None) -
         return False
     if not dm_text.strip():
         return False
+    if agents.LANG:  # the reader's own flag (understanding.ModelReading.task), not English words
+        return bool(verdict.get("task") or verdict.get("move_on") or verdict.get("quiet_turns"))
     tail = " ".join(re.split(r"(?<=[.!?])\s+", dm_text.strip())[-4:])  # where the scene ends up
     return bool(TASK_WORDS.search(player_input) or TASK_WORDS.search(tail) or STALLED.search(player_input)
                 or HANDS_BACK.search(tail))
@@ -111,8 +115,14 @@ def clean(actions) -> list:
         a = re.sub(r"\s+", " ", str(a)).strip().strip('"\'').rstrip(".!")
         a = re.sub(r"^\d+[.)]\s*", "", a)
         # a trailing "-ing" clause says how it goes ("Freeze, blending into the shadows"): keep the action
-        a = re.sub(r"(?:\s*[,;—–]|\s+-)\s*\w+ing\b.*$", "", a).strip()
+        if not agents.LANG:
+            a = re.sub(r"(?:\s*[,;—–]|\s+-)\s*\w+ing\b.*$", "", a).strip()
         words = a.split()
+        if agents.LANG:  # the English word checks don't apply: short, no speech, no question
+            a = a[:1].upper() + a[1:]
+            if 2 <= len(words) <= 12 and len(a) <= 80 and not _SPEECH.search(a) and "?" not in a and a not in out:
+                out.append(a)
+            continue
         if not (2 <= len(words) <= 10) or len(a) > 64:
             continue
         if words[0].lower().strip(",") in _NOT_VERB or words[0].lower() in _TALK or _OUTCOME.search(a) or _CLAIM.search(a) \
@@ -127,6 +137,8 @@ def clean(actions) -> list:
 def first_person(action: str) -> str:
     """"Climb the drainpipe" -> "I climb the drainpipe." (what goes in the prompt)."""
     a = action.strip().rstrip(".")
+    if agents.LANG:  # already asked for in the first person
+        return f"{a}." if a else ""
     return f"I {a[0].lower()}{a[1:]}." if a else ""
 
 
@@ -134,6 +146,8 @@ def stalled(player_input: str, dm_text: str) -> bool:
     """The player waits or hesitates, or the DM hands the move back: the scene
     needs the player to take the lead."""
     tail = " ".join(re.split(r"(?<=[.!?])\s+", dm_text.strip())[-3:])
+    if agents.LANG:
+        return False  # the DM moves a quiet scene on by itself (world.quiet_turns)
     return bool(STALLED.search(player_input) or HANDS_BACK.search(tail))
 
 
@@ -149,6 +163,9 @@ def suggest(world, player_input: str, dm_text: str, ask_json) -> dict:
             f"WHAT THE PLAYER DID: {player_input}\n\n"
             f"WHAT HAPPENED (the narration):\n{dm_text.strip()[-1500:]}{note}\n\n"
             "Return the JSON.")
+    if agents.LANG:
+        user += (f"\n\nWrite the actions in {agents.LANG.english_name}, in the first person singular of the present tense, "
+                 "as the player would type them (\"I climb the drainpipe\"), not in the imperative. Keep \"kind\" in English.")
     r = ask_json(SYSTEM, user, 0.2)  # low: the yes/no on "task situation" should not be a coin toss
     kind = str(r.get("kind", "")).lower() if isinstance(r, dict) else ""
     task = kind == "action" or (kind == "" and bool(r.get("task")) if isinstance(r, dict) else False)

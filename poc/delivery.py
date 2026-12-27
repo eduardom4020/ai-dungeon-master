@@ -66,6 +66,19 @@ INTENSIFIERS = re.compile(r"\b(?:suddenly|violently|so hard|too|again|harder|lou
                           r"slams?|explod\w*|shatter\w*)\b|!", re.I)
 
 
+class Words:
+    """The same cues in another language, from its pack's word lists
+    (lang/<code>.json, "words"): stems, matched at the start of a word."""
+
+    def __init__(self, pack):
+        def rx(*path):
+            stems = pack.stems(*path)
+            return re.compile(r"(?<!\w)(?:" + "|".join(map(re.escape, stems)) + r")", re.I) if stems else None
+        self.whisper, self.shout, self.sounds = rx("whisper"), rx("shout"), rx("sounds")
+        self.written, self.thought, self.stronger = rx("written"), rx("thought"), rx("stronger")
+        self.emotions = {k: rx("emotions", k) for k in EMOTION_WORDS}
+
+
 def _speech_with(verb: str, text: str) -> bool:
     """The verb used as a dialogue verb: with a quote in the sentence, or as
     a tag after a comma ("..., Tomás mutters")."""
@@ -79,7 +92,8 @@ class Tagger:
     that announces a whisper or a shout without saying anything carries that
     delivery to the next quoted sentence."""
 
-    def __init__(self, speaker: str = "DM", mood: str = ""):
+    def __init__(self, speaker: str = "DM", mood: str = "", words: "Words" = None):
+        self.words = words  # None: English
         self.carry = ""
         self.speaker = speaker  # "DM" or an NPC's name
         self.mood = mood  # the turn's mood, e.g. the Referee's outcome ("complication")
@@ -96,7 +110,32 @@ class Tagger:
         self.last_emotion = (emotion, intensity)
         return {"delivery": delivery, "emotion": emotion, "intensity": intensity}
 
+    def _delivery_in(self, w: "Words", t: str) -> str:
+        n = len(re.findall(r"[^\W\d_]+", t))
+        if 0 < n <= 4 and t.endswith("!") and ((w.sounds and w.sounds.match(t)) or t.isupper()):
+            return "sound"
+        if self.speaker == "DM" and w.thought and w.thought.match(t) and not t.rstrip('"”').endswith("?"):
+            return "thought"
+        if w.written and w.written.search(t) and (CAPS_RUN.search(t) or re.search(r"[\"“'‘][^\"”'’]{8,}[\"”'’]", t)):
+            return "document"
+        has_quote = bool(QUOTE.search(t)) or self.speaker != "DM"
+        for kind, rx in (("whisper", w.whisper), ("shout", w.shout)):
+            if rx and rx.search(t):
+                if has_quote:
+                    self.carry = ""
+                    return kind
+                self.carry = kind  # it announces the next line
+                return "normal"
+        if not has_quote:
+            return "normal"
+        if "!!" in t:
+            return "shout"
+        carried, self.carry = self.carry, ""
+        return carried or "normal"
+
     def _delivery(self, t: str) -> str:
+        if self.words is not None:
+            return self._delivery_in(self.words, t)
         words = re.findall(r"[A-Za-z]+", t)
         if 0 < len(words) <= 4 and (words[0].lower().rstrip("s") in ONOMATOPOEIA or
                                     (t.isupper() and t.rstrip().endswith("!"))):
@@ -129,7 +168,8 @@ class Tagger:
         return carried or "normal"
 
     def _emotion(self, t: str, delivery: str):
-        scores = {k: len(rx.findall(t)) for k, rx in _EMO.items()}
+        emo, strong = (self.words.emotions, self.words.stronger) if self.words is not None else (_EMO, INTENSIFIERS)
+        scores = {k: len(rx.findall(t)) if rx else 0 for k, rx in emo.items()}
         # fear and anger outrank plain tension when both are present
         weighted = {k: v * (1.5 if k in ("fear", "anger", "sorrow", "joy") else 1.0) for k, v in scores.items()}
         best = max(weighted, key=weighted.get)
@@ -141,6 +181,6 @@ class Tagger:
             if QUOTE.search(t) or t.endswith("?"):
                 return "none", 0
             return "none", 0
-        raw = scores[best] + len(INTENSIFIERS.findall(t)) * 0.5 + (1 if delivery == "shout" else 0)
+        raw = scores[best] + (len(strong.findall(t)) if strong else t.count("!")) * 0.5 + (1 if delivery == "shout" else 0)
         intensity = 1 if raw < 2 else 2 if raw < 3.5 else 3
         return best, intensity

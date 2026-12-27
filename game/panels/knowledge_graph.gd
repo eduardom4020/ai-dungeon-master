@@ -273,7 +273,7 @@ func _draw() -> void:
 				gy += step
 			gx += step
 	if nodes.is_empty():
-		draw_string(font, Vector2(16, 28), "Nothing known yet.", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, pc["muted"])
+		draw_string(font, Vector2(16, 28), tr("Nothing known yet."), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, pc["muted"])
 		return
 	var focus := hover
 	var lit := {}

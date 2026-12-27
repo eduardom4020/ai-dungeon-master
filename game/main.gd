@@ -116,6 +116,8 @@ var auto_index := 0
 var auto_log: FileAccess
 var turn_rec := {}
 var t_sent := 0
+var last_session := ""      # the start screen's "Continue"
+var story_has_voice := true  # a voice speaks the open game's language (the service says so)
 
 
 func _ready() -> void:
@@ -189,7 +191,7 @@ func _build_ui() -> void:
 		b.toggle_mode = true
 		b.name = "open_" + pdef[0]
 		b.set_meta("title", pdef[1])
-		b.tooltip_text = "Show or hide %s. Drag a panel's title to dock it anywhere, or to float it." % pdef[1]
+		b.tooltip_text = tr("Show or hide %s. Drag a panel's title to dock it anywhere, or to float it.") % tr(pdef[1])
 		b.add_theme_constant_override("h_separation", 7)
 		b.pressed.connect(_toggle_panel.bind(pdef[0]))
 		b.mouse_entered.connect(func(): b.text = pdef[1])
@@ -301,6 +303,9 @@ func _load_settings() -> void:
 		GameSettings.data["reduced_motion"] = true
 	if args.has("text-speed"):
 		GameSettings.data["text_speed"] = float(args["text-speed"])
+	if args.has("language"):
+		GameSettings.data["language"] = str(args["language"])
+	GameLanguage.apply(str(GameSettings.get_value("language")))
 	for bus in ["Voice", "Music", "Ambience", "Effects"]:
 		if AudioServer.get_bus_index(bus) == -1:
 			AudioServer.add_bus()
@@ -313,7 +318,7 @@ func _load_settings() -> void:
 func _apply_setting(key: String, _value = null) -> void:
 	var all := key == "*"
 	chat.text_speed = float(GameSettings.get_value("text_speed"))
-	chat.voice_pace = _pace if bool(GameSettings.get_value("voice")) else 0.0  # the reveal follows the voice
+	chat.voice_pace = _pace if _voice_on() else 0.0  # the reveal follows the voice
 	if audio:
 		audio.set_reduced(bool(GameSettings.get_value("reduced_audio")))
 	chat.reduced_motion = bool(GameSettings.get_value("reduced_motion"))
@@ -329,11 +334,21 @@ func _apply_setting(key: String, _value = null) -> void:
 		var v := float(GameSettings.get_value(pair[0]))
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001)))
 		if pair[1] != "Master" or not args.has("autoplay") or args.has("audible"):
-			AudioServer.set_bus_mute(i, v <= 0.0001 or (pair[1] == "Voice" and not bool(GameSettings.get_value("voice"))))
-	if all or key in ["voice", "suggestions", "music_adaptation"]:
+			AudioServer.set_bus_mute(i, v <= 0.0001 or (pair[1] == "Voice" and not _voice_on()))
+	if all or key == "language":
+		GameLanguage.apply(str(GameSettings.get_value("language")))
+		settings_panel.rebuild.call_deferred()
+		if start_panel.visible:
+			_show_start.call_deferred(worlds_list, last_session)
+	if all or key in ["language", "voice", "suggestions", "music_adaptation"]:
 		_send_settings()
 	if key == "suggestions" and not bool(GameSettings.get_value("suggestions")) and suggest_bar:
 		suggest_bar.clear()
+
+
+## Voices: on, and there is one for the language of the game being played.
+func _voice_on() -> bool:
+	return bool(GameSettings.get_value("voice")) and story_has_voice
 
 
 func _send_settings() -> void:
@@ -341,7 +356,8 @@ func _send_settings() -> void:
 		_send({"type": "settings", "voice": bool(GameSettings.get_value("voice")),
 			   "suggestions": bool(GameSettings.get_value("suggestions")),
 			   "music_adaptation": bool(GameSettings.get_value("music_adaptation")),
-			   "session_sound": bool(GameSettings.get_value("session_sound"))})
+			   "language": str(GameSettings.get_value("language")),
+			   "new_opening_sound": bool(GameSettings.get_value("new_opening_sound"))})
 
 
 # ---- the panels (phase 4) --------------------------------------------------------
@@ -439,6 +455,7 @@ func _status(text: String, progress := true) -> void:
 # ---- the start screen ------------------------------------------------------------
 func _show_start(worlds: Array, last: String) -> void:
 	worlds_list = worlds
+	last_session = last
 	setup.visible = false
 	if audio:
 		audio.stop_all()
@@ -450,7 +467,7 @@ func _show_start(worlds: Array, last: String) -> void:
 	start_panel.add_child(title)
 	if last != "":
 		var cont := Button.new()
-		cont.text = "Continue  (%s)" % last
+		cont.text = tr("Continue  (%s)") % last
 		cont.pressed.connect(func(): _begin_session({"type": "resume", "session": last}))
 		start_panel.add_child(cont)
 	var sub := Label.new()
@@ -557,6 +574,8 @@ func _creator_auto(m: Dictionary) -> void:
 			elif "period" in q: a = "the 1920s"
 			elif "real world" in q: a = "fictional"
 			elif "anything else" in q: a = "a lighthouse keeper's island, cut off by fog"
+			if a == "" and GameLanguage.current() != "en" and args.get("creator-mode", "new") == "new" and id <= 4:
+				a = ["", "estranho e silencioso", "anos 1920", "fictício", "a ilha de um faroleiro, isolada pela neblina"][id]
 			creator.answer(id, a)
 		"choose":
 			creator.answer(id, str(m.get("default", "")))
@@ -735,6 +754,8 @@ func _creator_test_end(dir: String) -> void:
 
 func _begin_session(msg: Dictionary) -> void:
 	start_panel.visible = false
+	story_has_voice = true
+	_apply_setting("voice")
 	setup.open(msg.get("type", "") == "resume")
 	chat.held = true      # the opening reveals and speaks once the player presses Begin
 	voice_held = true
@@ -790,6 +811,7 @@ func _new_message(id: int, speaker: String, ooc := false, style_key := "", label
 	replay.pressed.connect(_on_replay_pressed.bind(id))
 	buttons.add_child(play)
 	buttons.add_child(replay)
+	buttons.visible = story_has_voice
 	messages[id] = {"play": play, "replay": replay, "buttons": buttons, "sentences": 0,
 					"clips": [], "spans": [], "done": false, "regen": false, "cut": false, "turn": current_turn}
 	voiced.append(id)
@@ -1119,6 +1141,8 @@ func _on_message(m: Dictionary) -> void:
 			if args.has("creator-test"):
 				_creator_auto(m)
 		"opened":
+			story_has_voice = bool(m.get("voice", true))
+			_apply_setting("voice")
 			var th: Dictionary = m.get("theme", {})
 			if not args.has("theme") and not th.is_empty():
 				_apply_theme(ThemePack.load_pack(str(th.get("name", "")), th.get("overrides", {})))
@@ -1211,8 +1235,8 @@ func _on_message(m: Dictionary) -> void:
 				await get_tree().create_timer(0.6).timeout
 				_send({"type": "turn", "text": last_turn_text})
 				return
-			chat.add_note("Error: %s" % m["message"])
-			_setup_ready("Something went wrong: %s" % m["message"])
+			chat.add_note(tr("Error: %s") % m["message"])
+			_setup_ready(tr("Something went wrong: %s") % m["message"])
 			busy = false
 			_turn_finished(m)
 
@@ -1244,7 +1268,7 @@ func _learn_pace(text: String, secs: float) -> void:
 		return
 	var spc := secs / text.length()
 	_pace = spc if _pace == 0.0 else lerpf(_pace, spc, 0.3)
-	chat.voice_pace = _pace if bool(GameSettings.get_value("voice")) else 0.0
+	chat.voice_pace = _pace if _voice_on() else 0.0
 	turn_rec["voice_pace"] = snappedf(chat.voice_pace, 0.0001)
 
 
@@ -2110,7 +2134,7 @@ func _demo_voice_follow() -> void:
 			a1.is_done and a2.is_done and (a3.is_revealing or a3.is_done))
 	await _shot(args["demo-reveal"], "4-speakers")
 	_dcheck("the narration is named DM, the character by name",
-			str(chat.groups[50]["name_label"].text) == "DM" and str(chat.groups[51]["name_label"].text) == "Grimbold Ironfist",
+			str(chat.groups[50]["name_label"].text) == tr("DM") and str(chat.groups[51]["name_label"].text) == "Grimbold Ironfist",
 			"%s / %s" % [chat.groups[50]["name_label"].text, chat.groups[51]["name_label"].text])
 	chat.voice_stopped()
 	chat.voice_pace = 0.0

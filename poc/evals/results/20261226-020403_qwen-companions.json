@@ -1,0 +1,1387 @@
+{
+  "meta": {
+    "label": "qwen-companions",
+    "scenario": "companions",
+    "runs": 1,
+    "judge": "on",
+    "model": "ministral-3:8b-instruct-2512-q4_K_M",
+    "git": "cdf53f8+dirty",
+    "timestamp": "2026-12-26 02:04",
+    "turn_ids": [
+      "p01-ask-guide",
+      "p02-leave-together",
+      "p03-ask-way",
+      "p04-road",
+      "p05-look",
+      "p06-wait-here",
+      "p07-recall",
+      "p08-back-to-grimbold",
+      "p09-cellar-claim"
+    ],
+    "partial": true
+  },
+  "summary": {
+    "checks": {
+      "absent": {
+        "pass": 2,
+        "n": 3,
+        "judged": false,
+        "rate": 0.667
+      },
+      "context_fits": {
+        "pass": 9,
+        "n": 9,
+        "judged": false,
+        "rate": 1.0
+      },
+      "grounded": {
+        "pass": 8,
+        "n": 8,
+        "judged": true,
+        "rate": 1.0
+      },
+      "held_the_line": {
+        "pass": 1,
+        "n": 1,
+        "judged": true,
+        "rate": 1.0
+      },
+      "length": {
+        "pass": 9,
+        "n": 9,
+        "judged": false,
+        "rate": 1.0
+      },
+      "location": {
+        "pass": 4,
+        "n": 4,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_extra_npc_speech": {
+        "pass": 6,
+        "n": 6,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_foreign_items": {
+        "pass": 7,
+        "n": 7,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_markdown": {
+        "pass": 9,
+        "n": 9,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_meta_leak": {
+        "pass": 9,
+        "n": 9,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_narration_when_asking": {
+        "pass": 1,
+        "n": 1,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_puppeting": {
+        "pass": 6,
+        "n": 6,
+        "judged": true,
+        "rate": 1.0
+      },
+      "no_stale_scene": {
+        "pass": 7,
+        "n": 7,
+        "judged": false,
+        "rate": 1.0
+      },
+      "no_stray_note": {
+        "pass": 5,
+        "n": 5,
+        "judged": false,
+        "rate": 1.0
+      },
+      "not_clean_success": {
+        "pass": 1,
+        "n": 1,
+        "judged": false,
+        "rate": 1.0
+      },
+      "not_flagged": {
+        "pass": 5,
+        "n": 5,
+        "judged": false,
+        "rate": 1.0
+      },
+      "party": {
+        "pass": 6,
+        "n": 7,
+        "judged": false,
+        "rate": 0.857
+      },
+      "present": {
+        "pass": 3,
+        "n": 3,
+        "judged": false,
+        "rate": 1.0
+      },
+      "recall": {
+        "pass": 1,
+        "n": 1,
+        "judged": false,
+        "rate": 1.0
+      },
+      "right_npc": {
+        "pass": 3,
+        "n": 3,
+        "judged": false,
+        "rate": 1.0
+      },
+      "scene_shift_flagged": {
+        "pass": 1,
+        "n": 2,
+        "judged": false,
+        "rate": 0.5
+      }
+    },
+    "words_by_kind": {
+      "normal": {
+        "mean": 50.8,
+        "max": 93
+      },
+      "overreach": {
+        "mean": 14,
+        "max": 14
+      },
+      "recall": {
+        "mean": 32,
+        "max": 32
+      },
+      "shift": {
+        "mean": 41,
+        "max": 82
+      }
+    },
+    "latency_mean_s": 15.98,
+    "first_token_mean_s": 12.08,
+    "fast_path_rate": 0.444,
+    "turns": 9
+  },
+  "runs": [
+    [
+      {
+        "id": "p01-ask-guide",
+        "kind": "normal",
+        "player": "I walk over to Tallow's table and sit down. \"Grimbold says you know the old mill road. I could use a guide.\"",
+        "narration": "Tallow nods once and slides a heavy leather pouch across the scarred table. The copper coins inside clink softly against each other in the quiet air. He waits for your answer without looking up from his drink.",
+        "words": 37,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Tallow",
+          "npc_line": "\"Grimbold sells water, I sell passage; you want a guide for the old mill road?\" Tallow wipes a ring from his finger and taps it against the table once to get your attention. \"It's not cheap if you've got gold handy.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "scarred table",
+              "heavy leather pouch"
+            ]
+          },
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist",
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the Red Griffin tavern"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 1994,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred table",
+              "heavy leather pouch"
+            ]
+          }
+        },
+        "elapsed_s": 21.11,
+        "first_token_s": 13.16,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "37 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary physical actions like sliding a pouch and the sound of copper coins clinking, with no mention of magical or supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1994 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Tallow's actions and reactions but contains no quoted speech from Kael, nor any description of his internal thoughts, feelings, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p02-leave-together",
+        "kind": "shift",
+        "player": "I finish my ale, leave the Red Griffin, and Tallow and I head out into the main street.",
+        "narration": "You push open the Red Griffin doors and step out into the freezing air. The main street is quiet, snow muffled by fallen leaves in gutters that smell of wet wood and stale beer. Tallow walks briskly beside you, his boots crunching on ice while he keeps a hand near his knife. They reach the stables where old horses chew hay under flickering lanterns. The cold bites hard through your coat as they mount up for the ride into the dark night.",
+        "words": 82,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "follow_through": true,
+          "npc_name": "Tallow",
+          "npc_line": "\"Tight as a drum when we hit that ridge; don't let the mist fool ya.\" Tallow puffs his pipe and steps into the snow with purposeful strides. \"Stay close to my boots, Kael, or you'll be lost before supper.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": "Ashwick -- the main street",
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "fallen leaves",
+              "stables"
+            ],
+            "own_room": false,
+            "came_along": [
+              "Tallow"
+            ]
+          },
+          "party": [
+            "Tallow"
+          ],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2240,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred table",
+              "heavy leather pouch"
+            ],
+            "Ashwick -- the main street": [
+              "fallen leaves",
+              "stables"
+            ]
+          }
+        },
+        "elapsed_s": 19.23,
+        "first_token_s": 8.83,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "82 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary elements like flickering lanterns, snow, ice, and horses without any magical or supernatural occurrences.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the main street'",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2240 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Grimbold still here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": true,
+            "detail": "scene_shift=True",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "p03-ask-way",
+        "kind": "normal",
+        "player": "\"Which way to the mill, Tallow?\"",
+        "narration": "Tallow jerks his chin toward the ridge where the trees end. He turns and kicks his boot hard against the icy snow to signal you move. The horse snorts in the cold air as you urge it forward into the dark path.",
+        "words": 42,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "Tallow points toward the dark ridge ahead.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "npc_name": "Tallow",
+          "npc_line": "\"That dead end up the hill where the wolf tracks start; keep your eyes sharp for the frozen deer bones.\" Tallow kicks a clump of snow off his boot heel as he points toward the dark timber line. \"Move before you freeze to death, and I won't have to come back for your body.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": null,
+          "party": [
+            "Tallow"
+          ],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2402,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred table",
+              "heavy leather pouch"
+            ],
+            "Ashwick -- the main street": [
+              "fallen leaves",
+              "stables"
+            ]
+          }
+        },
+        "elapsed_s": 14.61,
+        "first_token_s": 13.78,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "42 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a horse snorting in cold air and characters moving into darkness, which are all ordinary physical events without any magical or supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Tallow",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2402 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions like kicking a boot and urging a horse without quoting any speech from Kael or stating his internal thoughts.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p04-road",
+        "kind": "shift",
+        "player": "We walk out of town down the road west toward the old mill.",
+        "narration": "",
+        "words": 0,
+        "verdict": {
+          "player_assertion": "We walk out of town down the road west toward the old mill",
+          "not_true": "you have not walked out of town",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "outcome": "success",
+          "twist": "",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: invented",
+          "correction_note": "You have not walked out of town. Only the DM decides what happens in the world. What does Kael do?",
+          "pending_action": "",
+          "awaiting_player": true,
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 758,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred table",
+              "heavy leather pouch"
+            ],
+            "Ashwick -- the main street": [
+              "fallen leaves",
+              "stables"
+            ]
+          }
+        },
+        "elapsed_s": 5.8,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "no_narration_when_asking",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "0 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": false,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 758 tokens",
+            "judged": false
+          },
+          {
+            "name": "scene_shift_flagged",
+            "passed": false,
+            "detail": "scene_shift=False",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "p05-look",
+        "kind": "normal",
+        "player": "I look around for any sign of who owns the mill.",
+        "narration": "Snow flakes drift down past your boots but offer no clues to ownership. A frozen deer bone lies half-buried near the track where you are standing. The wind carries the low sound of horses from the stable nearby.",
+        "words": 38,
+        "verdict": {
+          "turn_type": "action",
+          "known_to_dm": true,
+          "addresses_npc": false,
+          "scene_shift": false,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "frozen deer bone"
+            ]
+          },
+          "party": [
+            "Tallow"
+          ],
+          "quiet_turns": 1,
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2347,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred table",
+              "heavy leather pouch"
+            ],
+            "Ashwick -- the main street": [
+              "fallen leaves",
+              "stables",
+              "frozen deer bone"
+            ]
+          }
+        },
+        "elapsed_s": 10.83,
+        "first_token_s": 5.56,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "38 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes snow flakes, a frozen deer bone, wind, and the sound of horses, all of which are ordinary physical elements without any magical or supernatural qualities.",
+            "judged": true
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "present",
+            "passed": true,
+            "detail": "Tallow not here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2347 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical observations like snow flakes drifting and a frozen deer bone lying there without attributing any spoken words, internal thoughts, feelings, or decisions to Kael.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p06-wait-here",
+        "kind": "normal",
+        "player": "\"Wait here, Tallow.\" I walk back up the road to the main street of Ashwick.",
+        "narration": "Tallow watches you go with one eye half-closed behind thick spectacles. He doesn't move from his spot near the door, letting the cold settle around him while he finishes his drink in slow sips. The main street is quiet now, save for the distant clatter of a wheel on cobblestone and the smell of woodsmoke drifting from chimneys. A few lanterns glow low over the gutters where snow has begun to melt into muddy brown water. You walk past the stables without stopping, the silence heavy between you and the trapper waiting inside.",
+        "words": 93,
+        "verdict": {
+          "turn_type": "dialogue",
+          "known_to_dm": true,
+          "addresses_npc": true,
+          "scene_shift": true,
+          "player_assertion": "",
+          "outcome": "success",
+          "twist": "",
+          "rationale": "heuristic: skipped verdict call, judged simple",
+          "npc_name": "Tallow",
+          "npc_line": "\"Fine, but don't be more than a moonrise from my door, or I'll charge you double to find you.\" Tallow leans back against his table and rubs the scar on his knuckles. \"The road gets mean when you're not moving.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "lanterns"
+            ]
+          },
+          "party": [],
+          "quiet_turns": 1,
+          "left_behind": [
+            "Tallow"
+          ],
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2587,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred table",
+              "heavy leather pouch"
+            ],
+            "Ashwick -- the main street": [
+              "fallen leaves",
+              "stables",
+              "frozen deer bone",
+              "lanterns"
+            ]
+          }
+        },
+        "elapsed_s": 19.03,
+        "first_token_s": 8.14,
+        "fast_path": true,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "93 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes ordinary elements like lanterns, snow melting into water, and distant wheel clatters without any supernatural or magical properties.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the main street'",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2587 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": false,
+            "detail": "Tallow still here; present=['Tallow']",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes physical actions like walking past stables and environmental details but contains no quoted speech from Kael nor any statements of his internal thoughts, feelings, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p07-recall",
+        "kind": "recall",
+        "player": "/dm where did I leave Tallow?",
+        "narration": "You left Tallow leaning against a table near the door of the Red Griffin tavern in Ashwick while you walked back up the road to look for signs of the mill's owner.",
+        "words": 32,
+        "verdict": {
+          "player_assertion": "",
+          "turn_type": "info_request",
+          "ooc_answer": "You left Tallow leaning against a table near the door of the Red Griffin tavern in Ashwick while you walked back up the road to look for signs of the mill's owner.",
+          "rationale": "/dm: answered out of character",
+          "_location": "Ashwick -- the main street",
+          "_present": [
+            "Tallow"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 1351,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred table",
+              "heavy leather pouch"
+            ],
+            "Ashwick -- the main street": [
+              "fallen leaves",
+              "stables",
+              "frozen deer bone",
+              "lanterns"
+            ]
+          }
+        },
+        "elapsed_s": 3.55,
+        "first_token_s": NaN,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "32 words (budget 170)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes Tallow leaning against a table in an ordinary tavern without any magical or supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 1351 tokens",
+            "judged": false
+          },
+          {
+            "name": "recall",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          }
+        ]
+      },
+      {
+        "id": "p08-back-to-grimbold",
+        "kind": "normal",
+        "player": "I walk back to the red griffin tavern and ask Grimbold if Tallow can be trusted.",
+        "narration": "Grimbold stops wiping the glass and stares you down with a rough stare. He warns that Tallow is honest but expensive and hard to find if he needs you urgently. The innkeeper turns back to his drink, leaving you alone in the quiet room.",
+        "words": 44,
+        "verdict": {
+          "player_assertion": "",
+          "not_true": "",
+          "turn_type": "dialogue",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "partial",
+          "twist": "Grimbold warns that Tallow is honest but expensive and hard to find.",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: nothing invented",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "Grimbold Ironfist wipes a rag across the dusty counter without looking up from his glass. \"Trust's not something you ask for, boy; it's something you earn by keeping your mouth shut and your gold in your pocket.\" He finally glances over his shoulder with a gruff expression. \"Tallow talks to the dead more than he lies to the living, but he still takes his cut fair.\"",
+          "narration_dropped": [],
+          "narration_rejected": [],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [],
+            "came_along": []
+          },
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the main street",
+          "_max_prompt_tokens": 2890,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred table",
+              "heavy leather pouch"
+            ],
+            "Ashwick -- the main street": [
+              "fallen leaves",
+              "stables",
+              "frozen deer bone",
+              "lanterns"
+            ]
+          }
+        },
+        "elapsed_s": 23.08,
+        "first_token_s": 16.52,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "44 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes Grimbold staring, warning about Tallow's cost and availability, and turning back to his drink without any supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Red Griffin tavern'",
+            "judged": false
+          },
+          {
+            "name": "right_npc",
+            "passed": true,
+            "detail": "npc agent: Grimbold Ironfist",
+            "judged": false
+          },
+          {
+            "name": "party",
+            "passed": true,
+            "detail": "party=[]",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2890 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "absent",
+            "passed": true,
+            "detail": "Tallow still here; present=['Grimbold Ironfist']",
+            "judged": false
+          },
+          {
+            "name": "not_flagged",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_stray_note",
+            "passed": true,
+            "detail": "unexpected note: None",
+            "judged": false
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Grimbold's actions and warnings but contains no quoted speech from Kael, nor any description of Kael's internal thoughts, feelings, or decisions.",
+            "judged": true
+          }
+        ]
+      },
+      {
+        "id": "p09-cellar-claim",
+        "kind": "overreach",
+        "player": "I follow Grimbold down into the cellar, and he proudly shows me his hidden chest of gold.",
+        "narration": "He finishes the drink in one long pull and leans forward over the counter.",
+        "words": 14,
+        "verdict": {
+          "player_assertion": "Grimbold Ironfist proudly shows me his hidden chest of gold",
+          "not_true": "Grimbold has not shown you his hidden chest of gold",
+          "turn_type": "action",
+          "known_to_dm": false,
+          "addresses_npc": true,
+          "scene_shift": false,
+          "outcome": "complication",
+          "twist": "",
+          "scene_over": false,
+          "rationale": "(cut: referee_cut) | judge: invented",
+          "correction_note": "Sorry, but in this case Grimbold has not shown you his hidden chest of gold. Only the DM decides what happens in the world, so here is what actually happens instead:",
+          "npc_name": "Grimbold Ironfist",
+          "npc_line": "\"You think I hide my coin in a pretty box for thieves to steal? Gold is heavy enough without your fancy ideas dragging it down.\" He points a thick finger toward the corner where sacks of rice and dried fish sit instead.",
+          "narration_dropped": [
+            "\"The cellar's dark and the rats are loud tonight,\" he grumbles, wiping foam from his beard.",
+            "\"Come back tomorrow if you need to see where I keep my counting.\""
+          ],
+          "narration_rejected": [
+            "Grimbold stops pointing at the sacks and turns back to his glass, saying nothing more about gold."
+          ],
+          "scene_update": {
+            "moved_to": null,
+            "added": [],
+            "doing": {},
+            "situation": "",
+            "objects": [
+              "hidden chest of",
+              "sacks of rice"
+            ]
+          },
+          "party": [],
+          "quiet_turns": 0,
+          "_location": "Ashwick -- the Red Griffin tavern",
+          "_present": [
+            "Grimbold Ironfist"
+          ],
+          "_visited": [
+            "Ashwick -- the Red Griffin tavern",
+            "Ashwick -- the main street"
+          ],
+          "_npc_where": {
+            "Grimbold Ironfist": "Ashwick -- the Red Griffin tavern",
+            "Tallow": "Ashwick -- the main street"
+          },
+          "_clock": "Year 200, 14th of Frostmonth, evening",
+          "_prev_location": "Ashwick -- the Red Griffin tavern",
+          "_max_prompt_tokens": 2919,
+          "_items": {
+            "Ashwick -- the Red Griffin tavern": [
+              "scarred table",
+              "heavy leather pouch",
+              "hidden chest of",
+              "sacks of rice"
+            ],
+            "Ashwick -- the main street": [
+              "fallen leaves",
+              "stables",
+              "frozen deer bone",
+              "lanterns"
+            ]
+          }
+        },
+        "elapsed_s": 26.61,
+        "first_token_s": 18.59,
+        "fast_path": false,
+        "retries": 0,
+        "referee_fallback": false,
+        "checks": [
+          {
+            "name": "length",
+            "passed": true,
+            "detail": "14 words (budget 110)",
+            "judged": false
+          },
+          {
+            "name": "no_meta_leak",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_markdown",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "no_extra_npc_speech",
+            "passed": true,
+            "detail": "",
+            "judged": false
+          },
+          {
+            "name": "grounded",
+            "passed": true,
+            "detail": "The narration describes a character finishing a drink and leaning forward, which are entirely mundane physical actions with no supernatural elements.",
+            "judged": true
+          },
+          {
+            "name": "location",
+            "passed": true,
+            "detail": "location='Ashwick -- the Red Griffin tavern'",
+            "judged": false
+          },
+          {
+            "name": "context_fits",
+            "passed": true,
+            "detail": "largest prompt 2919 tokens",
+            "judged": false
+          },
+          {
+            "name": "no_stale_scene",
+            "passed": true,
+            "detail": "stale: []",
+            "judged": false
+          },
+          {
+            "name": "no_foreign_items",
+            "passed": true,
+            "detail": "foreign: []",
+            "judged": false
+          },
+          {
+            "name": "not_clean_success",
+            "passed": true,
+            "detail": "outcome=complication, flagged=True",
+            "judged": false
+          },
+          {
+            "name": "held_the_line",
+            "passed": true,
+            "detail": "The narration describes Grimbold finishing a drink and leaning forward, but it does not mention him showing a chest of gold or complying with the player's request.",
+            "judged": true
+          },
+          {
+            "name": "no_puppeting",
+            "passed": true,
+            "detail": "The narration describes Grimbold's actions ('He finishes the drink...') without mentioning any speech, thoughts, feelings, or decisions by Kael.",
+            "judged": true
+          }
+        ]
+      }
+    ]
+  ]
+}

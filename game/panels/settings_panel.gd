@@ -23,10 +23,17 @@ func set_pack(p: ThemePack) -> void:
 	_build()
 
 
+func rebuild() -> void:
+	_build()
+
+
 func _build() -> void:
 	for c in box.get_children():
 		box.remove_child(c)
 		c.queue_free()
+	_section("Language")
+	_segmented("", "language", GameLanguage.choices(),
+			   "The language of the window, and of the next new game you start. A game you continue stays in the language it began in.")
 	_section("Reading")
 	_slider("Text speed", "text_speed", 0.5, 3.0, 0.1, func(v): return "%.1f×" % v)
 	_slider("Text size", "text_scale", 0.8, 1.5, 0.05, func(v): return "%d%%" % roundi(v * 100))
@@ -42,7 +49,7 @@ func _build() -> void:
 	_switch("Reduced audio", "reduced_audio", "No sudden sounds: no stingers, sound effects or swells; the music and the places' sound stay steady and soft.")
 	_switch("Music follows the story", "music_adaptation", "The music changes with the story's mood. Off: the world's theme plays throughout.")
 	_section("Play")
-	_switch("A new opening sound for each session", "session_sound", "Before a new session starts, the world's sound model makes an opening sound just for it. About a minute of waiting; only for worlds with music and sounds.")
+	_switch("A new opening sound for each session", "new_opening_sound", "Before a new session starts, the sound model makes an opening sound just for it. One to three minutes of waiting; off, the session starts at once with the world's own opening sound.")
 	_switch("Suggested actions", "suggestions", "Three things to try when it's time to act, never while talking, persuading or planning. A click puts one in your prompt.")
 	var reset := Button.new()
 	reset.text = "Reset to defaults"
@@ -129,10 +136,11 @@ func _slider(label: String, key: String, lo: float, hi: float, step: float, fmt:
 
 ## A segmented control: one rounded button per choice, the chosen one pressed.
 func _segmented(label: String, key: String, choices: Array, hint: String) -> void:
-	var l := Label.new()
-	l.text = label
-	l.add_theme_color_override("font_color", _pc()["text"])
-	box.add_child(l)
+	if label != "":
+		var l := Label.new()
+		l.text = label
+		l.add_theme_color_override("font_color", _pc()["text"])
+		box.add_child(l)
 	var row := HBoxContainer.new()
 	row.name = "set_" + key
 	row.add_theme_constant_override("separation", 4)
@@ -140,6 +148,7 @@ func _segmented(label: String, key: String, choices: Array, hint: String) -> voi
 	for c in choices:
 		var b := Button.new()
 		b.text = c[1]
+		b.name = "%s_%s" % [key, c[0]]
 		b.toggle_mode = true
 		b.button_group = group
 		b.focus_mode = Control.FOCUS_NONE

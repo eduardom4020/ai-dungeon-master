@@ -39,10 +39,10 @@ func _render() -> void:
 	box.add_child(_links([place], 4))
 	box.add_child(_text(str(data.get("clock", "")), true))
 	var people: Array = data.get("people", []).map(func(p): return {"entry": p["entry"],
-		"name": str(p["name"]) + ("  (with you)" if p.get("companion") else "")})
+		"name": str(p["name"]) + ("  " + tr("(with you)") if p.get("companion") else "")})
 	_section("Who's here", people, "Nobody else." if int(data.get("strangers", 0)) == 0 else "")
 	if int(data.get("strangers", 0)) > 0:
-		box.add_child(_text("and %d you don't know" % int(data["strangers"]), true))
+		box.add_child(_text(tr("and %d you don't know") % int(data["strangers"]), true))
 	_section("Travelling with you, elsewhere", data.get("companions_away", []), "")
 	_section("Things here", data.get("things", []), "")
 	_section("You carry", data.get("carried", []), "")

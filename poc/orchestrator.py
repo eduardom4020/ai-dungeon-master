@@ -9,6 +9,10 @@ import concurrent.futures
 import time
 
 import agents
+import invention
+import knowledge
+import timeflow
+import understanding
 from world_state import WorldState
 
 META_PREFIX = "/dm"  # explicit, deterministic escape hatch to talk to the DM
@@ -20,9 +24,10 @@ META_PREFIX = "/dm"  # explicit, deterministic escape hatch to talk to the DM
                       # dialogue, not a meta-request) -- the player just says
                       # which one they mean.
 
-# On a refused claim, ask the player instead of narrating (see CLAUDE.md
-# "Asking after a refused claim"). False = the older behaviour: narrate the
-# rest of the line with the claim filtered out.
+# On a refused claim, say what is not so and play only the rest of the line, or
+# ask for another line when nothing is left. The player can't confirm a claim
+# (CLAUDE.md, "What the player makes up"). False = the older behaviour: narrate
+# the whole line with the claim filtered out.
 ASK_AFTER_REFUSED_CLAIM = True
 
 # The player line recorded when a /dm request moved the story on.
@@ -62,9 +67,10 @@ def open_session(world, stream_cb=None) -> str:
 
 def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False,
              on_timing=None, on_thinking=None, on_note=None, on_npc_line=None,
-             on_npc_sentence=None, on_verdict=None, on_meta_answer=None):
+             on_npc_sentence=None, on_verdict=None, on_meta_answer=None, _rest_of: str = ""):
     """on_timing(event:str, elapsed_s:float), called at key points in the turn
     (elapsed_s is measured from the start of this call):
+      'judged'      -- the claim judge has ruled (did the player invent a fact?)
       'verdict'     -- the Referee/Router's judgment + routing decision is
                         done (the "thought" behind the scene, never shown to
                         the player)
@@ -105,6 +111,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             on_timing(event, time.monotonic() - t0)
 
     def judged(v):  # the verdict, before the narration (phase 9: its stinger plays as it starts)
+        v["task"] = u.task
         if on_verdict:
             try:
                 on_verdict(v)
@@ -132,12 +139,21 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     # the player rephrasing, played as a normal new turn.
     pending, world.pending_action = world.pending_action, ""
     played_pending = ""
+    # What the line means, in whatever language it is (understanding.py). A /dm
+    # question isn't a move, so nothing is read from it.
+    # _rest_of: this line is what was left of one with a refused claim: judged already.
+    if _rest_of:
+        pending, played_pending = "", player_input
+        u = understanding.nothing(world, player_input)
+    else:
+        u = None if is_meta else understanding.of(world, player_input, asked=(
+            f"Shall the story move on by that long? {pending}" if pending else ""))
     if pending and not is_meta:
-        reply = agents.confirm_reply(player_input)
+        reply = u.confirm()
         if reply == "yes":
             player_input = played_pending = pending
         elif reply == "no":
-            note = f"Alright. What does {agents.PLAYER_NAME.split()[0]} do instead?"
+            note = agents.say(f"Alright. What does {agents.PLAYER_NAME.split()[0]} do instead?")
             if on_note:
                 on_note(note)
             return "", {"player_assertion": "", "correction_note": note,
@@ -156,6 +172,10 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                 ans = {**agents.answer_ooc(world, player_input, new_lore=lore), "needs_lore": False}
             except Exception:  # noqa: BLE001 -- answer with what is known
                 pass
+        if ans.get("time_is") and not ans["move_on"] and ans["time_is"] != world.clock["part"]:
+            # the player was right that the hour makes no sense: the clock is put right
+            world.clock["part"] = ans["time_is"]
+            world.log(f"Time passed: it is now {world.clock['part']}.", [n.name for n in world.present_npcs()])
         mark("verdict")
         if on_meta_answer:
             on_meta_answer(ans["answer"])
@@ -167,8 +187,27 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             return ans["answer"], {"player_assertion": "", "turn_type": "info_request", "ooc_answer": ans["answer"],
                                    "rationale": "/dm: answered out of character"}
         player_input, is_meta, move_on = MOVE_ON_INPUT, False, True
+        u = understanding.nothing(world, player_input)
     else:
-        player_input = agents.first_person(player_input, world)
+        player_input = u.play(world, played_pending or None)
+
+    # A name the character hasn't heard (the user, Dec 27). One nobody ever gave,
+    # not even the narration, can't be used; someone called by it to their face
+    # wonders how it is known; one the player read in the narration may be used
+    # to say who is meant.
+    called_by_name = None
+    if not move_on:
+        for node, form, level, called in knowledge.names_used(world, player_input):
+            if called:
+                called_by_name = (node, form)
+            elif not level:
+                me_name = agents.PLAYER_NAME.split()[0]
+                note = agents.say(f'{me_name} hasn\'t heard the name "{form}" yet. Describe who you mean, or ask someone '
+                                  f"for the name. What does {me_name} do?")
+                if on_note:
+                    on_note(note)
+                return "", {"player_assertion": "", "correction_note": note, "awaiting_player": True,
+                            "rationale": "a name the character hasn't heard"}
 
     # The party (Day 4): companions the player leaves behind stop following
     # BEFORE any move this turn. Heading to a known place by name to talk to
@@ -176,18 +215,18 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     # Both are undone if the turn ends in a refusal question.
     start_location = world.location
     were_here = {n.name for n in world.present_npcs()}
-    left_behind =[] if is_meta else agents.party_leavers(player_input, world)
+    left_behind = [] if move_on else u.leavers(world)
     for name in left_behind:
         world.leave_party(name)
     party_before = {n.name for n in world.party()}
-    early_place = "" if is_meta else agents.arrival_place(player_input, world)
+    early_place = "" if move_on else u.arrival(world)
     if early_place:
         world.move_to(early_place)
 
     # Decide who the player is talking to BEFORE anything else reads
     # world.active_npc (fast-path check, Referee's TALKING WITH line, NPC
     # agent). Only NPCs present in the scene can be picked.
-    addressee = agents.resolve_addressee(player_input, world)
+    addressee = None if move_on else u.addressee(world)
     found_npc = None
     if addressee:
         world.active_npc = addressee
@@ -195,6 +234,33 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             # Called out on arrival and found here (see resolve_addressee).
             world.npcs[addressee].location = world.location
             found_npc = addressee
+
+    # Did the player invent something about the world? Asked first, on every
+    # turn (judge.py). An action the player just confirmed was already judged.
+    ruling = None
+    if not move_on:
+        ruling = {"claim": None} if played_pending else u.ruling(world)
+        mark("judged")
+
+    # Ordinary background the player gave their character ("I'm from
+    # Plainsland, a quiet town") is true from now on (invention.py).
+    if u.invented and not (ruling and ruling["claim"]):
+        invention.commit(world, u.invented, player_input)
+
+    # How far this turn moves the clock is decided here, by code, before anything
+    # is narrated (timeflow.py). A long skip is the DM's to confirm first.
+    step = None if move_on else u.passing()
+    if step and step["days"] >= timeflow.ASK_FROM_DAYS and not played_pending and not (ruling and ruling["claim"]):
+        world.pending_action = player_input
+        if early_place:
+            world.move_to(start_location)
+        for name in left_behind:
+            world.join_party(name, by="player")
+        note = agents.say(timeflow.question(step["days"]))
+        if on_note:
+            on_note(note)
+        return "", {"player_assertion": "", "correction_note": note, "pending_action": player_input, "awaiting_player": True,
+                    "time_step": step, "rationale": "asked before skipping days"}
 
     # EXPERIMENTAL -- see CLAUDE.md "Verdict-skip experiment". Skips the
     # Referee/Router call entirely for turns the heuristic judges simple.
@@ -209,13 +275,13 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                    "rationale": "/dm: the player asked the story to move on"}
         mark("verdict")
         judged(verdict)
-    elif not is_meta and not agents.may_end_scene(player_input) and agents.looks_simple(player_input, world):
-        addresses_npc_fast = agents.addresses_active_npc(player_input, world)
+    elif not (ruling and ruling["claim"]) and u.simple(world):
+        addresses_npc_fast = u.to_active(world)
         verdict = {
             "turn_type": "dialogue" if addresses_npc_fast else "action",
             "known_to_dm": True,
             "addresses_npc": addresses_npc_fast,
-            "scene_shift": agents.looks_like_scene_shift(player_input, world),
+            "scene_shift": u.shift(world),
             "player_assertion": "",
             "outcome": "success", "twist": "",
             "rationale": "heuristic: skipped verdict call, judged simple",
@@ -224,39 +290,18 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         judged(verdict)
         if verbose:
             print(f"\n[router+referee] SKIPPED (heuristic: simple) {verdict}\n")
+    elif ruling and ruling["claim"] and ASK_AFTER_REFUSED_CLAIM and not u.refused_in_story(
+            world, {"player_assertion": ruling["claim"]["assertion"]}, u.own_action(ruling["claim"]["assertion"])):
+        # The player is only asked about it: no Referee's ruling is used, so none
+        # is waited for (~1.5 s).
+        verdict = agents.apply_ruling({"turn_type": "action", "known_to_dm": True, "addresses_npc": False,
+                                       "outcome": "failure", "twist": "", "rationale": "refused: the player is asked"}, ruling)
+        mark("verdict")
+        judged(verdict)
     else:
         verdict = agents.judge_action(world, player_input)
-        # Second opinion: the big Referee call left 'it starts to rain'
-        # unflagged in 3 of 9 eval runs (one field among many). For inputs
-        # that look like statements about the world, ask one narrow
-        # yes/no question instead. Costs one short call, only on suspect turns.
-        if (not verdict.get("player_assertion") and not is_meta
-                and agents.suspects_world_fact(player_input)):
-            claim = agents.check_world_claim(player_input)
-            if claim:
-                verdict.update(
-                    player_assertion=claim["assertion"], not_true=claim["not_true"],
-                    twist="", scene_shift=False,
-                    rationale=str(verdict.get("rationale", "")) + " | world-claim check: flagged",
-                )
-        # A "claim" that only exists inside the player's quoted speech is a
-        # lie or bluff Kael SAID -- his to choose, not an invented world fact.
-        if verdict.get("player_assertion") and agents.claim_is_only_speech(
-                player_input, verdict["player_assertion"]):
-            verdict["rationale"] = (str(verdict.get("rationale", "")) +
-                                    f" | cleared: only in quoted speech ({verdict['player_assertion']!r})")
-            verdict["player_assertion"], verdict["not_true"] = "", ""
-        # Likewise a "claim" that is only what the player ASKS about (Day 5),
-        # or only that a character who IS here is here.
-        for guard, why in ((lambda a: agents.claim_is_only_asked(player_input, a), "only asked about"),
-                           (lambda a: agents.claim_is_only_presence(a, world), "only that someone here is here"),
-                           (lambda a: agents.claim_is_only_travel(player_input, a, world), "only going to a known place"),
-                           (lambda a: agents.claim_names_unmentioned_npc(player_input, a, world),
-                            "about a character the player did not mention")):
-            if verdict.get("player_assertion") and guard(verdict["player_assertion"]):
-                verdict["rationale"] = (str(verdict.get("rationale", "")) +
-                                        f" | cleared: {why} ({verdict['player_assertion']!r})")
-                verdict["player_assertion"], verdict["not_true"] = "", ""
+        verdict = (agents.apply_ruling(verdict, ruling) if ruling
+                   else u.without_ruling(world, verdict))
         mark("verdict")
         judged(verdict)
         if verbose:
@@ -266,37 +311,43 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     # The story moves on by itself (playtest Dec 8): "ok, then what now?"
     # hands it to the DM; "I'll sleep now" is carried through this turn.
     if not verdict.get("player_assertion") and not is_meta:
-        if move_on or agents.asks_to_move_on(player_input):
+        if move_on or u.asks_to_move_on:
             verdict.update(move_on=True, scene_shift=True, turn_type="action", addresses_npc=False)
-        elif agents.goes_on(player_input):
-            verdict.update(follow_through=True, scene_shift=True)
+        elif u.goes_on or step:
+            # waiting until dawn is no reason to end up somewhere else
+            verdict.update(follow_through=True, scene_shift=True, stays=bool(step) and not u.leaves)
         # The DM reads when a scene is over without being asked (the user,
         # Dec 8): the Referee's scene_over, or the player's own goodbye.
-        elif verdict.get("scene_over") or agents.wrapping_up(player_input):
+        elif u.scene_over(verdict):
             verdict.update(scene_over=True, scene_shift=True)
         # ...and when the story has gone quiet for too long.
         elif world.quiet_turns >= agents.QUIET_LIMIT and verdict.get("turn_type") != "dialogue":
             verdict["stalled"] = True
 
-    # Refused claim: don't narrate at all. Say what did not happen and ask
-    # whether the character still does the rest of the line. Nothing reaches
-    # the story, the history or any NPC's thread on this turn.
+    # Refused claim: say what is not so, then play the rest of the line as if
+    # the player had written only that. The claim never reaches the story, the
+    # history or any NPC's thread, and no answer of the player's can bring it back.
     # Exception: a claim about how a present NPC reacts is refused in the
     # story instead (the NPC pushes back), see agents.refusal_stays_in_world.
-    action = (agents.strip_claim(player_input, verdict["player_assertion"])
-              if verdict.get("player_assertion") and not is_meta else "")
+    action = u.own_action(verdict["player_assertion"]) if verdict.get("player_assertion") else ""
+    action = invention.without(action, verdict, world)  # a "yes" must not bring the refused part back
     if (ASK_AFTER_REFUSED_CLAIM and verdict.get("player_assertion") and not is_meta
-            and not agents.refusal_stays_in_world(player_input, verdict, world, action)):
-        world.pending_action = action
+            and not u.refused_in_story(world, verdict, action)):
         if early_place:
             world.move_to(start_location)
         for name in left_behind:
             world.join_party(name, by="player")
-        note = agents.refusal_question(verdict, action)
-        verdict.update(correction_note=note, pending_action=action, awaiting_player=True)
+        note = agents.say(agents.refusal_question(verdict, action))
         if on_note:
             on_note(note)
-        return "", verdict
+        refused = {k: verdict.get(k, "") for k in ("player_assertion", "not_true")} | {"correction_note": note}
+        if not action:
+            verdict.update(refused, awaiting_player=True)
+            return "", verdict
+        text, verdict = run_turn(world, action, stream_cb=stream_cb, verbose=verbose, on_timing=on_timing, on_thinking=on_thinking,
+                                 on_npc_line=on_npc_line, on_npc_sentence=on_npc_sentence, on_verdict=on_verdict,
+                                 _rest_of=player_input)
+        return text, {**verdict, **refused}
 
     if is_meta and verdict.get("player_assertion"):
         # A /dm question is out of character: it asserts nothing about the
@@ -305,7 +356,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         verdict["rationale"] = (str(verdict.get("rationale", "")) +
                                 f" | cleared: /dm question ({verdict['player_assertion']!r})")
         verdict["player_assertion"], verdict["not_true"] = "", ""
-    note = agents.correction_note(verdict)
+    note = agents.say(agents.correction_note(verdict))
     if note:
         verdict["correction_note"] = note
         if on_note:
@@ -316,6 +367,9 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         and not verdict.get("known_to_dm", True)
     )
     active_npc = world.npcs.get(world.active_npc)
+    if called_by_name and active_npc and active_npc.id == called_by_name[0]:
+        verdict["called_by_name"] = called_by_name[1]
+        verdict["addresses_npc"] = True
     needs_npc = bool(
         verdict.get("addresses_npc") and active_npc and active_npc.important
         and world.is_present(active_npc)
@@ -337,8 +391,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                 # the character's own attempt, not the invented part.
                 npc_input = player_input
                 if verdict.get("player_assertion"):
-                    npc_input = (agents.strip_claim(player_input, verdict["player_assertion"])
-                                 or "(Kael says and does nothing you can perceive.)")
+                    npc_input = action or "(Kael says and does nothing you can perceive.)"
                 def npc_sentence(text, _name=active_npc.name):
                     mark("npc_first_sentence")  # on_timing keeps the first only
                     if on_npc_sentence:
@@ -360,6 +413,8 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                 if verdict.get("player_assertion"):
                     npc_line = agents.drop_claim_sentences(npc_line, verdict["player_assertion"]) or None
                 mark("npc_reply")
+                if npc_line and verdict.get("called_by_name"):
+                    knowledge.heard(world, active_npc.id, verdict["called_by_name"])  # they answered to it
                 if npc_line:
                     verdict["npc_name"], verdict["npc_line"] = active_npc.name, npc_line
                     if on_npc_line:
@@ -367,6 +422,9 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                     elif verbose:
                         print(f"[{active_npc.name}] {npc_line}\n")
 
+    if verdict.get("player_assertion"):
+        step = None
+    verdict["time_step"] = step
     first_token_marked = False
 
     def wrapped_stream_cb(piece):
@@ -383,6 +441,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         world, player_input, verdict, npc_line=npc_line, new_lore=new_lore,
         stream_cb=wrapped_stream_cb if (stream_cb or on_timing) else None,
         npc_name=active_npc.name if npc_line else None,
+        own_action=action if verdict.get("player_assertion") else None,
     )
     mark("done")
 
@@ -390,7 +449,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
     # token. Gated on cheap signals (movement words, scene_shift, a name the
     # world doesn't know yet) so most ordinary turns skip the call.
     verdict["scene_update"] = None
-    if agents.scene_may_have_changed(player_input, verdict, npc_line, dm_text, world):
+    if agents.scene_may_have_changed(u, verdict, npc_line, dm_text, world):
         update = agents.track_scene(
             world, player_input, dm_text, npc_line=npc_line,
             npc_name=active_npc.name if npc_line else None,
@@ -407,8 +466,8 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
                 # the narration often only gets as far as the first step ("you
                 # step out into the main street") and the tracker moved Kael
                 # back there, away from the market square he walked to.
-                allow_move=(agents.player_may_move(player_input, verdict)
-                            and not verdict.get("player_assertion") and not early_place),
+                allow_move=(u.may_move(verdict)
+                            and not verdict.get("player_assertion") and not early_place and not verdict.get("stays")),
             )
             if verbose:
                 print(f"\n[scene tracker] {update} -> {verdict['scene_update']}")
@@ -417,7 +476,7 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
         # Companions already followed (world.move_to moves the party). NPCs
         # the player says they go with now join it.
         came = [n.name for n in world.party() if n.name not in left_behind]
-        came += [n for n in agents.bring_companions(world, player_input, start_location, were_here)
+        came += [n for n in u.brings(world, start_location, were_here)
                  if n not in came]
         found = world.npcs.get(found_npc)
         if found and found.location == start_location:
@@ -425,7 +484,9 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             came.append(found_npc)
         verdict["scene_update"] = verdict["scene_update"] or {"moved_to": world.location, "added": []}
         verdict["scene_update"]["came_along"] = came
+    verdict["invented"] = u.invented
     verdict["party"] = [n.name for n in world.party()]
+    verdict["task"] = u.task  # something to do rather than to say: suggestions.py, the mix's success sting
     # Pacing (Dec 8): a turn where nothing new happened adds to the quiet
     # count; a move, a new character, a twist, new lore or a scene cut resets
     # it; a conversation turn leaves it alone.
@@ -466,6 +527,9 @@ def run_turn(world: WorldState, player_input: str, stream_cb=None, verbose=False
             start_location=start_location, were_here=were_here, left_behind=left_behind,
             party_before=party_before, scene_update=verdict.get("scene_update"), narration=dm_text,
             arrived_first=bool(early_place),
+            # only a story handed to the DM ("what now?") lets the narration set the time
+            passed=(u.time(player_input, dm_text, verdict.get("scene_update")) if verdict.get("move_on") else
+                    (step["part"], step["next_day"], step["days"]) if step else None),
         )
     world.add_turn(history_text, history_dm, witnesses=sorted(witnesses), ooc=is_meta)
     # Day 5: the log is the only campaign document written during play.

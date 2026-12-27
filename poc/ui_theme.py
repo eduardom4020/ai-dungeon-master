@@ -23,6 +23,13 @@ from pathlib import Path
 THEMES = ("scifi", "medieval", "contemporary", "victorian", "noir", "horror", "cyberpunk", "post_apocalyptic",
           "western", "nautical", "east_asian", "fairy_tale", "mythic", "elemental", "romance")
 DEFAULT = "scifi"
+# for the model, when it chooses (a world written in another language than
+# English: the words below are English ones; create_session.pick_look)
+ABOUT = {"scifi": "space, starships, robots", "medieval": "castles, taverns, classic fantasy", "contemporary": "today's world, phones",
+         "victorian": "19th century, gaslight, steampunk, gothic", "noir": "detectives, crime, 1920s to 1940s cities",
+         "horror": "dread, ghosts, monsters, the uncanny", "cyberpunk": "neon, hackers, megacities", "post_apocalyptic": "wastelands, survivors",
+         "western": "the wild west", "nautical": "pirates, sailors, islands, the sea", "east_asian": "samurai, wuxia", "fairy_tale": "storybook, whimsical",
+         "mythic": "gods and heroes of myth", "elemental": "magic of fire, water, earth and air", "romance": "love stories, regency, letters"}
 
 # (pattern, weight). Strong, specific words weigh more than generic ones.
 GENRE_WORDS = {
@@ -140,12 +147,15 @@ def _inline_assets(template: dict, wiki_dir) -> dict:
     return assets
 
 
-def resolve(camp) -> dict:
-    """The theme for a campaign.Campaign (see the module docstring)."""
+def resolve(camp, original=None) -> dict:
+    """The theme for a campaign.Campaign (see the module docstring). original:
+    the world as it was written, when camp is a play of its translation (the
+    genre is told by English words)."""
+    original = original or camp
     template = _wiki_template(camp)
     if template is not None and not (set(template) - CHARACTER_ONLY):
         # only character and group styles: the look still follows the genre
-        r = _from_genre(camp)
+        r = _from_genre(original)
         r["overrides"] = {k: v for k, v in template.items() if k in ("speakers", "groups")}
         assets = _inline_assets(template, camp.wiki_dir)
         if assets:
@@ -163,7 +173,7 @@ def resolve(camp) -> dict:
                     "source": "the wiki's theme.json (based on %s)" % base}
         return {"name": "", "label": template.get("label", "custom"), "overrides": overrides,
                 "source": "the wiki's theme.json (a theme of its own)"}
-    return _from_genre(camp)
+    return _from_genre(original)
 
 
 # keys a theme.json can hold without becoming a look of its own
@@ -171,6 +181,9 @@ CHARACTER_ONLY = {"speakers", "groups", "assets", "$schema_version"}
 
 
 def _from_genre(camp) -> dict:
+    look = (getattr(camp, "config", None) or {}).get("look")
+    if look in THEMES:
+        return {"name": look, "label": look, "overrides": {}, "source": "the world's canon", "scores": {}}
     canon = ""
     try:
         canon = camp.canon_text()

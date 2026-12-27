@@ -22,12 +22,15 @@ Client -> service (JSON text frames):
     {"type": "stop_voice"}                                  stop voicing the current turn
     {"type": "notes", "text": "..."}                        the player's notes, saved with the session
     {"type": "create", "mode": "new"|"wiki"|"style"|"sound"|"names", "name", "wiki", "world"}
-                                                            the world Creator (phase 7, creator_remote.py):
+                                                            the world Creator (phase 7, creator_remote.py;
+                                                            also mode "translate"; "lang" = the player's language):
                                                             then "creator" messages, answered with
     {"type": "creator_answer", "id", "value"}               ... and {"type": "creator_cancel"}
-    {"type": "settings", "voice", "suggestions", "music_adaptation", "session_sound"}
+    {"type": "settings", "voice", "suggestions", "music_adaptation", "new_opening_sound", "language"}
                                                             the player's settings (phase 5):
-                                                            voice off = no speech is made (saves CPU)
+                                                            voice off = no speech is made (saves CPU);
+                                                            language (language.py), e.g. "pt-BR": used by the next
+                                                            NEW session; one that was begun keeps its own
     {"type": "llm_done", "id", "ok"}                        the window stopped/started llama-server
                                                             (the answer to "llm", below)
     {"type": "say_name", "world", "word", "say"}            the Creator's ▶ on a name -> name_audio
@@ -122,13 +125,15 @@ import speaker_style  # noqa: E402
 import speakers  # noqa: E402
 import theme_schema  # noqa: E402
 import knowledge  # noqa: E402
+import language  # noqa: E402
+import wiki_translate  # noqa: E402
 import suggestions  # noqa: E402
 import creator_remote  # noqa: E402
 import ollama_client  # noqa: E402
 import orchestrator  # noqa: E402
 from world_state import WorldState  # noqa: E402
 
-VERSION = "0.7.0"
+VERSION = "0.8.2"
 HISTORY = int(os.environ.get("ADM_VOICE_HISTORY", "10"))  # past messages that can be played again
 # The DM's stylist (speaker_style.py): on by default; at most this many
 # characters per session get a look of their own; the next turn waits at
@@ -153,10 +158,14 @@ def world_theme(world) -> dict:
     """The world's visual theme (ui_theme.py): its wiki's theme.json, else
     the genre its canon or wiki suggests."""
     try:
-        return ui_theme.resolve(campaign.load(world.campaign, world.session)) if world.campaign else \
+        return ui_theme.resolve(campaign.load(world.campaign, world.session), campaign.load(world.campaign) if world.lang else None) if world.campaign else \
             {"name": ui_theme.DEFAULT, "overrides": {}, "source": "default"}
     except Exception:  # noqa: BLE001 -- a theme never stops a game
         return {"name": ui_theme.DEFAULT, "overrides": {}, "source": "default (error)"}
+
+
+def _tagger(speaker):
+    return delivery.Tagger(speaker, words=delivery.Words(agents.LANG) if agents.LANG else None)
 
 
 def history_messages(world, last: int = 8) -> list:
@@ -203,7 +212,7 @@ def history_messages(world, last: int = 8) -> list:
                 msg = out[-1]
             else:
                 msg = {"role": "message", "speaker": speaker, "sentences": [], "ooc": ooc,
-                       "_tagger": delivery.Tagger(speaker)}
+                       "_tagger": _tagger(speaker)}
                 out.append(msg)
             msg["sentences"].append({"text": text, "tag": msg["_tagger"].tag(text)})
     for m in out:
@@ -245,6 +254,32 @@ class Speech:
             import voice as voice_mod
             self.voice_mod = voice_mod
             self.voice = voice_mod.Voice(threads=int(os.environ.get("ADM_VOICE_THREADS", "12")))
+        self.english, self.pack = self.voice, None
+
+    def set_language(self, pack):
+        """English is Kokoro's; every other language the multilingual voice
+        (voice_multi.py), if the language's pack names one and it is installed."""
+        self.pack, self.voice = pack, self.english
+        if pack is None or self.english is None:
+            return
+        try:
+            import voice_multi
+            v = getattr(self, "multi", None)
+            if v is None or v.lang != pack.voice.get("lang"):
+                v = self.multi = voice_multi.MultiVoice(pack.voice.get("lang", ""), threads=int(os.environ.get("ADM_VOICE_THREADS", "12")))
+            self.voice = v
+        except Exception as e:  # noqa: BLE001 -- played without a voice
+            print(f"[voice] none for {pack.code}: {e}", flush=True)
+            self.voice = None
+
+    def name_for(self, speaker, persona):
+        """The voice a speaker has."""
+        if self.voice is None:
+            return ""
+        if self.pack is None:
+            return self.voice_mod.NARRATOR if speaker == "DM" else self.voice_mod.npc_voice(persona)
+        return self.pack.voice.get("narrator", "M1") if speaker == "DM" else \
+            self.voice.for_persona(persona, self.pack.voice, self.pack.stems)
 
     def new_turn(self):
         self.stop()
@@ -348,6 +383,39 @@ class Game:
             if binary is not None:
                 self.conn.send(binary)
 
+    def prepare_language(self, world_id: str) -> str:
+        """The language a new session starts in, with the world ready in it: a
+        world never played in it is translated now, once (a few minutes). ""
+        = English, also when the preparation failed."""
+        p = language.pack(self.settings.get("language", ""))
+        if p is None:
+            return ""
+        if not wiki_translate.ready(world_id, p.code):
+            self.send({"type": "topup", "text": p.preparing})
+
+            def progress(line):
+                m = re.search(r"(\d+) of (\d+)", line)
+                if m:
+                    self.send({"type": "topup", "text": f"{p.preparing} {m[1]}/{m[2]}"})
+            try:
+                wiki_translate.translate_world(world_id, p.code, log=progress)
+            except Exception:  # noqa: BLE001
+                import traceback
+                traceback.print_exc()
+                if not wiki_translate.ready(world_id, p.code):
+                    return ""
+        return p.code
+
+    def set_language(self, world):
+        """The session's language: its prompts, its search model, its voice."""
+        agents.set_player(world)
+        self.speech.set_language(agents.LANG)
+        self.mute()
+
+    def mute(self):
+        """No speech if the player turned it off, or no voice speaks the language."""
+        self.speech.muted = not self.settings.get("voice", True) or self.speech.voice is None
+
     def _mark(self, name):
         self.marks.setdefault(name, round(time.monotonic() - self.t0, 3))
 
@@ -376,7 +444,7 @@ class Game:
             self._close_message()
             self.msg_id += 1
             self.cur_msg = self.msg_id
-            self.tagger = delivery.Tagger(speaker)  # one per message: set-ups carry to the next line
+            self.tagger = _tagger(speaker)  # one per message: set-ups carry to the next line
             self.messages[self.msg_id] = {"turn": self.turn, "speaker": speaker, "voice": voice_name, "sentences": [],
                                           "ooc": self.ooc}
             for old in sorted(self.messages)[:-HISTORY]:
@@ -418,7 +486,7 @@ class Game:
         try:
             with self.klock:
                 _, newly = knowledge.observe(self.world, text, level, speaker="" if speaker == "DM" else speaker,
-                                             turn=self.turn)
+                                             turn=self.turn, narrated=speaker == "DM")
                 links = knowledge.links(self.world, text, level, self.msg_links.setdefault(msg, set()))
                 label, entry = knowledge.speaker_label(self.world, speaker) if speaker != "DM" else ("", "")
             return links, label, entry, newly
@@ -452,7 +520,8 @@ class Game:
                         fresh = {h[2] for h in m.find(text) if "known" not in self.world.graph.node(h[2])}
                         if not fresh:
                             continue
-                        knowledge.observe(self.world, text, level, turn=self.turn, matcher=m, only=fresh)
+                        knowledge.observe(self.world, text, level, turn=self.turn, matcher=m, only=fresh,
+                                          narrated=info["speaker"] == "DM")
                         before = set(self.msg_links.setdefault(msg, set()))
                         new = [lk for lk in knowledge.links(self.world, text, level, self.msg_links[msg], m)
                                if lk["entry"] not in before]
@@ -478,7 +547,7 @@ class Game:
 
     def _state(self):
         w = self.world
-        return {"location": w.location, "clock": w.clock_text(), "player": w.player_name,
+        return {"location": w.location, "clock": agents.say(w.clock_text()), "player": w.player_name,
                 "present": [n.name for n in w.present_npcs()], "party": [n.name for n in w.party()]}
 
     # ---- the game
@@ -526,7 +595,7 @@ class Game:
         self._open_mix(world, ref)
         self._open_names(world)
         notes = self._notes_path()
-        self.send({"type": "opened", "session": ref, "state": self._state(), "history": history, "theme": theme,
+        self.send({"type": "opened", "session": ref, "state": self._state(), "history": history, "theme": theme, "language": world.lang or "en", "voice": self.speech.voice is not None,
                    "notes": notes.read_text(encoding="utf-8") if notes and notes.exists() else ""})
         self.send_knowledge()
         self.styled = set(self.world.npcs)  # characters already here aren't new
@@ -571,11 +640,19 @@ class Game:
     def _open_names(self, world):
         """How the narrator says this world's names (pronounce.py): built once per
         world (names new since then are added), then loaded into the voice."""
-        if not self.speech.voice or not world.campaign:
+        if not self.speech.voice:
+            return
+        if not world.campaign:
+            if world.lang:
+                self.speech.voice.set_lexicon({})  # (not the last world's)
             return
         try:
             import pronounce
             wd = campaign.world_dir(world.campaign)
+            if world.lang:  # this voice reads any spelling; it only needs each name's language
+                self.speech.voice.set_lexicon(pronounce.languages(wd, world))
+                print(f"[voice] {len(self.speech.voice.foreign)} names said as in their own language", flush=True)
+                return
             lex = pronounce.build(wd, pronounce.ask_json_local, world=world)  # on each name's owner
             self.speech.voice.set_lexicon(pronounce.phonemes(lex))
             print(f"[voice] {len(pronounce.phonemes(lex))} names it can say now", flush=True)
@@ -586,7 +663,7 @@ class Game:
     def say_name(self, world_id: str, word: str, say: str = ""):
         """The Creator's ▶: one name as the narrator says it, with `say` if given."""
         import pronounce
-        v = self.speech.voice
+        v = self.speech.english  # the pronunciations are the English narrator's
         if not v:
             self.send({"type": "name_audio", "word": word, "ok": False, "why": "the voice is off or not installed"})
             return
@@ -602,7 +679,7 @@ class Game:
             if ph:
                 g.lexicon.golds[word] = ph
         try:
-            pcm = v.speak_text(word, self.speech_voice("DM"))
+            pcm = v.speak_text(word, self.speech.voice_mod.NARRATOR)
         finally:
             for g in v.g2p.values():
                 if saved[id(g)] is None:
@@ -616,7 +693,8 @@ class Game:
         """The verdict is in, the narration starts: its stinger, if any."""
         if not self.mix:
             return
-        sting = self.mix.on_verdict(verdict, challenge=bool(suggestions.TASK_WORDS.search(player_input)))
+        sting = self.mix.on_verdict(verdict, challenge=bool(
+            verdict.get("task") if agents.LANG else suggestions.TASK_WORDS.search(player_input)))
         if sting:
             print(f"[mix] turn {self.turn} verdict {verdict.get('outcome')}: sting {Path(sting).stem}", flush=True)
             self.send({"type": "mix", "sting": sting})
@@ -653,8 +731,20 @@ class Game:
         if speaker == "DM" or not self.world:
             return ""
         npc = self.world.npcs.get(speaker) or self.world.find_npc(speaker)
+        page = self._page_of(npc)
+        if page is not None:  # the world's looks are written for its own names
+            return speaker_style.style_key(page.name, page.persona, page.aliases,
+                                           self.styles["speakers"], self.styles["groups"])
         return speaker_style.style_key(speaker, npc.persona if npc else "", npc.aliases if npc else [],
                                        self.styles["speakers"], self.styles["groups"])
+
+    def _page_of(self, npc):
+        """A translated character's page in the world as its Creator wrote it."""
+        slug = self.world.graph.node(npc.id).get("wiki") if npc and npc.id and self.world.lang else ""
+        try:
+            return campaign.load(self.world.campaign).pages.get(slug) if slug else None
+        except Exception:  # noqa: BLE001 -- a look never stops a game
+            return None
 
     def _wait_stylist(self):
         """The model is busy with the last turn's after-work: the suggestions are
@@ -681,6 +771,8 @@ class Game:
                 self._suggest(player_input, dm_text, verdict)
             finally:
                 self._style_new_characters()
+                if self.world.lang and (verdict.get("scene_update") or {}).get("added"):
+                    self._open_names(self.world)  # someone new: which language is the name from?
         self.after_thread = threading.Thread(target=run, daemon=True)
         self.after_thread.start()
 
@@ -754,10 +846,8 @@ class Game:
         self.send({"type": "speaker_style", "speaker": speaker, "key": key, "style": style, "reason": reason})
 
     def speech_voice(self, speaker):
-        if speaker == "DM":
-            return self.speech.voice_mod.NARRATOR if self.speech.voice else ""
-        npc = next((n for n in self.world.npcs.values() if n.name == speaker), None)
-        return self.speech.voice_mod.npc_voice(npc.persona if npc else "") if self.speech.voice else ""
+        npc = next((n for n in self.world.npcs.values() if n.name == speaker), None) if self.world else None
+        return self.speech.name_for(speaker, npc.persona if npc else "")
 
     def play(self, text):
         self._wait_stylist()  # the stylist uses the model too: one at a time
@@ -819,7 +909,8 @@ def setup_card(world, resumed: bool = False) -> dict:
     wid = world.campaign or ""
     tone = ""
     try:
-        c = json.loads((campaign.world_dir(wid) / "campaign.json").read_text(encoding="utf-8"))
+        c = campaign.load(wid, world.session).config if world.lang else \
+            json.loads((campaign.world_dir(wid) / "campaign.json").read_text(encoding="utf-8"))
         nar = c.get("canon", {}).get("narrative", {})
         tone = str(nar.get("short", "")).strip()
         if tone and tone[-1] not in ".!?":  # cut short by the Creator: the profile's first sentence instead
@@ -828,7 +919,7 @@ def setup_card(world, resumed: bool = False) -> dict:
     except Exception:  # noqa: BLE001 -- a wiki-only world: no canon yet
         pass
     try:
-        clock = world.clock_text()
+        clock = agents.say(world.clock_text())
     except Exception:  # noqa: BLE001
         clock = ""
     return {"type": "setup", "world": wid, "title": world_title(wid), "tone": tone, "place": re.sub(r"[*_`#]+", "", world.location or "").strip(),
@@ -878,7 +969,8 @@ def serve(port: int, token: str, voice_enabled: bool):
             threading.Thread(target=run, daemon=True).start()
 
         def start(world_id):
-            world, ref = campaign.start_session(world_id)
+            world, ref = campaign.start_session(world_id, game.prepare_language(world_id))
+            game.set_language(world)
             game.send(setup_card(world))  # the setup screen, while the session's sounds are made
             topup(world_id, ref)
             game.open(world, ref)
@@ -887,13 +979,16 @@ def serve(port: int, token: str, voice_enabled: bool):
         llm = creator_remote.LlmSwitch(game.send)  # asks the window to stop/start the story model
 
         def topup(world_id, ref):
-            """The session's own sounds before its first turn (phase 8)."""
+            """The session's own sounds before its first turn (phase 8), if the
+            player turned them on: it takes one to three minutes."""
+            if not game.settings.get("new_opening_sound", False):
+                return
             import audio_library
             import sound_designer
             wd = campaign.world_dir(world_id)
-            if not game.settings.get("session_sound", True) or not audio_library.topup_jobs(wd, "probe"):
+            if not audio_library.topup_jobs(wd, "probe"):
                 return
-            status = lambda t: game.send({"type": "topup", "text": t})
+            status = lambda t: game.send({"type": "topup", "text": agents.say(t)})
             status("The Sound Designer is writing this session's opening sound...")
             jobs = audio_library.topup_jobs(wd, ref.split("/")[-1], sound_designer.session_hook(wd))
             status("Making this session's opening sound...")
@@ -915,13 +1010,15 @@ def serve(port: int, token: str, voice_enabled: bool):
             try:
                 creator_remote.run(str(msg.get("mode", "new")), io, name=str(msg.get("name", "")),
                                    wiki=str(msg.get("wiki", "")), world=str(msg.get("world", "")),
-                                   voice_on=bool(game.speech.voice))
+                                   voice_on=bool(game.speech.voice),
+                                   lang=str(msg.get("lang") or game.settings.get("language") or ""))
             except creator_remote.Cancelled:
                 game.send({"type": "creator", "kind": "cancelled"})
             except BaseException as e:  # noqa: BLE001 -- also SystemExit ("no usable outline")
                 import traceback
                 traceback.print_exc()
-                game.send({"type": "creator", "kind": "error", "text": f"{type(e).__name__}: {e}"})
+                game.send({"type": "creator", "kind": "error",
+                           "text": io._t(str(e)) if isinstance(e, SystemExit) else f"{type(e).__name__}: {e}"})
             finally:
                 creator["io"] = None
 
@@ -929,6 +1026,7 @@ def serve(port: int, token: str, voice_enabled: bool):
             if ref == "last":
                 ref = campaign.LAST_SESSION.read_text(encoding="utf-8").strip()
             world = WorldState.load(campaign.session_path(ref))
+            game.set_language(world)
             game.send(setup_card(world, resumed=True))
             game.open(world, ref)
 
@@ -963,9 +1061,9 @@ def serve(port: int, token: str, voice_enabled: bool):
             elif kind == "notes":
                 game.save_notes(msg.get("text", ""))
             elif kind == "settings":
-                game.settings.update({k: msg[k] for k in ("voice", "suggestions", "music_adaptation", "session_sound")
-                                      if k in msg})
-                game.speech.muted = not bool(game.settings.get("voice", True))
+                game.settings.update({k: msg[k] for k in ("voice", "suggestions", "music_adaptation", "new_opening_sound",
+                                                             "language") if k in msg})
+                game.mute()
             elif kind == "stop_voice":
                 game.speech.stop()
                 game.send({"type": "voice_stopped", "turn": game.turn})

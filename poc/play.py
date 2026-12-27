@@ -13,6 +13,7 @@ of the world's wiki (campaigns/<world>/sessions/<session>/), so the world
 itself stays exactly as the Creator left it and can be replayed from there.
 """
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -102,8 +103,15 @@ def main():
     ap.add_argument("--campaign", help=argparse.SUPPRESS)  # the Day 5 name of --world
     ap.add_argument("--no-campaign", action="store_true", help="the original hand-written seed")
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--lang", metavar="CODE", help="start the new session in this language, e.g. pt-BR (docs/languages.md)")
     args = ap.parse_args()
     verbose = args.verbose
+    lang = None
+    if args.lang:
+        import language
+        lang = language.pack(args.lang)
+        if lang is None and args.lang.lower() != "en":
+            ap.error(f"no language {args.lang!r}; there is: {', '.join(language.codes()[1:])}")
     if args.sessions is not None:
         if args.sessions:
             print("\n".join(campaign.sessions(args.sessions)) or f"no sessions in {args.sessions}")
@@ -132,7 +140,12 @@ def main():
     state = {"path": LEGACY_STATE_PATH, "ref": ""}
 
     def new_session(wid):
-        world, ref = campaign.start_session(wid)
+        if lang:
+            import wiki_translate
+            if not wiki_translate.ready(wid, lang.code):
+                print(f"[{lang.preparing}]")
+                wiki_translate.translate_world(wid, lang.code)
+        world, ref = campaign.start_session(wid, lang.code if lang else "")
         if not campaign.load(wid).config.get("canon"):
             # A world without session development (Ashwick's hand-written
             # wiki): the hero is Kael, as in the original seed.

@@ -50,19 +50,27 @@ You play in a game window (made with Godot):
 
 ```
 C:\AI\models\
-  ministral-3\
-    mistralai_Ministral-3-8B-Instruct-2512-IQ4_XS.gguf     the AI that writes the story (about 4.5 GB)
+  qwen3.5\
+    Qwen3.5-9B-Q4_K_M.gguf                                  the AI that writes the story (about 5.3 GB)
   embed\
     all-MiniLM-L6-v2\
-      onnx\model.onnx                                       helps the game find the right lore
+      onnx\model.onnx                                       helps the game find the right lore (English)
+      tokenizer.json
+    granite-embedding-97m-multilingual-r2\
+      onnx\model.onnx                                       the same, for the other languages
       tokenizer.json
   kokoro\
-    onnx\model_quantized.onnx                               the narrator's voice
+    onnx\model_quantized.onnx                               the narrator's voice (English)
     tokenizer.json
     voices\*.bin
+  supertonic-3\
+    onnx\*                                                  the narrator's voice (the other languages)
+    voice_styles\*.json
 ```
 
-All three come from [Hugging Face](https://huggingface.co). Search for "Ministral-3-8B-Instruct-2512 GGUF", "all-MiniLM-L6-v2" and "Kokoro-82M ONNX". The game also runs without the voice: the story is then silent.
+They all come from [Hugging Face](https://huggingface.co). Search for "Qwen3.5-9B GGUF", "all-MiniLM-L6-v2", "granite-embedding-97m-multilingual-r2", "Kokoro-82M ONNX" and "supertonic-3". To play only in English you don't need the Granite and Supertonic folders. The game also runs without the voices: the story is then silent.
+
+**Languages.** The game can be played in English and in Brazilian Portuguese. Choose it in Settings before you start a new game. [docs/languages.md](docs/languages.md) says which languages each model knows and how to add one.
 
 **Music and sounds (optional).** Each world can have its own music, the sound of its places and its recurring sounds, made on your PC by two more AI models: ACE-Step (music) and MOSS-SoundEffect (sounds). They need about **35 GB more disk**. After the first time (section 2), install them with one command in the project folder; it downloads about 20 GB, so it takes a while:
 
@@ -116,7 +124,7 @@ It saves your answers in `launcher.json` in the project folder. That file is onl
 | Timeline | What happened, day by day |
 | What I know | A map of everything your character knows and how it connects |
 | Notes | Your own notes, saved with your game |
-| Settings | Text speed and size, a plain font, effects, reduced motion, voices and volumes, suggestions on or off |
+| Settings | Language, text speed and size, a plain font, effects, reduced motion, voices and volumes, suggestions on or off |
 
 Drag a panel by its title to move it: to the left, right or bottom edge, onto another panel (they become tabs), or anywhere else to make it float. The game remembers where you put them.
 
@@ -157,7 +165,7 @@ Drag a panel by its title to move it: to the left, right or bottom edge, onto an
 
 The world's music and sounds then take their feel (instruments, texture, pace), **never their notes**. Every piece made from a reference is checked against it, and anything too close is thrown away and made again. References stay in the Creator: they're never played in the game.
 
-At the end, a list lets you **listen to each piece (▶)**, pick your favourite **version**, tick the ones you don't like and **make them again**. **Music settings...** on that list changes the settings later; only the pieces that change are made again. **Stop** keeps what's already made; the rest can be made later from the start screen. Each new session then gets an opening sound of its own, made in about a minute before the first turn (Settings can turn this off).
+At the end, a list lets you **listen to each piece (▶)**, pick your favourite **version**, tick the ones you don't like and **make them again**. **Music settings...** on that list changes the settings later; only the pieces that change are made again. **Stop** keeps what's already made; the rest can be made later from the start screen. The opening sound is part of the library, so a session starts at once. Settings can ask for a new one in every session, which takes one to three minutes before the first turn.
 
 **While you play,** the world's music follows the mood of the story, each place has its own background sound (by day and by night), short musical stings mark setbacks and surprises, and some things the narration describes are heard (a door slamming, a distant horn). It stays sparse on purpose. Settings has a volume for each (Music, Ambience, Effects), "Music follows the story", and **Reduced audio** for anyone sensitive to sudden sounds (no stings, effects or swells; steady, softer music).
 
@@ -170,6 +178,18 @@ While it works, the steps scroll by and each question appears as a card. When it
 > To design a visual style by hand, see [game/themes/README.md](game/themes/README.md).
 
 ---
+
+### Play in Portuguese (pt-BR)
+
+Choose **Settings > Language > Português (Brasil)** on the start screen. The window changes at once, and the story, the characters and the narrator's voice are in Portuguese from the next **new** game you start. A game you continue stays in the language it began in.
+
+The first time a world is played in Portuguese, the game prepares it (about two minutes for a small world). The Creator speaks Portuguese too: a new world, or notes you wrote in Portuguese, become a world written in Portuguese from the start. Notes in English are translated when the world is built. To prepare one yourself, run:
+
+```
+.venv\Scripts\python poc\create_session.py --translate <world id> --lang pt-BR
+```
+
+(with `llama-server` running). It prints any name worth checking. You can change names in the world's `lang\pt-BR\names.json` and run it again.
 
 ## 5. When something goes wrong
 
@@ -184,7 +204,7 @@ The `.bat` windows stay open when something fails, so you can read the message. 
 | Setup fails while "Installing the game service's packages" | Usually no internet, or an antivirus blocking the download. Run `play.bat` again. |
 | It stays on "Starting the language model..." | Another `llama-server` may already be running: close it in Task Manager. Also check the models folder (section 1) and run `play.bat --setup`. |
 | "The game service stopped unexpectedly" | Read `data\logs\service.log`. Usually a file is missing from the models folder. |
-| The story has no voice | The `kokoro` folder is missing from your models folder, or voices are off in Settings. |
+| The story has no voice | The `kokoro` folder (English) or the `supertonic-3` folder (other languages) is missing from your models folder, or voices are off in Settings. |
 | It's very slow | Another program may be using the graphics card. Close other games and AI tools. |
 | `creator.sh` says the project is inside WSL's own disk | Move the project to a Windows drive, for example `/mnt/c/Users/you/ai-dungeon-master`. |
 | `play.bat` in WSL does nothing | Run it from Windows (double-click), or with `cmd.exe /c play.bat` from the project folder. |

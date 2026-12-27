@@ -51,6 +51,8 @@ def install_sample(world_id: str) -> bool:
     """A sample world (campaigns/<id>) is copied into the data folder the
     first time it is used, so play never writes inside the code."""
     src, dst = SAMPLES_DIR / world_id, world_dir(world_id)
+    if dst.exists() and (src / "audio" / "library.json").exists() and not (dst / "audio" / "library.json").exists():
+        shutil.copytree(src / "audio", dst / "audio", dirs_exist_ok=True)  # installed before it came with sounds
     if dst.exists() or world_id.startswith((".", "_")) or not (src / "wiki").is_dir():
         return dst.exists()
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns(".chroma", ".vectors", "sessions", "plays"))
@@ -172,6 +174,9 @@ class Campaign:
         self.session_dir = self.dir / SESSIONS_DIR / session if session else None
         if self.session_dir and not (self.session_dir / "wiki").is_dir():
             self.session_dir = None  # an eval's in-memory session: the world's own wiki
+        if self.session_dir and (self.session_dir / "campaign.json").exists():
+            # played in another language: the world's canon in it (wiki_translate.py)
+            self.config = json.loads((self.session_dir / "campaign.json").read_text(encoding="utf-8"))
         if self.session_dir and not wiki_dir:
             wiki_dir = self.session_dir / "wiki"
         self.wiki_dir = Path(wiki_dir or self.config.get("wiki_dir") or self.dir / "wiki")
@@ -448,7 +453,7 @@ class Campaign:
         found.sort(key=lambda f: f[2])
         out, used = [], 0
         for _, doc, dist, _ in found:
-            if dist > 0.85 or used + len(doc) > max_chars:
+            if dist > _limits().page or used + len(doc) > max_chars:
                 continue
             out.append(f"- {doc}")
             used += len(doc)
@@ -489,7 +494,7 @@ class Campaign:
         out, used = [], 0
         for i in np.argsort(dists)[:5]:
             doc, meta, dist = got["documents"][i], got["metadatas"][i], float(dists[i])
-            if meta.get("event") in recent or dist > 0.8 or used + len(doc) > max_chars:
+            if meta.get("event") in recent or dist > _limits().log_line or used + len(doc) > max_chars:
                 continue
             out.append(doc)
             used += len(doc)
@@ -534,10 +539,12 @@ def session_path(session_ref: str) -> Path:
     return world_dir(world_id) / SESSIONS_DIR / sid / "state.json"
 
 
-def start_session(world_id: str):
+def start_session(world_id: str, lang: str = ""):
     """A new play session in a world: copies the world's wiki into the
     session's own folder and starts from the Creator's initial state
-    (initial_state.json, else a fresh seed from the wiki). Returns
+    (initial_state.json, else a fresh seed from the wiki). lang: play it in this
+    language, from the world's translation (wiki_translate.py), which must be
+    there: the session's whole world is then in that language. Returns
     (world_state, "<world id>/<session id>")."""
     import time as _time
     from world_state import WorldState
@@ -547,10 +554,18 @@ def start_session(world_id: str):
     while sdir.exists():  # two sessions in the same second
         sid += "x"
         sdir = camp.dir / SESSIONS_DIR / sid
-    shutil.copytree(camp.wiki_dir, sdir / "wiki", ignore=shutil.ignore_patterns(".chroma"))
-    initial = camp.dir / "initial_state.json"
-    world = WorldState.load(initial) if initial.exists() else camp.seed_world()
-    world.campaign, world.session = world_id, sid
+    # (a world written in this language needs no translation: it starts as it is)
+    there = camp.dir / "lang" / lang if lang and camp.config.get("lang") != lang else None
+    if there and (there / "wiki").is_dir():
+        shutil.copytree(there / "wiki", sdir / "wiki")
+        if (there / "campaign.json").exists():
+            shutil.copy(there / "campaign.json", sdir / "campaign.json")
+        world = Campaign(world_id, session=sid).seed_world()
+    else:
+        shutil.copytree(camp.wiki_dir, sdir / "wiki", ignore=shutil.ignore_patterns(".chroma"))
+        initial = camp.dir / "initial_state.json"
+        world = WorldState.load(initial) if initial.exists() else camp.seed_world()
+    world.campaign, world.session, world.lang = world_id, sid, lang
     ref = f"{world_id}/{sid}"
     world.save(sdir / "state.json")
     LAST_SESSION.parent.mkdir(parents=True, exist_ok=True)
@@ -561,11 +576,16 @@ def start_session(world_id: str):
 _model = None
 
 
+def _limits():
+    import embeddings
+    return embeddings.limits()
+
+
 def embed_model() -> str:
     """The embedding model's name, kept with each index so one made by another
     model is rebuilt instead of silently matching nothing."""
     import embeddings
-    return embeddings.MODEL_NAME
+    return embeddings.tag()
 
 
 def embed(texts: list) -> list:

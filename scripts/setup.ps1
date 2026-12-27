@@ -99,20 +99,23 @@ if ($old -and $old.env -and $old.env.ADM_MODELS_DIR) { $oldModels = $old.env.ADM
 
 if (-not $Godot) { $Godot = Ask-Path "Where is Godot? (the file Godot_v4.7.2-stable_win64.exe)" $(if ($old) { $old.godot } else { "" }) $true }
 if (-not $LlamaServer) { $LlamaServer = Ask-Path "Where is llama-server.exe? (inside the llama.cpp folder you unzipped)" $(if ($old) { $old.llama_server } else { "" }) $true }
-if (-not $Models) { $Models = Ask-Path "Where is your models folder? (the one with ministral-3, kokoro and embed inside)" $oldModels $false }
+if (-not $Models) { $Models = Ask-Path "Where is your models folder? (the one with qwen3.5, kokoro and embed inside)" $oldModels $false }
 foreach ($p in @($Godot, $LlamaServer, $Models)) { if (-not (Test-Path $p)) { Fail "Not found: $p" } }
 
-# the model the game is tuned for: Ministral 3 **8B**, IQ4_XS first, then Q4_K_M,
-# then any 8B; a smaller model (3B) only if nothing else is there
-$all = @(Get-ChildItem -Path $Models -Filter "*.gguf" -Recurse -ErrorAction SilentlyContinue)
+# the model the game is tuned for: Qwen3.5 **9B**, Q4_K_M first, then any other build of it;
+# then Ministral 3 8B, the model before it (English only); anything else last
+$all = @(Get-ChildItem -Path $Models -Filter "*.gguf" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch "mmproj" })
 $gguf = $all | Sort-Object @{ Expression = {
         $n = $_.Name.ToLower()
-        if ($n -match "8b" -and $n -match "iq4_xs") { 0 } elseif ($n -match "8b" -and $n -match "q4_k_m") { 1 }
-        elseif ($n -match "8b") { 2 } else { 3 } } }, Name | Select-Object -First 1
-if ($gguf -and $gguf.Name -notmatch "8B") { Say "Note: no 8B model found; using $($gguf.Name). The game is tuned for Ministral 3 8B." "Yellow" }
-if (-not $gguf) { Fail "No model file (.gguf) in $Models. Put the Ministral 3 8B .gguf in $Models\ministral-3\ and run play.bat again." }
+        $qwen = $n -match "qwen3\.5" -and $n -match "9b"
+        if ($qwen -and $n -match "q4_k_m") { 0 } elseif ($qwen) { 1 } elseif ($n -match "ministral" -and $n -match "8b") { 2 } else { 3 } } }, Name | Select-Object -First 1
+if ($gguf -and $gguf.Name -notmatch "qwen3\.5.*9b") { Say "Note: Qwen3.5 9B not found; using $($gguf.Name). The game is tuned for Qwen3.5 9B, and other languages than English need it." "Yellow" }
+if (-not $gguf) { Fail "No model file (.gguf) in $Models. Put the Qwen3.5 9B .gguf in $Models\qwen3.5\ and run play.bat again." }
 if (-not (Test-Path (Join-Path $Models "kokoro"))) { Say "Note: no kokoro folder in ${Models}: the game will run without voices." "Yellow" }
 if (-not (Test-Path (Join-Path $Models "embed"))) { Say "Note: no embed folder in ${Models}: the game needs it to read the world's pages." "Yellow" }
+
+if (-not (Test-Path (Join-Path $Models "embed\granite-embedding-97m-multilingual-r2"))) { Say "Note: no granite-embedding-97m-multilingual-r2 in $Models\embed: only English can be played." "Yellow" }
+if (-not (Test-Path (Join-Path $Models "supertonic-3"))) { Say "Note: no supertonic-3 folder in ${Models}: languages other than English will have no voice." "Yellow" }
 
 function Fwd($p) { return ($p -replace '\\', '/') }
 

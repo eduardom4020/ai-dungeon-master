@@ -5,6 +5,7 @@ extends RefCounted
 ## GameSettings.get_value("text_speed"). The Settings panel edits them.
 
 const DEFAULTS := {
+	"language": "en",         # the window and the story (game/lang, poc/lang)
 	"text_speed": 1.0,        # the reveal's speed, times each delivery's own pace
 	"text_scale": 1.0,        # text size, times the theme's
 	"plain_font": false,      # one plain, readable font everywhere, over every theme
@@ -18,7 +19,7 @@ const DEFAULTS := {
 	"vol_effects": 0.8,
 	"music_adaptation": true, # the music follows the story (with the sound library, phase 8-9)
 	"suggestions": true,      # suggested actions in task situations (phase 6)
-	"session_sound": true,    # a new opening sound for each new session (about a minute first; phase 8)
+	"new_opening_sound": false, # a new opening sound for each new session (1 to 3 minutes first); off: the world's own
 	"reduced_audio": false,   # no sudden sounds: no stingers, effects, swells; steady soft music (phase 9)
 }
 
